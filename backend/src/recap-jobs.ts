@@ -10,7 +10,7 @@ import type { Coingecko } from './coingecko.ts'
 import { toDecisions, type Decision } from './decisions.ts'
 import type { Job, JobStore } from './job-store.ts'
 import type { Market, Moods } from './market.ts'
-import { buildStory, leadToken, STORY_VERSION, type Story } from './story.ts'
+import { buildStory, STORY_VERSION, type Story } from './story.ts'
 import { kindFinder, type Tokens } from './tokens.ts'
 import { BotCapError, fetchWalletYear } from './trades.ts'
 
@@ -173,9 +173,8 @@ export class RecapJobs {
   // The token facts were fetched while the wallets were read, so they come from the cache here.
   private async story(decisions: Decision[], timeZone: string, counter: { calls: number }): Promise<Story> {
     const [kinds, moods] = await Promise.all([this.tokens.kinds(counter), this.moods(counter)])
-    const noFacts = kindFinder(new Map(), kinds)
-    const leads = [...new Set(decisions.map((decision) => leadToken(decision, noFacts)).filter((token): token is string => token !== null))]
-    const facts = await this.tokens.facts(leads, counter)
+    const traded = [...new Set(decisions.flatMap((decision) => [...decision.sold, ...decision.bought].map((leg) => leg.token)))]
+    const facts = await this.tokens.facts(traded, counter)
     return buildStory({
       year: RECAP_YEAR,
       decisions,

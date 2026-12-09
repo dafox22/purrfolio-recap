@@ -102,12 +102,25 @@ test('the days of the year, the busiest day by the hour and the mood of the acti
   // 11 March is day 31 + 28 + 10.
   assert.equal(activity.days[69], 4)
   assert.equal(activity.busiest.index, 69)
-  assert.deepEqual([activity.busiest.month, activity.busiest.day, activity.busiest.trades], [2, 11, 4])
-  assert.deepEqual([activity.busiest.topHour, activity.busiest.topHourTrades], [14, 2])
-  assert.equal(activity.busiest.hours[9], 1)
-  assert.equal(activity.busiest.mood, 'fear')
-  // 5 June has no index: three of the four active days count.
-  assert.deepEqual(activity.moodDays, [1, 2, 0, 0, 0])
+  assert.deepEqual(activity.busiest, { month: 2, day: 11, index: 69, trades: 4 })
+  assert.deepEqual([activity.hourly!.topHour, activity.hourly!.topHourTrades], [14, 2])
+  assert.equal(activity.hourly!.hours[9], 1)
+  assert.equal(activity.hourly!.mood, 'fear')
+  // Under 10 active days there is no mood part.
+  assert.equal(activity.moodDays, null)
+})
+
+test('the mood of the active days needs 10 of them; days without an index are not counted', () => {
+  const buy = (time: number) => decision('buy', time, [[WSOL, 50]], [['jup', 50]])
+  const decisions = Array.from({ length: 11 }, (_, i) => buy(at(0, 1 + i)))
+  const moods: Record<string, { value: number; mood: 'extreme_fear' | 'fear' | 'greed' }> = {}
+  for (let day = 1; day <= 10; day++) moods[`2026-01-${String(day).padStart(2, '0')}`] = day <= 6 ? { value: 60, mood: 'greed' } : day <= 9 ? { value: 40, mood: 'fear' } : { value: 10, mood: 'extreme_fear' }
+  const activity = story(decisions, 'UTC', moods).activity!
+  assert.equal(activity.activeDays, 11)
+  assert.deepEqual(activity.moodDays, [1, 3, 0, 6, 0])
+  // One trade on the busiest day: no hours.
+  assert.equal(activity.hourly, null)
+  assert.equal(story(decisions.slice(0, 9), 'UTC', moods).activity!.moodDays, null)
 })
 
 test('no index at all gives no mood days, and days follow the phone calendar', () => {
@@ -116,6 +129,28 @@ test('no index at all gives no mood days, and days follow the phone calendar', (
   assert.equal(activity.moodDays, null)
   assert.equal(activity.activeDays, 1)
   assert.equal(activity.days[3], 2)
-  assert.deepEqual([activity.busiest.topHour, activity.busiest.topHourTrades], [0, 1])
+  assert.deepEqual(activity.busiest, { month: 0, day: 4, index: 3, trades: 2 })
   assert.equal(story([]).activity, null)
+})
+
+test('the most traded tokens: SOL and dollars are not ranked, a swap counts for both tokens', () => {
+  const decisions = [
+    decision('buy', at(0, 5), [[WSOL, 50]], [['wif', 50]]),
+    decision('buy', at(0, 6), [['usdc', 50]], [['jup', 50]]),
+    decision('sell', at(0, 6, 15), [['jup', 50]], [[WSOL, 50]]),
+    decision('swap', at(1, 1), [['wif', 50]], [['jup', 50]]),
+    decision('buy', at(1, 2), [[WSOL, 50]], [['bonk', 50]]),
+    decision('base', at(1, 3), [[WSOL, 50]], [['usdc', 50]]),
+    decision('buy', at(1, 4), [[WSOL, 50]], [['nameless', 50]]),
+    decision('buy', at(1, 5), [[WSOL, 50]], [['jito', 50]]),
+  ]
+  symbols.bonk = 'Bonk'
+  const top = story(decisions).top!
+  assert.deepEqual(top.tokens, [{ symbol: 'JUP', trades: 3 }, { symbol: 'WIF', trades: 2 }, { symbol: 'Bonk', trades: 1 }])
+  assert.equal(top.days.length, 365)
+  assert.equal(top.days[5], 2)
+  assert.equal(top.days[31], 1)
+  // Two different tokens, or a winner with two trades: no screen.
+  assert.equal(story(decisions.slice(0, 4)).top, null)
+  assert.equal(story([decisions[0], decisions[1], decisions[4]]).top, null)
 })
