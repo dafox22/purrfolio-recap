@@ -4,7 +4,7 @@ import { Coingecko } from '../src/coingecko.ts'
 import { RecapJobs } from '../src/recap-jobs.ts'
 import { MemoryStore } from '../src/store.ts'
 import { Tokens } from '../src/tokens.ts'
-import { MAX_PAGES_PER_WINDOW, PAGE_SIZE, yearWindows } from '../src/trades.ts'
+import { MAX_PAGES_PER_WINDOW, MAX_ROWS_PER_YEAR, PAGE_SIZE, yearWindows } from '../src/trades.ts'
 
 const NOW = Date.UTC(2026, 11, 9, 18, 0, 0)
 const DAY = 24 * 60 * 60
@@ -162,7 +162,7 @@ test('a wallet with more than one page is read to the end', async () => {
   assert.equal(job.summary?.trades, 700)
 })
 
-test('a wallet that fills 50 pages in one window gets the bot answer', async () => {
+test('a wallet that fills 40 pages in one window gets the bot answer', async () => {
   const { job, jobs, lines, state } = await run([], [WALLET], { endless: true })
   assert.equal(job.status, 'bot')
   assert.equal(job.botWallet, WALLET)
@@ -170,6 +170,18 @@ test('a wallet that fills 50 pages in one window gets the bot answer', async () 
   assert.ok(lines.includes('bot cap hit: 1 of 1 recaps so far'))
   assert.ok(state.requests >= MAX_PAGES_PER_WINDOW)
   assert.ok(lines.every((line) => !line.includes(WALLET)), 'no address in the logs')
+})
+
+test('a wallet with more than 25,000 rows in the year gets the bot answer too', async () => {
+  // Spread over 300 days: no window comes near its own cap.
+  const count = MAX_ROWS_PER_YEAR + 600
+  const spread = (300 * DAY) / count
+  const busy = Array.from({ length: count }, (_, i) => ({ wallet: WALLET, time: jan(1, 0) + Math.floor(i * spread), tx: `tx${i}` }))
+  const { job } = await run(busy)
+  assert.equal(job.status, 'bot')
+  assert.equal(job.botWallet, WALLET)
+  const under = await run(busy.slice(0, MAX_ROWS_PER_YEAR - 600))
+  assert.equal(under.job.status, 'ready')
 })
 
 test('a busy answer is retried, and the key goes in the header only', async () => {

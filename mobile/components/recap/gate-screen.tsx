@@ -50,4 +50,6 @@ function AddWalletsButton({ primary, onPress }: { primary: boolean; onPress: () 
 export const gateStyles = StyleSheet.create({
   text: { fontFamily: fonts.medium, fontSize: 16, lineHeight: 22.4, color: colors.milk },
   strong: { fontFamily: fonts.bold, fontSize: 18, color: colors.milk, marginBottom: 6 },
+  note: { fontFamily: fonts.regular, fontSize: 14, lineHeight: 20, color: colors.muted, marginTop: 14 },
+  link: { fontFamily: fonts.bold, color: colors.gold },
 })

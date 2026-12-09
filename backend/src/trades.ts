@@ -8,9 +8,13 @@
 import type { CallCounter, Coingecko } from './coingecko.ts'
 
 export const PAGE_SIZE = 300
-// Foxy, 9 Dec: a wallet that fills 50 pages (15,000 rows) in one 30 day window trades like a bot
-// and gets no recap. No other bot rule.
-export const MAX_PAGES_PER_WINDOW = 50
+// Bot rules. A wallet that breaks one of them trades like a bot and gets no recap.
+// Foxy, 9 Dec: first 50 pages per 30 day window, then "a little stricter" after a wallet with
+// about 29,500 rows a year slipped through. Numbers picked by Claude:
+// - 40 pages (12,000 rows) in one 30 day window
+// - 25,000 rows in the whole year
+export const MAX_PAGES_PER_WINDOW = 40
+export const MAX_ROWS_PER_YEAR = 25_000
 const WINDOW_SECONDS = 30 * 24 * 60 * 60
 
 export interface Trade {
@@ -62,6 +66,8 @@ export async function fetchWindow(
   window: TimeWindow,
   counter?: CallCounter,
   stopped?: () => boolean,
+  // Shared by all windows of one wallet: counts its rows of the year.
+  year: { rows: number } = { rows: 0 },
 ): Promise<Trade[]> {
   const trades: Trade[] = []
   let cursor: string | null = null
@@ -69,14 +75,17 @@ export async function fetchWindow(
     if (stopped?.()) return trades
     const query = `from=${window.from}&to=${window.to}&per_page=${PAGE_SIZE}` + (cursor ? `&cursor=${encodeURIComponent(cursor)}` : '')
     const body = await coingecko.get(`/onchain/networks/solana/wallets/${wallet}/trades?${query}`, counter)
-    for (const row of body?.data ?? []) trades.push(toTrade(row, wallet))
+    const rows = body?.data ?? []
+    for (const row of rows) trades.push(toTrade(row, wallet))
+    year.rows += rows.length
+    if (year.rows > MAX_ROWS_PER_YEAR) throw new BotCapError()
     cursor = body?.meta?.next_cursor ?? null
     if (!cursor) return trades
     if (page >= MAX_PAGES_PER_WINDOW) throw new BotCapError()
   }
 }
 
-// All trades of one wallet in the year, oldest first. Throws BotCapError when a window hits the cap.
+// All trades of one wallet in the year, oldest first. Throws BotCapError when a bot rule is broken.
 export async function fetchWalletYear(
   coingecko: Coingecko,
   wallet: string,
@@ -87,12 +96,13 @@ export async function fetchWalletYear(
   const windows = yearWindows(year, nowMs)
   if (windows.length === 0) return []
   // The newest window goes first and alone: a bot is usually busy right now, so its cap shows up
-  // after 50 calls instead of after 50 calls in every window at once.
-  const newest = await fetchWindow(coingecko, wallet, windows[windows.length - 1], counter)
+  // after 40 calls instead of after 40 calls in every window at once.
+  const seenRows = { rows: 0 }
+  const newest = await fetchWindow(coingecko, wallet, windows[windows.length - 1], counter, undefined, seenRows)
   let stop = false
   const older = await Promise.all(
     windows.slice(0, -1).map((window) =>
-      fetchWindow(coingecko, wallet, window, counter, () => stop).catch((error) => {
+      fetchWindow(coingecko, wallet, window, counter, () => stop, seenRows).catch((error) => {
         // One window failed or hit the cap: the others can stop asking.
         stop = true
         throw error
