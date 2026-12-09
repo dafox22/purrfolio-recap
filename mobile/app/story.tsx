@@ -1,4 +1,5 @@
-import { useRouter } from 'expo-router'
+import { useIsFocused, useRouter } from 'expo-router'
+import * as ScreenCapture from 'expo-screen-capture'
 import { ReactNode, useEffect, useState } from 'react'
 import { Age } from '@/components/recap/age'
 import { Days } from '@/components/recap/days'
@@ -10,20 +11,38 @@ import { MoodDays } from '@/components/recap/mood-days'
 import { Pack } from '@/components/recap/pack'
 import { QuickGuess } from '@/components/recap/quick-guess'
 import { RecapScreen } from '@/components/recap/screen'
+import { ShareSheet } from '@/components/recap/share-sheet'
 import { Standing } from '@/components/recap/standing'
 import { LEAVE_MS, StoryFrame } from '@/components/recap/story-frame'
 import { TopTokens } from '@/components/recap/top-tokens'
 import { YearCard } from '@/components/recap/year-card'
+import { goalText, useGoal } from '@/features/recap/goal'
 import { useStory } from '@/features/recap/use-story'
+import { ShareSpec, shareSpecOf } from '@/features/share/share-card'
 import { useSession } from '@/features/session/session-provider'
 import type { Story } from '@/utils/api'
 
 // The story: a vertical feed after the intro (build notes, section 2). Swipe up or the round arrow
 // is the next part, swipe down is one part back. Nothing moves on by itself, except the answer of
-// the quick guess.
-// Built so far: screens 1 to 9. Until the next ones join, the last part has no arrow.
+// the quick guess and the card after the pack.
+// A screenshot of a part opens the share sheet with the share card of that part. The questions and
+// the pack have no card: a screenshot there does nothing.
+// After the last part comes the end: the goal for 2027 and the Purrfolio slide.
 
-type PartKey = 'first' | 'days' | 'mood' | 'guess' | 'top' | 'hold' | 'age' | 'dnaQuestion' | 'dna' | 'early' | 'standing' | 'pack' | 'card'
+type PartKey =
+  | 'first'
+  | 'days'
+  | 'mood'
+  | 'guess'
+  | 'top'
+  | 'hold'
+  | 'age'
+  | 'dnaQuestion'
+  | 'dna'
+  | 'early'
+  | 'standing'
+  | 'pack'
+  | 'card'
 
 interface Part {
   key: PartKey
@@ -50,14 +69,27 @@ function partsOf(story: Story): Part[] {
   if (story.early) screens.push(['early'])
   if (story.standing) screens.push(['standing'])
   if (story.card) screens.push(['pack', 'card'])
-  return screens.flatMap((screen, index) => screen.map((key, position) => ({ key, step: index + 1, part: position + 1, parts: screen.length })))
+  return screens.flatMap((screen, index) =>
+    screen.map((key, position) => ({ key, step: index + 1, part: position + 1, parts: screen.length })),
+  )
 }
 
-function PartView({ name, story, rip, onNext }: { name: PartKey; story: Story; rip: boolean; onNext: () => void }): ReactNode {
+function PartView({
+  name,
+  story,
+  rip,
+  onNext,
+}: {
+  name: PartKey
+  story: Story
+  rip: boolean
+  onNext: () => void
+}): ReactNode {
   if (name === 'first' && story.first) return <FirstTrade first={story.first} />
   if (name === 'days' && story.activity) return <Days activity={story.activity} />
   if (name === 'mood' && story.activity?.moodDays) return <MoodDays counts={story.activity.moodDays} />
-  if (name === 'guess' && story.top) return <QuickGuess symbols={story.top.tokens.slice(0, 3).map((token) => token.symbol)} onAnswered={onNext} />
+  if (name === 'guess' && story.top)
+    return <QuickGuess symbols={story.top.tokens.slice(0, 3).map((token) => token.symbol)} onAnswered={onNext} />
   if (name === 'top' && story.top) return <TopTokens top={story.top} />
   if (name === 'hold' && story.hold) return <Hold hold={story.hold} />
   if (name === 'age' && story.age) return <Age age={story.age} />
@@ -78,6 +110,9 @@ export default function StoryRoute() {
   const [move, setMove] = useState<{ from: number; direction: 1 | -1 } | null>(null)
   // The part on which a swipe or the arrow asked the pack to open.
   const [ripAt, setRipAt] = useState<number | null>(null)
+  const [share, setShare] = useState<ShareSpec | null>(null)
+  const focused = useIsFocused()
+  const { goal } = useGoal()
 
   useEffect(() => {
     if (!session.ready) return
@@ -95,6 +130,16 @@ export default function StoryRoute() {
 
   const parts = story ? partsOf(story) : []
   const current = parts[index]
+  const shareKey = current?.key
+
+  // The screenshot is the way to share. The user's own screenshot stays in the gallery untouched.
+  useEffect(() => {
+    if (!focused || !story || !shareKey) return
+    const spec = shareSpecOf(shareKey, story)
+    if (!spec) return
+    const listener = ScreenCapture.addScreenshotListener(() => setShare(spec))
+    return () => listener.remove()
+  }, [focused, shareKey, story])
   if (!story || !current) return <RecapScreen bar={false} />
 
   const go = (direction: 1 | -1) => {
@@ -105,7 +150,10 @@ export default function StoryRoute() {
       else router.replace('/recap')
       return
     }
-    if (next >= parts.length) return
+    if (next >= parts.length) {
+      router.push('/end')
+      return
+    }
     setMove({ from: index, direction })
     setIndex(next)
     setRipAt(null)
@@ -114,20 +162,26 @@ export default function StoryRoute() {
   // On the pack a swipe up or the arrow rips it open first; the pack then moves on by itself.
   const ask = () => (current.key === 'pack' && ripAt !== index ? setRipAt(index) : go(1))
   const leaving = move && move.from !== index ? parts[move.from] : null
-  const view = (part: Part, at: number) => ({ key: part.key, node: <PartView name={part.key} story={story} rip={ripAt === at} onNext={next} /> })
+  const view = (part: Part, at: number) => ({
+    key: part.key,
+    node: <PartView name={part.key} story={story} rip={ripAt === at} onNext={next} />,
+  })
 
   return (
-    <StoryFrame
-      step={current.step}
-      part={current.part}
-      parts={current.parts}
-      onNext={index + 1 < parts.length ? ask : undefined}
-      onBack={() => go(-1)}
-      current={view(current, index)}
-      leaving={leaving && move ? view(leaving, move.from) : null}
-      direction={move?.direction ?? 1}
-      source={!NO_SOURCE.includes(current.key)}
-      note={NOTES[current.key]}
-    />
+    <>
+      <StoryFrame
+        step={current.step}
+        part={current.part}
+        parts={current.parts}
+        onNext={ask}
+        onBack={() => go(-1)}
+        current={view(current, index)}
+        leaving={leaving && move ? view(leaving, move.from) : null}
+        direction={move?.direction ?? 1}
+        source={!NO_SOURCE.includes(current.key)}
+        note={NOTES[current.key]}
+      />
+      {share ? <ShareSheet spec={share} story={story} goal={goalText(goal)} onClose={() => setShare(null)} /> : null}
+    </>
   )
 }

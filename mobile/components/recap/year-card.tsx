@@ -104,11 +104,11 @@ export function CardFace({ story, scale }: { story: Story; scale: number }) {
       </View>
       {dna ? (
         <>
-          <Text style={[styles.label, { color: colors.muted, marginTop: 18 * scale, marginBottom: 8 * scale }]}>2026 DNA</Text>
+          <Text style={[styles.label, { fontSize: 11 * scale, letterSpacing: 1.1 * scale, color: colors.muted, marginTop: 18 * scale, marginBottom: 8 * scale }]}>2026 DNA</Text>
           <View accessible accessibilityRole="image" accessibilityLabel={`2026 DNA: mostly ${pieces.map((piece) => piece.word).join(', then ')}`} style={[styles.pill, { height: 34 * scale, borderRadius: 17 * scale }]}>
             {pieces.map((piece) => (
               // The width follows the share, but the word always fits.
-              <View key={piece.word} style={[styles.piece, { flexGrow: piece.trades, backgroundColor: piece.color }]}>
+              <View key={piece.word} style={[styles.piece, { flexGrow: piece.trades, paddingHorizontal: 10 * scale, backgroundColor: piece.color }]}>
                 <Text numberOfLines={1} style={[styles.pieceText, { fontSize: 13 * scale, color: piece.ink }]}>
                   {piece.word}
                 </Text>
@@ -121,8 +121,8 @@ export function CardFace({ story, scale }: { story: Story; scale: number }) {
       <View style={[styles.stats, { rowGap: 16 * scale }]}>
         {cardStats(story).map((stat) => (
           <View key={stat.label} style={styles.stat}>
-            <Text style={[styles.label, { color: colors.quiet, marginBottom: 4 * scale }]}>{stat.label}</Text>
-            <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.6} style={[styles.value, { fontSize: 25 * scale, lineHeight: 30 * scale, color: stat.gold ? colors.gold : colors.milk }]}>
+            <Text style={[styles.label, { fontSize: 11 * scale, letterSpacing: 1.1 * scale, color: colors.quiet, marginBottom: 4 * scale }]}>{stat.label}</Text>
+            <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.6} style={[styles.value, { fontSize: 25 * scale, lineHeight: 30 * scale, letterSpacing: -0.9 * scale, color: stat.gold ? colors.gold : colors.milk }]}>
               {stat.value}
             </Text>
           </View>
@@ -246,14 +246,14 @@ export function YearCard({ story }: { story: Story }) {
 const styles = StyleSheet.create({
   card: { backgroundColor: '#241E30', borderWidth: 1.5, borderColor: 'rgba(255,200,87,0.55)', boxShadow: '0 30px 60px rgba(0,0,0,0.45)' },
   title: { fontFamily: fonts.black, textTransform: 'uppercase', includeFontPadding: false },
-  label: { fontFamily: fonts.bold, fontSize: 11, letterSpacing: 1.1, textTransform: 'uppercase' },
+  label: { fontFamily: fonts.bold, textTransform: 'uppercase' },
   pill: { flexDirection: 'row', overflow: 'hidden', gap: 2 },
-  piece: { flexShrink: 0, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 10 },
+  piece: { flexShrink: 0, alignItems: 'center', justifyContent: 'center' },
   pieceText: { fontFamily: fonts.bold },
   rule: { height: 1, backgroundColor: 'rgba(255,248,231,0.16)' },
   stats: { flexDirection: 'row', flexWrap: 'wrap' },
-  stat: { width: '50%', paddingRight: 12 },
-  value: { fontFamily: fonts.black, letterSpacing: -0.9, includeFontPadding: false },
+  stat: { width: '50%', paddingRight: 8 },
+  value: { fontFamily: fonts.black, includeFontPadding: false },
   light: { position: 'absolute', left: -60, top: -80 },
   why: { fontFamily: fonts.serif, fontSize: 23, lineHeight: 26.5, textAlign: 'center', color: colors.milk },
 })

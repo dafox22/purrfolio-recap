@@ -15,6 +15,10 @@ export class AppConfig {
   // Coingecko attribution, the same text everywhere it is shown. A tap opens the link.
   static attribution = { text: 'Powered by Coingecko', url: 'https://www.coingecko.com/en/api' }
 
+  // "Copy link" in the share sheet. It will be the launch post on X; until that post exists it
+  // is the Purrfolio website.
+  static shareLink = AppConfig.website
+
   // The Purrfolio app in the Solana dApp Store. "Open Purrfolio" opens the app when it is
   // installed, otherwise its store page.
   static purrfolio = {
