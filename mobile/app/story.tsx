@@ -1,10 +1,13 @@
 import { useRouter } from 'expo-router'
 import { ReactNode, useEffect, useState } from 'react'
+import { Age } from '@/components/recap/age'
 import { Days } from '@/components/recap/days'
 import { FirstTrade } from '@/components/recap/first-trade'
+import { Hold } from '@/components/recap/hold'
 import { MoodDays } from '@/components/recap/mood-days'
 import { QuickGuess } from '@/components/recap/quick-guess'
 import { RecapScreen } from '@/components/recap/screen'
+import { Standing } from '@/components/recap/standing'
 import { LEAVE_MS, StoryFrame } from '@/components/recap/story-frame'
 import { TopTokens } from '@/components/recap/top-tokens'
 import { useStory } from '@/features/recap/use-story'
@@ -14,9 +17,9 @@ import type { Story } from '@/utils/api'
 // The story: a vertical feed after the intro (build notes, section 2). Swipe up or the round arrow
 // is the next part, swipe down is one part back. Nothing moves on by itself, except the answer of
 // the quick guess.
-// Built so far: screens 1 to 3. Until the next ones join, the last part has no arrow.
+// Built so far: screens 1 to 5 and 8. Until the next ones join, the last part has no arrow.
 
-type PartKey = 'first' | 'days' | 'mood' | 'guess' | 'top'
+type PartKey = 'first' | 'days' | 'mood' | 'guess' | 'top' | 'hold' | 'age' | 'standing'
 
 interface Part {
   key: PartKey
@@ -35,6 +38,9 @@ function partsOf(story: Story): Part[] {
   if (story.first) screens.push(['first'])
   if (story.activity) screens.push(story.activity.moodDays ? ['days', 'mood'] : ['days'])
   if (story.top) screens.push(['guess', 'top'])
+  if (story.hold) screens.push(['hold'])
+  if (story.age) screens.push(['age'])
+  if (story.standing) screens.push(['standing'])
   return screens.flatMap((screen, index) => screen.map((key, position) => ({ key, step: index + 1, part: position + 1, parts: screen.length })))
 }
 
@@ -44,6 +50,9 @@ function PartView({ name, story, onNext }: { name: PartKey; story: Story; onNext
   if (name === 'mood' && story.activity?.moodDays) return <MoodDays counts={story.activity.moodDays} />
   if (name === 'guess' && story.top) return <QuickGuess symbols={story.top.tokens.slice(0, 3).map((token) => token.symbol)} onAnswered={onNext} />
   if (name === 'top' && story.top) return <TopTokens top={story.top} />
+  if (name === 'hold' && story.hold) return <Hold hold={story.hold} />
+  if (name === 'age' && story.age) return <Age age={story.age} />
+  if (name === 'standing' && story.standing) return <Standing standing={story.standing} />
   return null
 }
 

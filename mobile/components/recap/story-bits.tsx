@@ -1,8 +1,8 @@
-import { useEffect, useState } from 'react'
-import { StyleProp, StyleSheet, Text, View, ViewStyle } from 'react-native'
-import { useReducedMotion } from 'react-native-reanimated'
+import { PropsWithChildren, useEffect, useState } from 'react'
+import { StyleProp, StyleSheet, Text, TextStyle, View, ViewStyle } from 'react-native'
+import Animated, { useReducedMotion } from 'react-native-reanimated'
 import { Fade } from '@/components/recap/motion'
-import { colors, fonts } from '@/constants/theme'
+import { colors, easeOut, fonts } from '@/constants/theme'
 
 // Small pieces the story screens share.
 
@@ -82,6 +82,36 @@ export function BigText({ text, fitText, tail, tailRatio = 0.5, size, width, col
   )
 }
 
+const popFrames = { from: { opacity: 0, transform: [{ scale: 0.4 }, { rotate: '-20deg' }] }, to: { opacity: 1, transform: [{ scale: 1 }, { rotate: '-6deg' }] } }
+const floatFrames = { from: { transform: [{ translateY: 0 }] }, to: { transform: [{ translateY: -8 }] } }
+
+// The gold disc of a story screen: tilted, it pops in at 0.75 s and then floats.
+export function Disc({ size, label, children }: PropsWithChildren<{ size: number; label: string }>) {
+  const still = useReducedMotion()
+  return (
+    <Animated.View
+      accessible
+      accessibilityLabel={label}
+      style={!still && { animationName: floatFrames, animationDuration: '4500ms', animationDelay: '1250ms', animationTimingFunction: 'ease-in-out', animationIterationCount: 'infinite', animationDirection: 'alternate' }}
+    >
+      <Animated.View
+        style={[
+          styles.disc,
+          { width: size, height: size, borderRadius: size / 2 },
+          still ? { transform: [{ rotate: '-6deg' }] } : { animationName: popFrames, animationDuration: '500ms', animationDelay: '750ms', animationTimingFunction: easeOut, animationFillMode: 'both' },
+        ]}
+      >
+        {children}
+      </Animated.View>
+    </Animated.View>
+  )
+}
+
+// The small capital words on a disc and over a chart.
+export function DiscLabel({ text, style }: { text: string; style?: StyleProp<TextStyle> }) {
+  return <Text style={[styles.discLabel, style]}>{text}</Text>
+}
+
 // The milk serif words next to the giant number, like "days" or "of your active days".
 export function SerifLine({ text, size, delay = 500, style }: { text: string; size: number; delay?: number; style?: StyleProp<ViewStyle> }) {
   return (
@@ -105,4 +135,15 @@ export function WarmLine({ text, style }: { text: string | null; style?: StylePr
 const styles = StyleSheet.create({
   measure: { position: 'absolute', left: 0, top: 0, width: 4000, opacity: 0 },
   warm: { fontFamily: fonts.serif, fontSize: 25, lineHeight: 27, color: colors.gold },
+  disc: {
+    backgroundColor: colors.gold,
+    alignItems: 'center',
+    justifyContent: 'center',
+    shadowColor: '#000',
+    shadowOpacity: 0.4,
+    shadowRadius: 22,
+    shadowOffset: { width: 0, height: 22 },
+    elevation: 14,
+  },
+  discLabel: { fontFamily: fonts.bold, fontSize: 11, letterSpacing: 1.1, textTransform: 'uppercase', color: colors.ink },
 })
