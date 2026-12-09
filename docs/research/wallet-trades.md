@@ -17,8 +17,16 @@ Run on 9 Dec 2026 with the hackathon key: `cd backend && npm run check:trades`. 
 - **One swap can be several rows.** A routed swap shows one row per pool it went through, all with the same `tx_hash` (seen: 2 to 5 rows per transaction). Group by `tx_hash` first.
 - **Rows in one transaction are not always one route.** Seen: "SOL to $JUP" and "another token to USDC" in the same transaction. So do not just take the first and last row. Per transaction, add up what left the wallet and what came in per token; tokens that cancel out are only the route. What is left is the decision (sold X, bought Y).
 - **`kind` is from the pool's point of view**, not the wallet's. Use `from_token_address` and `to_token_address` to tell a buy from a sell.
-- **Bots exist.** One sampled wallet filled 300 rows in two days. The cap of 20 pages per 30 day window (6,000 rows) will cut such wallets; decide with Foxy what the app says to them.
+- **Bots exist.** One sampled wallet filled 300 rows in two days. Foxy's rule (9 Dec): a wallet that fills 50 pages (15,000 rows) in one 30 day window gets the bot screen and no recap. Checked on two very busy wallets with `npm run check:bot`: both hit the cap. The newest window is read first and alone, so the cap costs 50 calls (about 40 s).
 - An address with no trades in the window returns HTTP 200 with an empty list, not an error. The top traders of $JUP (from `top_traders`) had no trades at all in the windows tested, so that endpoint is no good for picking test wallets.
+
+## Window facts (checked 9 Dec)
+
+- `to` is exclusive: `from=2026-12-08&to=2026-12-09` returns the 8th only.
+- `to` must not be in the future (HTTP 400), so the last window ends a minute before now.
+- `from` and `to` take UNIX seconds or an ISO date (`YYYY-MM-DD` or `YYYY-MM-DDTHH:MM`). A full ISO time with seconds and Z is refused.
+- A window of 30 days is fine, 31 days is HTTP 400.
+- Every row has an `id`, used to drop doubles.
 
 ## Still to check
 

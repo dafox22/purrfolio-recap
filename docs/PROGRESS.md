@@ -17,7 +17,7 @@ Last update: 9 Dec 2026, session 1 (reading and checks only, no app code yet).
 - Seeker: seen by adb as `SM02E4072816676` but state is `unauthorized`. Foxy must tap Allow on the "Allow USB debugging?" prompt on the phone.
 - The handoff folder path has spaces ("solana wrapped by purrfolio"). Android native builds often break on spaces. Plan: create the repo at `~/purrfolio-recap` and copy build-notes.md, screens/, designs/ and this file into its `docs/`.
 
-## Template pick (waiting for Foxy's OK)
+## Template pick (done: expo-kit-minimal)
 
 `expo-kit-minimal` from `npx solana-mobile@latest create purrfolio-recap --template expo-kit-minimal`.
 Why: Expo SDK 58, React Native 0.88, TypeScript, expo-router. Mobile Wallet Adapter (via `@wallet-ui/react-native-kit`) and Seeker Connect are already wired, Reanimated 4.7 and gesture-handler are already installed, and it ships a Fake Wallet test script. The other minimal option, `expo-web3js-minimal`, uses the older web3.js and has no Seeker Connect.
@@ -102,22 +102,56 @@ Leftovers in build-notes (I follow the newer rule, listed here so nobody is surp
 - DNA order: Cat coins, Memecoins, DePIN, AI agents, RWA, Gaming, Infrastructure, DeFi, Majors. Meme category or Pump Fun label means Memecoins. pump.fun token with no other label is a memecoin, a token with no label that is not from pump.fun is Other. Code: `backend/src/dna.ts`, result table: `docs/research/dna-categories.md`.
 - Crypto age: oldest pool date when the genesis date is empty (it was empty for all 21 tested tokens).
 
-## Status (9 Dec, end of session 1)
+## Decisions by Foxy (9 Dec, night)
 
-- M0 done: the template app builds (Gradle, JDK 17 from `~/jdks`) and runs on the Seeker as `app.purrfolio.recap` on mainnet.
-- Connect and sign in work end to end on the Seeker: Foxy approved the wallet sheet, the app showed "Connected to alice.skr" and "Signed in with <address>". The account label from the wallet is the .skr name, so the greeting of the signed in wallet may not need an RPC lookup at all (check in M1).
-- **Wallet trades work for Solana** (the gate Foxy set). Details and what it means for the pipeline: `docs/research/wallet-trades.md`.
-- Key is in `backend/.env.local`: 500 calls per minute, 500,000 credits per month. About 30 credits used so far.
-- Commits are local only. No GitHub repo yet (ask Foxy before creating or pushing).
-- Run the app: `cd mobile && npx expo start --dev-client`, then `adb reverse tcp:8081 tcp:8081` and open the app on the phone. Backend tests: `cd backend && npm test`.
+- Bots: the cap is 50 pages per 30 day window (15,000 rows). Only a wallet that hits it gets no recap. No "200 decisions a day" rule. The screen: gold serif "beep boop", big "This wallet trades like a bot.", small "Mittens only sniffs humans. Try another wallet.", button "Add more wallets". Log how often the cap is hit, with no addresses.
+- DCA and limit orders: one "plan" decision per DCA, until Foxy finds a wallet that uses them.
+- DNA order and results stay. A small AI group is fine, $USDY out as a stablecoin is fine.
+- Greeting: the name the wallet sends in the authorization (like "alice.skr"). No RPC. No name: the short address. `SOLANA_MAINNET_RPC_URL` stays empty.
+- Assets arrived (in `mobile/assets/recap/`): `recap-pack.png` is 756 x 1225, `mittens-sitting.png` is 384 x 384, the sniffing loop has 16 frames of 360 x 360 (not 12), 300 ms each. Nothing is missing.
+
+## Status (9 Dec, end of session 2): M1 done
+
+What works on the Seeker, with real data only:
+
+- **Opener** (F02_Open). "Sign in with wallet" asks the server for a nonce, the wallet signs a sign in message, the server checks the signature, the domain and the nonce and hands out a session token (30 days). Verified with Foxy's wallet: server log "sign in ok".
+- **Wallet list** behind "Add more wallets": paste an address, up to 10 with the signed in one, remove, "Sign out". There is no board for it, so it is built in the opener's style (copy by Claude, Foxy to confirm).
+- **Loading** (F02_Load) with the Mittens loop, the six lines, the dots, the error hint with retries after 2 s, 5 s and 15 s, and the **slow state** (V02_LoadSlow) after 30 s or three failed retries. "Turn on notifications" asks for the Android permission and hides when it is already granted.
+- **The recap job on the server**: reads all trades of every wallet for 2026 (30 day windows, cursor pages, newest window first), counts trades (one per tx_hash) and active days in the phone's time zone, then answers ready, not_enough_data or bot. Foxy's wallet: 12 calls, under a second.
+- **Not much data** (F02_Empty, "this wallet" or "these wallets") and the **bot screen** next to it. Both end in "Add more wallets".
+- **Bot cap checked on real wallets** (`npm run check:bot`): two very busy wallets both hit the cap. Finding the cap costs 50 calls and about 40 s. The log line is "bot cap hit: N of M recaps so far".
+- **Intro**: only the greeting ("gm, alice.skr") and the headline so far. The $SOL line and the story screens are next.
+- "Powered by Coingecko" in the corner and on the opener, a tap opens the Coingecko API page.
+- Checks: backend 26 tests, app 33 tests, type check and lint clean.
+
+How things are built:
+
+- Backend: `backend/src/` has `auth.ts` (sign in), `coingecko.ts` (the only place that calls Coingecko: key from env, 450 calls per minute, retries with backoff, call counter per recap), `trades.ts` (year fetch and the cap), `recap-jobs.ts` (queue, gate), `server.ts` (routes). Jobs and sessions live in memory for now.
+- App: screens in `mobile/app/` (index, wallets, loading, no-data, bot, recap), shared parts in `mobile/components/recap/`, session in `mobile/features/session/`, the job follower in `mobile/features/recap/`.
+- Facts learned about wallet trades: `to` is exclusive and must not be in the future, `from` and `to` take UNIX seconds, the window is 30 days at most. A date alone means midnight UTC.
+- Android cuts glyphs at the line box when the line height is smaller than the font. Big headlines go through `components/recap/hero-text.tsx`, which draws each line on its own.
+- The template's `reset-project` script and its test are removed: it deletes `features/`, which now holds our code.
+- `backend/.env.local` now also has `SESSION_SECRET` (made on this machine), so sessions survive a server restart.
+
+Run it:
+
+1. Backend: `cd backend && npm run dev`
+2. Bundler: `cd mobile && npx expo start --dev-client` (not with `CI=1`: that turns file watching off and the phone keeps old code)
+3. Phone: `adb reverse tcp:8081 tcp:8081` and `adb reverse tcp:8787 tcp:8787`, then open the app.
+4. Look at one state alone (development builds only): `adb shell am start -a android.intent.action.VIEW -d "purrfolio-recap://bot"`, also `no-data`, `loading?preview=normal`, `loading?preview=slow`.
+
+Credits used so far: about 900 of 500,000 (most of them in the bot cap check).
 
 ## Waiting on Foxy
 
-1. The new assets (`assets/recap-pack.png`, `assets/mittens-sniff/`, `assets/mittens-sitting.png`) are not in `~/purrfolio-recap` or in the handoff folder. Foxy must copy them into `~/purrfolio-recap/assets/`. Note: the prompt says the pack is 874 x 1416, Foxy's message says 756 x 1225 (3x of 252 x 408); check the real file.
-2. Backend host (proposal: Fly.io, one small Node service with SQLite).
+1. Backend host (proposal: Fly.io, one small Node service with SQLite). Needed before anyone else can use the APK: today the app talks to the Mac over USB.
+2. Push notifications need Firebase (a cloud account, Foxy must approve). Until then the slow state promises a notification that nothing sends.
 3. A wallet that uses Jupiter DCA or limit orders, to check `tx_from_address` for them.
-4. What the app says to bot-like wallets that hit the cap of 20 pages per 30 day window.
+4. Wording to confirm: the wallet list ("your wallets", "Count them together.", "Paste a wallet address", the hint under it), the button "Open my Recap" when already signed in, and the short error lines under the sign in button.
+5. Loading is over in under a second for a small wallet. Keep it that short, or show the cat for a minimum time?
+6. The bot screen says "This wallet" also when several wallets were added and only one of them is the bot.
+7. The cat frames are 360 px and are shown at 660 px on the Seeker (220 dp at 3x), so they look a little soft. Frames of 660 px would be sharp.
 
 ## Next steps
 
-M1: opener screen (design F02_Open) with sign in, backend verifies the signature, pasted extra wallets up to 10, greeting name. Then M2: the pipeline (trades in 30 day windows, grouping by tx_hash with net token amounts, tokens/multi, Token Info, coin categories, holders chart, Fear & Greed, SOL chart), the shared cache and the job queue.
+M2: the rest of the pipeline (group rows by tx_hash into decisions with net token amounts, tokens/multi, Token Info, coin categories, holders chart, Fear & Greed, SOL chart), the shared token cache, stored recaps (SQLite), then M3: the story screens with real data, starting with the intro's $SOL line.
