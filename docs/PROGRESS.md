@@ -214,15 +214,68 @@ Decisions by Foxy: short reports only (what is needed from him, nothing else); d
 - **The app talks to the hosted backend by default** (`mobile/utils/api.ts`). For a backend on the Mac set `EXPO_PUBLIC_BACKEND_URL` in `mobile/.env.local`. Sessions from the local backend do not work on the host, so the phone signs in once more.
 - `backend/.env.local` on the Mac also holds the Supabase address and secret key, so a local backend shares the same data.
 
+## Status (9 Dec, session 6): the whole story is built
+
+Foxy asked for the rest of the app in one go, with small problems and assumptions listed at the end. They are in "Assumptions made in session 6" below.
+
+- **The story is one object.** When a job is ready the server computes the `Story` (`backend/src/story.ts`, with `story-dna.ts`, `story-early.ts` and `token-info.ts`), stores it in `jobs.story` and `GET /recap/:id` returns it. `STORY_VERSION` (now 6) makes old stored stories compute again. The phone keeps it in memory only.
+- **New Coingecko calls**: Token Info per traded token (tags, holders, 24 h cache), coin categories for tokens that are a listed coin (7 days), the holders chart only for tokens that can win "You were early" (24 h), Fear & Greed for the year. A small real recap (12 trades, 3 tokens) costs about 19 calls.
+- **Story screens in the app** (`mobile/app/story.tsx`, one component per part in `mobile/components/recap/`): 1 First trade, 2 Days on-chain and Market mood, 3 Quick guess and Most traded, 4 Longest hold, 5 Crypto age, 6 the DNA question and Your 2026 DNA, 7 You were early, 8 Still standing, 9 the pack and the year card with the type. A screen without data is left out and its step on the progress line with it.
+- **The end** (`mobile/app/end.tsx`): the goal for 2027 (six choices, kept on the device) and the Purrfolio slide with "Open Purrfolio" (opens the app, or its dApp Store page when it is not installed) and "Watch again".
+- **Share sheet** (`mobile/components/recap/share-sheet.tsx`, cards in `mobile/features/share/share-card.tsx`): a screenshot of a story part opens it. The image is the app's own card at 1080 x 1920, never the raw screenshot. Targets: Save, X, Telegram, Copy link, More. Nothing happens on the questions, the pack, the goal and the Purrfolio slide.
+- **New native modules** (the development build must be rebuilt after pulling): `expo-intent-launcher`, `expo-clipboard`, `expo-media-library`, `react-native-share`. The manifest names three apps the recap may look for (`mobile/plugins/with-app-queries.js`): Purrfolio, X, Telegram. All media and storage permissions stay blocked in `app.json`: saving a picture needs none on Android 11 and newer, and seeing a screenshot needs none on Android 14 and newer.
+- Building on this Mac: `JAVA_HOME` must point at the Java inside Android Studio (the system Java is 8) and `ANDROID_HOME` at `~/Library/Android/sdk`.
+- Checks: backend 85 tests (fake data only), type check and lint clean on both sides.
+- Checked on the Seeker with the real wallet: screens 1 to 5, the pack, the year card (type Loaf), the goal, the Purrfolio slide, "Open Purrfolio" (opens the installed app), "Watch again", and the share sheet with all five targets (the saved image is 1080 x 1920, X and Telegram got the picture, nothing was posted or sent). The screenshot was made with the system screenshot key over adb. Screens 6, 7 and 8 were seen only with sample values on the Mac's own build, never committed: the real wallet has too few tokens for them.
+- Android 14 and newer shows its own small notice when an app sees a screenshot ("Recap detected this screenshot"). That is the system, not the app.
+- X has two share targets (chat and post), so Android asks which one the first time.
+
+### Assumptions made in session 6
+
+Data:
+- First trade passes over tokens without a Coingecko ticker and trades that are still 2025 on the phone's calendar. The mood of a day is looked up by the phone's calendar date.
+- Most traded and crypto age leave out SOL, liquid staking tokens, stablecoins and tokens without a ticker. A swap of two tokens counts for both.
+- "Still trades" = known to Coingecko, at least $1,000 in pools and any trade in the last 24 h. A token Coingecko does not know counts as gone.
+- Launch year = the oldest of a token's top pools (Coingecko's genesis date is empty for these tokens). The average is by tokens.
+- A hold runs from the first buy this year to the sale of everything (2% of the peak left counts as sold), over all wallets together. Transfers, buys before 2026 and dust under $5 are not seen. An open hold of a token that no longer trades is left out.
+- DNA eras are calendar quarters named winter, spring, summer, autumn. A leader needs 3 trades and 35% of the quarter. At most three eras are said.
+- You were early: the chart point must be within 8 days of the buy, "did not fall" means today is at least 70% of the peak after the buy, the growth is rounded down and holders to two digits. The Coingecko holders chart is weekly and starts around October 2024.
+- Types: Zoomies needs at least 4 holds, Diamond Paw needs a second buy or a partial sale during the hold and no wrapped majors, a token under 1,000 holders is not named in the line under the card.
+
+Screens:
+- The footer says "Powered by Coingecko" where the boards say "Data: Coingecko" (the approved wording).
+- Equal busiest days: the earlier one. Equal top moods: the one nearer to fear. A neutral day reads "The whole market was neutral that day."
+- Hold: the "since" disc and "the one you did not let go" only for a hold of 30 days or more that is still held, otherwise "the longest you held on was".
+- Standing: "all of your picks made it" and "none of your picks made it" for the two extremes.
+- Year card: a stat without data is left out. Under 10 active days the fourth stat is "Longest hold". The pack opens on a tap, a swipe up or the arrow.
+- Goal: "Set my goal" is off until a goal is picked. A goal set before is picked again when the screen opens. A swipe down goes back.
+- The bubble on the Purrfolio slide says "I will be watching. Quietly." (the wording table), the board says only "I will be watching."
+- "Watch again" goes back to the intro of the same recap, not to the opener.
+
+Share:
+- Share cards speak as "I" ("my first trade of the year", "this year I traded on").
+- The mood card says the word ("Greed" + "days"), the DNA card the group word, never a percent.
+- The year card image carries the goal for 2027 when one is set.
+- "Copy link" copies https://purrfolioapp.com until the launch post on X exists (`AppConfig.shareLink`).
+- X or Telegram not installed: the Android share menu opens instead.
+- The share cards for First trade, Most traded and Longest hold name the token whatever its holder count. The 1,000 holders rule is applied only to the line under the year card and to "You were early".
+- X gets the picture without any text.
+
 ## Waiting on Foxy
 
 1. Nothing for hosting. One real recap ran from the Seeker through Vercel and Supabase: ready in 2.3 s, 18 Coingecko calls, the usage table counted it.
 2. A wallet that uses Jupiter DCA or limit orders, to check who signs their fills.
 3. Wording to confirm (screenshots in `screenshots/`): the wallet list, "Open my Recap", the error lines under the sign in button, the line "trades like a bot, not counted", and "Mittens only sniffs humans." on the several wallets bot screen.
 4. Bigger Mittens frames (660 px) when there are some.
+5. A screenshot with the real buttons on a story screen, to see the share sheet the way a user gets it.
+6. The link for "Copy link" (the launch post on X). Until then it copies https://purrfolioapp.com.
+7. The year card image says "Get yours: Purrfolio Recap on the dApp Store" while the app is not in the store yet.
+8. A wallet with many tokens (or a second wallet added), so DNA, You were early and Still standing show with real data.
+9. The wording of the share cards and the choices in "Assumptions made in session 6".
 
 ## Next steps
 
-1. Rest of the pipeline: Token Info (onchain tags, holders), coin categories for the DNA, holders chart for "You were early", Fear & Greed chart, the finished recap as one stored result.
-2. Story screens in order, starting with 1 First trade (with the Start button on the intro).
-3. Hosting: watch the usage table and the Vercel usage page as real use starts.
+1. Foxy walks through the whole story on the Seeker and takes a screenshot with the real buttons.
+2. A wallet with many tokens, to see DNA, You were early and Still standing with real data.
+3. The release build (own keystore), the dApp Store listing and the demo video.
+4. Hosting: watch the usage table and the Vercel usage page as real use starts.

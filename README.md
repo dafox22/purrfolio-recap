@@ -1,6 +1,6 @@
 # Purrfolio Recap
 
-Your year on Solana, told like a story. Sign in with your wallet on a Solana Seeker and Mittens the cat walks you through your 2026: your first trade, your busiest days, the tokens you kept, your 2026 DNA and a card to share.
+Your year on Solana, told like a story. Sign in with your wallet on a Solana Seeker and Mittens the cat walks you through your 2026: your first trade, your busiest days, the tokens you kept, your 2026 DNA, the type of trader you were and a card to share. Take a screenshot of any story screen and the app offers a clean share card for it.
 
 Purrfolio Recap is a new app, built from scratch during the hackathon window (from 1 December 2026) for the Superteam Long Tail track "Seeker Mobile Apps with Coingecko Data". It is separate from the existing Purrfolio app.
 
@@ -18,10 +18,17 @@ Purrfolio Recap is a new app, built from scratch during the hackathon window (fr
 
 All recap data comes from the Coingecko API (onchain endpoints on network `solana`, plus coin data):
 
-- wallet trades for the year, in 30 day windows
-- token facts (`tokens/multi`): symbol, liquidity, volume, pool age
-- category lists to tell SOL, staked SOL and stablecoins from tokens
-- the $SOL price chart of the year for the intro
+| Screen | Coingecko data behind it |
+|---|---|
+| Intro | the $SOL price chart of the year |
+| First trade, days on-chain, most traded, longest hold | wallet trades for the year, in 30 day windows |
+| Market mood | the Fear & Greed index, day by day |
+| Crypto age, still standing | token facts (`tokens/multi`): symbol, liquidity, volume, the age of the oldest pool |
+| Your 2026 DNA | Token Info tags and coin categories |
+| You were early | the holders chart of a token |
+| Your type and the year card | all of the above |
+
+Category lists tell SOL, staked SOL and stablecoins from tokens.
 
 The app shows "Powered by Coingecko" with a link.
 
@@ -35,7 +42,7 @@ The app shows "Powered by Coingecko" with a link.
 
 ## Run it yourself
 
-You need Node 24, a Coingecko API key (Analyst plan or higher for the onchain wallet endpoints), the Android SDK and a phone or emulator with a Solana wallet.
+You need Node 24, Java 17 or newer (the one inside Android Studio works: point `JAVA_HOME` at it), a Coingecko API key (Analyst plan or higher for the onchain wallet endpoints), the Android SDK (`ANDROID_HOME`) and a phone or emulator with a Solana wallet.
 
 Backend:
 
