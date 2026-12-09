@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Intro: greeting with the short address</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@400;500;800;900&amp;family=Instrument+Serif:ital@0;1&amp;display=swap">
+<style>
+body{margin:0}
+button{cursor:pointer;font:inherit}
+
+.l2{position:relative;width:390px;height:844px;box-sizing:border-box;overflow:hidden;padding:20px 24px 28px;display:flex;flex-direction:column;background:#16131D;color:#FFF8E7;font-family:'Inter Tight',sans-serif}
+.l2>*{position:relative}
+.l2>.blob{position:absolute;inset:-20%;pointer-events:none;animation:l2Drift 12s ease-in-out infinite alternate}
+.l2 .voice{margin:0;font-family:'Instrument Serif',serif;font-style:italic;font-size:36px;line-height:1;color:#FFC857}
+.l2 .voice span{display:inline-block;animation:l2Word .5s cubic-bezier(.2,.8,.2,1) both}
+.l2 .serif{font-family:'Instrument Serif',serif;font-style:italic;line-height:1}
+.l2 .hero{margin:0;font-weight:900;line-height:.8;letter-spacing:-.06em;white-space:nowrap}
+.l2 .lbl{font-size:13px;font-weight:800;letter-spacing:.1em;text-transform:uppercase}
+.l2 .hd{display:flex;justify-content:space-between;align-items:center;margin-top:14px;min-height:36px}
+.l2 .pill{height:36px;padding:0 16px;border-radius:18px;border:1px solid rgba(255,248,231,.5);background:transparent;color:#FFF8E7;font-weight:800;font-size:13px;letter-spacing:.08em;text-transform:uppercase;display:flex;align-items:center;gap:8px}
+.l2 .disc{flex:none;border-radius:50%;background:#FFC857;color:#16131D;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;box-shadow:0 22px 44px rgba(0,0,0,.4);animation:l2Pop .5s cubic-bezier(.2,.8,.2,1) .75s both,l2Float 4.5s ease-in-out 1.25s infinite alternate}
+.l2 .rise{animation:l2Rise .8s cubic-bezier(.2,.8,.2,1) both}
+.l2 .fade{animation:l2Fade .6s ease-out both}
+.l2 .gx{transform-origin:0 50%;animation:l2GrowX .6s cubic-bezier(.2,.8,.2,1) both}
+.l2 .gy{transform-origin:50% 100%;animation:l2GrowY .5s cubic-bezier(.2,.8,.2,1) both}
+@keyframes l2Drift{from{transform:translate(0,0) scale(1)}to{transform:translate(-26px,30px) scale(1.08)}}
+@keyframes l2Float{from{transform:translateY(0) rotate(-6deg)}to{transform:translateY(-8px) rotate(-6deg)}}
+@keyframes l2Pop{from{opacity:0;transform:scale(.4) rotate(-20deg)}to{opacity:1;transform:scale(1) rotate(-6deg)}}
+@keyframes l2Word{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+@keyframes l2Rise{from{opacity:0;transform:translateY(70px)}to{opacity:1;transform:none}}
+@keyframes l2Fade{from{opacity:0}to{opacity:1}}
+@keyframes l2GrowX{from{transform:scaleX(0)}to{transform:scaleX(1)}}
+@keyframes l2GrowY{from{transform:scaleY(0)}to{transform:scaleY(1)}}
+@keyframes l2Draw{to{stroke-dashoffset:0}}
+@keyframes l2Nudge{0%,100%{transform:translateY(-2px)}50%{transform:translateY(3px)}}
+@keyframes l2Up{from{opacity:0;transform:translateY(28px)}to{opacity:1;transform:none}}
+@keyframes l2Down{from{opacity:0;transform:translateY(-28px)}to{opacity:1;transform:none}}
+.l2 .swipe svg{animation:l2Nudge 1.6s ease-in-out infinite}
+@keyframes l2Pulse{0%,100%{box-shadow:0 0 0 0 rgba(255,200,87,.7)}50%{box-shadow:0 0 0 9px rgba(255,200,87,0)}}
+
+.l2 .rider{position:absolute;left:0;top:0;width:18px;height:18px;margin:-9px 0 0 -9px;border-radius:50%;background:#FFF8E7;box-shadow:0 0 0 6px rgba(255,248,231,.18);offset-path:path('M0 150 C 30 150 40 62 72 62 S 112 172 142 152 S 172 30 204 42 S 244 192 272 172 S 310 92 332 102 S 368 62 390 50');offset-rotate:0deg;offset-distance:100%;animation:l2Ride 1.25s cubic-bezier(.45,0,.3,1) .35s both}
+@keyframes l2Ride{from{offset-distance:0%}to{offset-distance:100%}}
+
+.l2 .g2y{transform-box:fill-box;transform-origin:50% 100%;animation:g2Y .6s cubic-bezier(.2,.8,.2,1) both}
+.l2 .g2x{transform-box:fill-box;transform-origin:0 50%;animation:g2X .7s cubic-bezier(.2,.8,.2,1) both}
+.l2 .g2p{transform-box:fill-box;transform-origin:50% 50%;animation:g2P .45s cubic-bezier(.2,.8,.2,1) both}
+.l2 .g2d{stroke-dasharray:1000 1000;animation:g2D 1.4s ease-out both}
+.l2 .g2f{animation:l2Fade .5s ease-out both}
+.l2 .g2t{transform-box:fill-box;transform-origin:50% 100%;animation:g2T .5s cubic-bezier(.2,.8,.2,1) both}
+@keyframes g2Y{from{transform:scaleY(0)}to{transform:none}}
+@keyframes g2X{from{transform:scaleX(0)}to{transform:none}}
+@keyframes g2P{from{opacity:0;transform:scale(.3)}to{opacity:1;transform:none}}
+@keyframes g2D{from{stroke-dashoffset:1000}to{stroke-dashoffset:0}}
+@keyframes g2T{from{transform:none}to{transform:rotate(80deg)}}
+
+@media (prefers-reduced-motion: reduce){*{animation:none !important}}
+</style>
+</helmet>
+<div class="l2">
+<div class="blob" aria-hidden="true" style="background: radial-gradient(circle at 86% 26%, rgba(255,200,87,.34) 0%, rgba(255,200,87,0) 30%), radial-gradient(circle at 8% 84%, rgba(195,202,214,.2) 0%, rgba(195,202,214,0) 30%)"></div>
+<div style="display: flex; justify-content: space-between; padding-bottom: 12px; border-bottom: 1px solid rgba(255,248,231,.5)" class="lbl"><span>Purrfolio Recap</span><span>2026</span></div>
+<p class="fade" style="margin: 24px 0 0; font-size: 18px; font-weight: 800; letter-spacing: -.01em; color: #FFF8E7; animation-delay: .05s">gm, 7Qp4…xK2m</p>
+<p class="voice" style="margin-top: 10px; font-size: 34px; white-space: nowrap"><span style="animation-delay: 0.25s">2026</span> <span style="animation-delay: 0.33s">was</span> <span style="animation-delay: 0.41s">a</span> <span style="animation-delay: 0.49s">rollercoaster</span></p>
+<h1 class="hero rise" style="font-size: 82px; line-height: .88; margin: 12px 0 0 -4px; white-space: normal; animation-delay: .4s">But you made it <span style="color: #FFC857">through.</span></h1>
+<div role="img" aria-label="The SOL line of 2026, silver in January turning gold by December. The high and the low are marked with their month, and a haloed gold dot at December says you made it." style="position: relative; margin: auto -24px 0; height: 210px; "><svg width="390" height="210" viewBox="0 0 390 210" style="display: block; overflow: visible; " aria-hidden="true"><defs><linearGradient id="g5l" x1="0" x2="1"><stop offset="0" stop-color="#C3CAD6"></stop><stop offset=".55" stop-color="#C3CAD6"></stop><stop offset="1" stop-color="#FFC857"></stop></linearGradient><linearGradient id="g5a" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FFC857" stop-opacity=".35"></stop><stop offset="1" stop-color="#FFC857" stop-opacity="0"></stop></linearGradient></defs><path d="M0.0 130.3 C 17.75 130.3 17.75 80.6 35.5 80.6 C 53.2 80.6 53.2 157.4 70.9 157.4 C 88.65 157.4 88.65 139.4 106.4 139.4 C 124.10000000000001 139.4 124.10000000000001 40.0 141.8 40.0 C 159.55 40.0 159.55 53.5 177.3 53.5 C 195.0 53.5 195.0 180.0 212.7 180.0 C 230.45 180.0 230.45 166.5 248.2 166.5 C 265.9 166.5 265.9 107.7 283.6 107.7 C 301.35 107.7 301.35 98.7 319.1 98.7 C 336.8 98.7 336.8 80.6 354.5 80.6 C 372.25 80.6 372.25 67.1 390.0 67.1 L390 210 L0 210z" fill="url(#g5a)" class="g2f" style="animation-delay: 0.600s"></path><path d="M0.0 130.3 C 17.75 130.3 17.75 80.6 35.5 80.6 C 53.2 80.6 53.2 157.4 70.9 157.4 C 88.65 157.4 88.65 139.4 106.4 139.4 C 124.10000000000001 139.4 124.10000000000001 40.0 141.8 40.0 C 159.55 40.0 159.55 53.5 177.3 53.5 C 195.0 53.5 195.0 180.0 212.7 180.0 C 230.45 180.0 230.45 166.5 248.2 166.5 C 265.9 166.5 265.9 107.7 283.6 107.7 C 301.35 107.7 301.35 98.7 319.1 98.7 C 336.8 98.7 336.8 80.6 354.5 80.6 C 372.25 80.6 372.25 67.1 390.0 67.1" pathLength="1000" class="g2d" fill="none" stroke="url(#g5l)" stroke-width="5" stroke-linecap="round"></path><g class="g2p" style="animation-delay: 1.200s"><circle cx="141.8" cy="40.0" r="6" fill="#FFF8E7"></circle><text x="141.8" y="24.0" fill="#FFF8E7" font-size="11" font-weight="800" text-anchor="middle" letter-spacing=".1em" style="font-family: 'Inter Tight', sans-serif">HIGH · MAY</text></g><g class="g2p" style="animation-delay: 1.300s"><circle cx="212.7" cy="180.0" r="6" fill="#C3CAD6"></circle><text x="200.7" y="184.0" fill="#C3CAD6" font-size="11" font-weight="800" text-anchor="end" letter-spacing=".1em" style="font-family: 'Inter Tight', sans-serif">LOW · JUL</text></g><g class="g2p" style="animation-delay: 1.450s"><text x="362.0" y="43.099999999999994" fill="#FFC857" font-size="11" font-weight="800" text-anchor="end" letter-spacing=".1em" style="font-family: 'Inter Tight', sans-serif">$SOL</text></g></svg><style>@keyframes g5Ride{from{offset-distance:0%}}
+.g5ride{position:absolute;left:0;top:0;width:44px;height:44px;box-sizing:border-box;border-radius:50%;border:2px solid rgba(255,200,87,.5);display:flex;align-items:center;justify-content:center;offset-path:path('M0.0 130.3 C 17.75 130.3 17.75 80.6 35.5 80.6 C 53.2 80.6 53.2 157.4 70.9 157.4 C 88.65 157.4 88.65 139.4 106.4 139.4 C 124.10000000000001 139.4 124.10000000000001 40.0 141.8 40.0 C 159.55 40.0 159.55 53.5 177.3 53.5 C 195.0 53.5 195.0 180.0 212.7 180.0 C 230.45 180.0 230.45 166.5 248.2 166.5 C 265.9 166.5 265.9 107.7 283.6 107.7 C 301.35 107.7 301.35 98.7 319.1 98.7 C 336.8 98.7 336.8 80.6 354.5 80.6 C 372.25 80.6 372.25 67.1 390.0 67.1');offset-rotate:0deg;offset-distance:100%;animation:g5Ride 1.4s ease-out both}
+.g5ride i{width:18px;height:18px;border-radius:50%;background:#FFC857}</style><div class="g5ride" aria-hidden="true"><i></i></div></div>
+<a href="F02_First.dc.html" class="fade" style="margin-top: 28px; flex: none; height: 58px; text-decoration: none; border-radius: 29px; background: #FFF8E7; color: #16131D; font-weight: 800; font-size: 17px; display: flex; align-items: center; justify-content: center; gap: 10px; animation-delay: .9s">Start<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"></path></svg></a>
+<p class="fade" style="margin: 14px 0 0; text-align: center; font-size: 12px; font-weight: 400; line-height: 1; color: #9A93A6; animation-delay: 1s">Data: Coingecko</p>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,13 @@
+node_modules/
+.DS_Store
+
+# secrets: never commit real keys
+.env
+.env.local
+.env.*.local
+*.keystore
+*.jks
+
+# local data and logs
+backend/data/
+*.log

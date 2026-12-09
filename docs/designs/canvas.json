@@ -1,0 +1,2967 @@
+{
+  "v": 3,
+  "attachments": {},
+  "boards": {
+    "C30_s10_mergeA.dc.html": {
+      "h": 844,
+      "is_interactive": true,
+      "page": "cards",
+      "title": "10 · MERGED A · one table: trades, tokens, mood, top group",
+      "w": 390,
+      "x": 7440,
+      "y": 0
+    },
+    "C40_cmp_days.dc.html": {
+      "h": 844,
+      "is_interactive": true,
+      "page": "cards",
+      "title": "IDEA · 2a with compare (tap compare, pick a year)",
+      "w": 390,
+      "x": 10700,
+      "y": 0
+    },
+    "C41_cmp_mood.dc.html": {
+      "h": 844,
+      "is_interactive": true,
+      "page": "cards",
+      "title": "IDEA · 2b with compare (only 2025 has mood data)",
+      "w": 390,
+      "x": 11230,
+      "y": 0
+    },
+    "C42_cmp_dna.dc.html": {
+      "h": 844,
+      "is_interactive": true,
+      "page": "cards",
+      "title": "IDEA · DNA with compare (tap compare, pick a year)",
+      "w": 390,
+      "x": 11760,
+      "y": 0
+    },
+    "F02_Age.dc.html": {
+      "h": 844,
+      "is_interactive": true,
+      "page": "full",
+      "title": "11 · IF average 2023",
+      "w": 390,
+      "x": 6300,
+      "y": 597
+    },
+    "F02_DNA.dc.html": {
+      "h": 844,
+      "is_interactive": true,
+      "page": "full",
+      "title": "4 · live: question, DNA",
+      "w": 390,
+      "x": 1410,
+      "y": 3535
+    },
+    "F02_DNAa.dc.html": {
+      "h": 844,
+      "is_interactive": true,
+      "page": "full",
+      "title": "4a · The big question",
+      "w": 390,
+      "x": 6930,
+      "y": 0
+    },
+    "F02_DNAb.dc.html": {
+      "h": 844,
+      "is_interactive": true,
+      "page": "full",
+      "title": "4b · IF Memecoins",
+      "w": 390,
+      "x": 7560,
+      "y": -5373
+    },
+    "F02_Early.dc.html": {
+      "h": 844,
+      "is_interactive": true,
+      "page": "full",
+      "title": "5 · You were early",
+      "w": 390,
+      "x": 8190,
+      "y": 0
+    },
+    "F02_Empty.dc.html": {
+      "h": 844,
+      "is_interactive": true,
+      "page": "full",
+      "title": "0a · Not enough data",
+      "w": 390,
+      "x": 630,
+      "y": 1174
+    },
+    "F02_First.dc.html": {
+      "h": 844,
+      "is_interactive": true,
+      "page": "full",
+      "title": "1b · First trade",
+      "w": 390,
+      "x": 1890,
+      "y": 0
+    },
+    "F02_GoalA.dc.html": {
+      "h": 844,
+      "is_interactive": true,
+      "page": "full",
+      "title": "End a · Goal for 2027",
+      "w": 390,
+      "x": 10710,
+      "y": 0
+    },
+    "F02_Guess.dc.html": {
+      "h": 844,
+      "is_interactive": true,
+      "page": "full",
+      "title": "3 · live: guess, answer",
+      "w": 390,
+      "x": 940,
+      "y": 3535
+    },
+    "F02_GuessA.dc.html": {
+      "h": 844,
+      "is_interactive": true,
+      "page": "full",
+      "title": "3a · Quick guess",
+      "w": 390,
+      "x": 3780,
+      "y": 0
+    },
+    "F02_Heat.dc.html": {
+      "h": 844,
+      "is_interactive": true,
+      "page": "full",
+      "title": "2 · live: days, mood, loudest day",
+      "w": 390,
+      "x": 470,
+      "y": 3535
+    },
+    "F02_HeatA.dc.html": {
+      "h": 844,
+      "is_interactive": true,
+      "page": "full",
+      "title": "2a · IF 50 to 200 days (with the busiest day)",
+      "w": 390,
+      "x": 2520,
+      "y": 0
+    },
+    "F02_Held.dc.html": {
+      "h": 844,
+      "is_interactive": true,
+      "page": "full",
+      "title": "7 · IF 30 days or more",
+      "w": 390,
+      "x": 5670,
+      "y": -597
+    },
+    "F02_Intro.dc.html": {
+      "h": 844,
+      "is_interactive": true,
+      "page": "full",
+      "title": "0b · IF it has a .skr name",
+      "w": 390,
+      "x": 1260,
+      "y": -597
+    },
+    "F02_Load.dc.html": {
+      "h": 844,
+      "is_interactive": true,
+      "page": "full",
+      "title": "0a · Loading",
+      "w": 390,
+      "x": 630,
+      "y": 0
+    },
+    "F02_Mood.dc.html": {
+      "h": 844,
+      "is_interactive": true,
+      "page": "full",
+      "title": "2b · IF Greed or Extreme Greed",
+      "w": 390,
+      "x": 3150,
+      "y": 0
+    },
+    "F02_Next.dc.html": {
+      "h": 844,
+      "is_interactive": true,
+      "page": "full",
+      "title": "End · live: goal, Purrfolio",
+      "w": 390,
+      "x": 2350,
+      "y": 3535
+    },
+    "F02_Open.dc.html": {
+      "h": 844,
+      "is_interactive": true,
+      "page": "full",
+      "title": "0 · Opener",
+      "w": 390,
+      "x": 0,
+      "y": 0
+    },
+    "F02_Past.dc.html": {
+      "h": 844,
+      "is_interactive": true,
+      "page": "cards",
+      "title": "9 · live: what a year, then 10",
+      "w": 390,
+      "x": 13860,
+      "y": 0
+    },
+    "F02_PastA.dc.html": {
+      "h": 844,
+      "is_interactive": true,
+      "page": "cards",
+      "title": "9a · What a year, now the past",
+      "w": 390,
+      "x": 12600,
+      "y": 0
+    },
+    "F02_Promise.dc.html": {
+      "h": 844,
+      "is_interactive": true,
+      "page": "full",
+      "title": "End b · Purrfolio",
+      "w": 390,
+      "x": 11340,
+      "y": 0
+    },
+    "F02_Share.dc.html": {
+      "h": 844,
+      "is_interactive": true,
+      "page": "full",
+      "title": "Share sheet · opens after a screenshot",
+      "w": 390,
+      "x": 2820,
+      "y": 3535
+    },
+    "F02_Standing.dc.html": {
+      "h": 844,
+      "is_interactive": true,
+      "page": "full",
+      "title": "6 · IF 60% or more",
+      "w": 390,
+      "x": 8820,
+      "y": -1194
+    },
+    "F02_Top.dc.html": {
+      "h": 844,
+      "is_interactive": true,
+      "page": "full",
+      "title": "3b · Most traded",
+      "w": 390,
+      "x": 5040,
+      "y": 0
+    },
+    "F02_Type.dc.html": {
+      "h": 844,
+      "is_interactive": true,
+      "page": "full",
+      "title": "8 · live: pack, then your card",
+      "w": 390,
+      "x": 1880,
+      "y": 3535
+    },
+    "F02_TypeA.dc.html": {
+      "h": 844,
+      "is_interactive": true,
+      "page": "full",
+      "title": "8c · Your card: Diamond Paw",
+      "w": 390,
+      "x": 10080,
+      "y": -3582
+    },
+    "F02_TypeQ.dc.html": {
+      "h": 844,
+      "is_interactive": true,
+      "page": "full",
+      "title": "8a · Who you really are",
+      "w": 390,
+      "x": 9450,
+      "y": 0
+    },
+    "F02_VsLast.dc.html": {
+      "h": 844,
+      "is_interactive": true,
+      "page": "cards",
+      "title": "10 · FOCUSED · IF over 20% more trades and fewer tokens",
+      "w": 390,
+      "x": 13230,
+      "y": -1791
+    },
+    "N01_onoff.dc.html": {
+      "h": 844,
+      "is_interactive": true,
+      "page": "cards",
+      "title": "NEW A · On and off with one token (plans, lessons)",
+      "w": 390,
+      "x": 4919,
+      "y": 0
+    },
+    "N02_eggs.dc.html": {
+      "h": 844,
+      "is_interactive": true,
+      "page": "cards",
+      "title": "NEW B · One basket (your own limit)",
+      "w": 390,
+      "x": 5549,
+      "y": 0
+    },
+    "V02_AgeMid.dc.html": {
+      "h": 844,
+      "page": "full",
+      "title": "11 · IF average 2024",
+      "w": 390,
+      "x": 6300,
+      "y": -597
+    },
+    "V02_AgeNew.dc.html": {
+      "h": 844,
+      "page": "full",
+      "title": "11 · IF average 2025 or later",
+      "w": 390,
+      "x": 6300,
+      "y": -1791
+    },
+    "V02_AgeOG.dc.html": {
+      "h": 844,
+      "page": "full",
+      "title": "11 · IF average 2022 or older",
+      "w": 390,
+      "x": 6300,
+      "y": 1791
+    },
+    "V02_DNA_ai.dc.html": {
+      "h": 844,
+      "page": "full",
+      "title": "4b · IF AI agents",
+      "w": 390,
+      "x": 7560,
+      "y": -2985
+    },
+    "V02_DNA_cat.dc.html": {
+      "h": 844,
+      "page": "full",
+      "title": "4b · IF Cat coins",
+      "w": 390,
+      "x": 7560,
+      "y": -4179
+    },
+    "V02_DNA_defi.dc.html": {
+      "h": 844,
+      "page": "full",
+      "title": "4b · IF DeFi",
+      "w": 390,
+      "x": 7560,
+      "y": -597
+    },
+    "V02_DNA_depin.dc.html": {
+      "h": 844,
+      "page": "full",
+      "title": "4b · IF DePIN",
+      "w": 390,
+      "x": 7560,
+      "y": -1791
+    },
+    "V02_DNA_game.dc.html": {
+      "h": 844,
+      "page": "full",
+      "title": "4b · IF Gaming",
+      "w": 390,
+      "x": 7560,
+      "y": 1791
+    },
+    "V02_DNA_infra.dc.html": {
+      "h": 844,
+      "page": "full",
+      "title": "4b · IF Infrastructure",
+      "w": 390,
+      "x": 7560,
+      "y": 2985
+    },
+    "V02_DNA_major.dc.html": {
+      "h": 844,
+      "page": "full",
+      "title": "4b · IF Big coins from other chains",
+      "w": 390,
+      "x": 7560,
+      "y": 4179
+    },
+    "V02_DNA_mixed.dc.html": {
+      "h": 844,
+      "page": "full",
+      "title": "4b · IF no group reaches 35%",
+      "w": 390,
+      "x": 7560,
+      "y": 5373
+    },
+    "V02_DNA_rwa.dc.html": {
+      "h": 844,
+      "page": "full",
+      "title": "4b · IF Real world assets",
+      "w": 390,
+      "x": 7560,
+      "y": 597
+    },
+    "V02_DaysHigh.dc.html": {
+      "h": 844,
+      "page": "full",
+      "title": "2a · IF over 200 days",
+      "w": 390,
+      "x": 2520,
+      "y": 1194
+    },
+    "V02_DaysLow.dc.html": {
+      "h": 844,
+      "page": "full",
+      "title": "2a · IF under 50 days",
+      "w": 390,
+      "x": 2520,
+      "y": -1194
+    },
+    "V02_GuessRight.dc.html": {
+      "h": 844,
+      "page": "full",
+      "title": "3a · IF the right token",
+      "w": 390,
+      "x": 4410,
+      "y": -597
+    },
+    "V02_GuessWrong.dc.html": {
+      "h": 844,
+      "page": "full",
+      "title": "3a · IF a wrong token",
+      "w": 390,
+      "x": 4410,
+      "y": 597
+    },
+    "V02_HeldShort.dc.html": {
+      "h": 844,
+      "page": "full",
+      "title": "7 · IF under 30 days",
+      "w": 390,
+      "x": 5670,
+      "y": 597
+    },
+    "V02_IntroAddr.dc.html": {
+      "h": 844,
+      "page": "full",
+      "title": "0b · IF it has no .skr name: short address",
+      "w": 390,
+      "x": 1260,
+      "y": 597
+    },
+    "V02_LoadSlow.dc.html": {
+      "h": 844,
+      "is_interactive": true,
+      "page": "full",
+      "title": "0a · IF loading takes over 30 s",
+      "w": 390,
+      "x": 630,
+      "y": 2348
+    },
+    "V02_MoodFear.dc.html": {
+      "h": 844,
+      "page": "full",
+      "title": "2b · IF Fear or Extreme Fear",
+      "w": 390,
+      "x": 3150,
+      "y": -1194
+    },
+    "V02_MoodNeutral.dc.html": {
+      "h": 844,
+      "page": "full",
+      "title": "2b · IF Neutral",
+      "w": 390,
+      "x": 3150,
+      "y": 1194
+    },
+    "V02_StandFew.dc.html": {
+      "h": 844,
+      "page": "full",
+      "title": "6 · IF under 40%",
+      "w": 390,
+      "x": 8820,
+      "y": 1194
+    },
+    "V02_StandHalf.dc.html": {
+      "h": 844,
+      "page": "full",
+      "title": "6 · IF 40 to 59%",
+      "w": 390,
+      "x": 8820,
+      "y": 0
+    },
+    "V02_Type_hopper.dc.html": {
+      "h": 844,
+      "is_interactive": true,
+      "page": "full",
+      "title": "8c · Your card: Narrative Hopper",
+      "w": 390,
+      "x": 10080,
+      "y": 0
+    },
+    "V02_Type_loaf.dc.html": {
+      "h": 844,
+      "is_interactive": true,
+      "page": "full",
+      "title": "8c · Your card: Loaf",
+      "w": 390,
+      "x": 10080,
+      "y": 3582
+    },
+    "V02_Type_night.dc.html": {
+      "h": 844,
+      "is_interactive": true,
+      "page": "full",
+      "title": "8c · Your card: Night Shift Cat",
+      "w": 390,
+      "x": 10080,
+      "y": 1194
+    },
+    "V02_Type_scout.dc.html": {
+      "h": 844,
+      "is_interactive": true,
+      "page": "full",
+      "title": "8c · Your card: Scout",
+      "w": 390,
+      "x": 10080,
+      "y": -2388
+    },
+    "V02_Type_survivor.dc.html": {
+      "h": 844,
+      "is_interactive": true,
+      "page": "full",
+      "title": "8c · Your card: Survivor Picker",
+      "w": 390,
+      "x": 10080,
+      "y": -1194
+    },
+    "V02_Type_zoomies.dc.html": {
+      "h": 844,
+      "is_interactive": true,
+      "page": "full",
+      "title": "8c · Your card: Zoomies",
+      "w": 390,
+      "x": 10080,
+      "y": 2388
+    },
+    "V02_VsBusy.dc.html": {
+      "h": 844,
+      "page": "cards",
+      "title": "10 · LOUDER · IF over 20% more trades and as many tokens or more",
+      "w": 390,
+      "x": 13230,
+      "y": 1791
+    },
+    "V02_VsGrass.dc.html": {
+      "h": 844,
+      "page": "cards",
+      "title": "10 · CALMER · IF over 20% fewer trades",
+      "w": 390,
+      "x": 13230,
+      "y": -597
+    },
+    "V02_VsSteady.dc.html": {
+      "h": 844,
+      "page": "cards",
+      "title": "10 · STEADY · IF trades within 20%",
+      "w": 390,
+      "x": 13230,
+      "y": 597
+    }
+  },
+  "createdOnFiles": {
+    "at": "2026-12-07T18:00:00Z",
+    "v": 1
+  },
+  "designSystems": [],
+  "launch": {
+    "view": "canvas"
+  },
+  "noteOrder": [
+    "f_t0",
+    "f_s0",
+    "f_k0",
+    "image-kegvqi",
+    "note-24mc51",
+    "f_t2",
+    "f_k1",
+    "f_t3",
+    "c_2_0",
+    "c_2_1",
+    "q_2",
+    "c_5_0",
+    "c_5_1",
+    "c_5_2",
+    "q_5",
+    "c_6_0",
+    "c_6_1",
+    "c_6_2",
+    "q_6",
+    "c_9_0",
+    "c_9_1",
+    "q_9",
+    "c_13_0",
+    "c_13_1",
+    "c_13_3",
+    "c_13_4",
+    "c_13_5",
+    "c_13_6",
+    "c_13_7",
+    "c_13_8",
+    "c_13_9",
+    "c_13_10",
+    "q_13",
+    "c_15_0",
+    "c_15_1",
+    "c_15_2",
+    "q_15",
+    "c_16_0",
+    "c_16_1",
+    "q_16",
+    "c_22_0",
+    "c_22_1",
+    "c_22_2",
+    "c_22_3",
+    "q_22",
+    "c_23_0",
+    "c_23_1",
+    "q_23",
+    "a_0",
+    "a_1_s0",
+    "a_1_v",
+    "a_1_t0",
+    "a_1_t1",
+    "a_4_s0",
+    "a_4_v",
+    "a_4_t0",
+    "a_4_t1",
+    "a_4_t2",
+    "a_5_s0",
+    "a_5_s1",
+    "a_5_s2",
+    "a_5_v",
+    "a_5_t1",
+    "a_8_s0",
+    "a_8_v",
+    "a_8_t0",
+    "a_8_t1",
+    "a_9_s0",
+    "a_9_s1",
+    "a_9_v",
+    "a_9_t0",
+    "a_24",
+    "x_load",
+    "x_guess",
+    "x_early",
+    "x_vs",
+    "x_pack",
+    "g_a",
+    "g_c",
+    "g_skip",
+    "c_t8_0",
+    "c_t8_1",
+    "c_t8_2",
+    "c_t8_3",
+    "c_t8_4",
+    "c_t8_5",
+    "c_t8_6",
+    "q_t8",
+    "a_t8_s0",
+    "a_t8_v",
+    "a_t8_iv",
+    "a_t8_out",
+    "a_t8_t0",
+    "a_t8_i0",
+    "a_t8_t1",
+    "a_t8_i1",
+    "a_t8_t2",
+    "a_t8_i2",
+    "a_t8_t3",
+    "a_t8_i3",
+    "a_t8_t4",
+    "a_t8_i4",
+    "a_t8_t5",
+    "a_t8_i5",
+    "a_t8_t6",
+    "a_t8_i6",
+    "cards_n",
+    "a_r1_s0",
+    "a_r1_s1",
+    "a_r1_v",
+    "a_r1_t0",
+    "a_r4_s0",
+    "a_r4_v",
+    "a_r4_t0",
+    "a_r4_t1",
+    "a_r4_t2",
+    "a_r4_t3",
+    "new_t",
+    "new_n",
+    "x_music",
+    "c_slow",
+    "x_notify",
+    "a_7_s0",
+    "a_7_s1",
+    "a_7_s2",
+    "a_7_v",
+    "a_7_t0",
+    "a_5_t0",
+    "a_5_t2",
+    "x_heat",
+    "x_age",
+    "x_types",
+    "m7_t",
+    "m7_n",
+    "m8_n",
+    "c_23_2",
+    "c_23_3",
+    "a_m5040_s0",
+    "a_m5040_v",
+    "a_m5040_t0",
+    "a_m5040_t1",
+    "a_m5670_s0",
+    "a_m5670_s1",
+    "a_m5670_v",
+    "a_m5670_t0",
+    "a_m5670_t1",
+    "a_m5670_t2",
+    "a_m5670_t3",
+    "a_m6300_s0",
+    "a_m6300_s1",
+    "a_m6300_s2",
+    "a_m6300_s3",
+    "a_m6300_v",
+    "a_m6300_t0",
+    "a_m6930_s0",
+    "a_m6930_v",
+    "a_m6930_t0",
+    "a_m6930_t1",
+    "a_m6930_t2",
+    "a_m6930_t3",
+    "a_m6930_t4",
+    "a_m6930_t5",
+    "a_m6930_t6",
+    "a_m6930_t7",
+    "a_m6930_t8",
+    "a_m6930_t9",
+    "a_m7560_s0",
+    "a_m7560_s1",
+    "a_m7560_s2",
+    "a_m7560_s3",
+    "a_m7560_s4",
+    "a_m7560_s5",
+    "a_m7560_s6",
+    "a_m7560_s7",
+    "a_m7560_s8",
+    "a_m7560_s9",
+    "a_m7560_v",
+    "a_m7560_t0",
+    "a_m8190_s0",
+    "a_m8190_v",
+    "a_m8190_t0",
+    "a_m8190_t1",
+    "a_m8190_t2",
+    "a_m8820_s0",
+    "a_m8820_s1",
+    "a_m8820_s2",
+    "a_m8820_v",
+    "a_m8820_t0",
+    "cmp_t",
+    "cmp_n",
+    "past_t",
+    "past_n"
+  ],
+  "notes": {
+    "a_0": {
+      "css": {
+        "stroke": "#6B6A65",
+        "stroke-width": "5px"
+      },
+      "kind": "arrow",
+      "page": "full",
+      "x": 406,
+      "x2": 614,
+      "y": 422,
+      "y2": 422
+    },
+    "a_1_s0": {
+      "css": {
+        "stroke": "#6B6A65",
+        "stroke-width": "5px"
+      },
+      "kind": "line",
+      "page": "full",
+      "x": 1036,
+      "x2": 1140,
+      "y": 422,
+      "y2": 422
+    },
+    "a_1_t0": {
+      "css": {
+        "stroke": "#6B6A65",
+        "stroke-width": "5px"
+      },
+      "kind": "arrow",
+      "page": "full",
+      "x": 1140,
+      "x2": 1244,
+      "y": -175,
+      "y2": -175
+    },
+    "a_1_t1": {
+      "css": {
+        "stroke": "#6B6A65",
+        "stroke-width": "5px"
+      },
+      "kind": "arrow",
+      "page": "full",
+      "x": 1140,
+      "x2": 1244,
+      "y": 1019,
+      "y2": 1019
+    },
+    "a_1_v": {
+      "css": {
+        "stroke": "#6B6A65",
+        "stroke-width": "5px"
+      },
+      "kind": "line",
+      "page": "full",
+      "x": 1140,
+      "x2": 1140,
+      "y": -175,
+      "y2": 1019
+    },
+    "a_24": {
+      "css": {
+        "stroke": "#6B6A65",
+        "stroke-width": "5px"
+      },
+      "kind": "arrow",
+      "page": "full",
+      "x": 11116,
+      "x2": 11324,
+      "y": 422,
+      "y2": 422
+    },
+    "a_4_s0": {
+      "css": {
+        "stroke": "#6B6A65",
+        "stroke-width": "5px"
+      },
+      "kind": "line",
+      "page": "full",
+      "x": 2296,
+      "x2": 2400,
+      "y": 422,
+      "y2": 422
+    },
+    "a_4_t0": {
+      "css": {
+        "stroke": "#6B6A65",
+        "stroke-width": "5px"
+      },
+      "kind": "arrow",
+      "page": "full",
+      "x": 2400,
+      "x2": 2504,
+      "y": -772,
+      "y2": -772
+    },
+    "a_4_t1": {
+      "css": {
+        "stroke": "#6B6A65",
+        "stroke-width": "5px"
+      },
+      "kind": "arrow",
+      "page": "full",
+      "x": 2400,
+      "x2": 2504,
+      "y": 422,
+      "y2": 422
+    },
+    "a_4_t2": {
+      "css": {
+        "stroke": "#6B6A65",
+        "stroke-width": "5px"
+      },
+      "kind": "arrow",
+      "page": "full",
+      "x": 2400,
+      "x2": 2504,
+      "y": 1616,
+      "y2": 1616
+    },
+    "a_4_v": {
+      "css": {
+        "stroke": "#6B6A65",
+        "stroke-width": "5px"
+      },
+      "kind": "line",
+      "page": "full",
+      "x": 2400,
+      "x2": 2400,
+      "y": -772,
+      "y2": 1616
+    },
+    "a_5_s0": {
+      "css": {
+        "stroke": "#6B6A65",
+        "stroke-width": "5px"
+      },
+      "kind": "line",
+      "page": "full",
+      "x": 2926,
+      "x2": 3030,
+      "y": -772,
+      "y2": -772
+    },
+    "a_5_s1": {
+      "css": {
+        "stroke": "#6B6A65",
+        "stroke-width": "5px"
+      },
+      "kind": "line",
+      "page": "full",
+      "x": 2926,
+      "x2": 3030,
+      "y": 422,
+      "y2": 422
+    },
+    "a_5_s2": {
+      "css": {
+        "stroke": "#6B6A65",
+        "stroke-width": "5px"
+      },
+      "kind": "line",
+      "page": "full",
+      "x": 2926,
+      "x2": 3030,
+      "y": 1616,
+      "y2": 1616
+    },
+    "a_5_t0": {
+      "css": {
+        "stroke": "#6B6A65",
+        "stroke-width": "5px"
+      },
+      "kind": "arrow",
+      "page": "full",
+      "x": 3030,
+      "x2": 3134,
+      "y": -772,
+      "y2": -772
+    },
+    "a_5_t1": {
+      "css": {
+        "stroke": "#6B6A65",
+        "stroke-width": "5px"
+      },
+      "kind": "arrow",
+      "page": "full",
+      "x": 3030,
+      "x2": 3134,
+      "y": 422,
+      "y2": 422
+    },
+    "a_5_t2": {
+      "css": {
+        "stroke": "#6B6A65",
+        "stroke-width": "5px"
+      },
+      "kind": "arrow",
+      "page": "full",
+      "x": 3030,
+      "x2": 3134,
+      "y": 1616,
+      "y2": 1616
+    },
+    "a_5_v": {
+      "css": {
+        "stroke": "#6B6A65",
+        "stroke-width": "5px"
+      },
+      "kind": "line",
+      "page": "full",
+      "x": 3030,
+      "x2": 3030,
+      "y": -772,
+      "y2": 1616
+    },
+    "a_7_s0": {
+      "css": {
+        "stroke": "#6B6A65",
+        "stroke-width": "5px"
+      },
+      "kind": "line",
+      "page": "full",
+      "x": 3556,
+      "x2": 3660,
+      "y": -772,
+      "y2": -772
+    },
+    "a_7_s1": {
+      "css": {
+        "stroke": "#6B6A65",
+        "stroke-width": "5px"
+      },
+      "kind": "line",
+      "page": "full",
+      "x": 3556,
+      "x2": 3660,
+      "y": 422,
+      "y2": 422
+    },
+    "a_7_s2": {
+      "css": {
+        "stroke": "#6B6A65",
+        "stroke-width": "5px"
+      },
+      "kind": "line",
+      "page": "full",
+      "x": 3556,
+      "x2": 3660,
+      "y": 1616,
+      "y2": 1616
+    },
+    "a_7_t0": {
+      "css": {
+        "stroke": "#6B6A65",
+        "stroke-width": "5px"
+      },
+      "kind": "arrow",
+      "page": "full",
+      "x": 3660,
+      "x2": 3764,
+      "y": 422,
+      "y2": 422
+    },
+    "a_7_v": {
+      "css": {
+        "stroke": "#6B6A65",
+        "stroke-width": "5px"
+      },
+      "kind": "line",
+      "page": "full",
+      "x": 3660,
+      "x2": 3660,
+      "y": -772,
+      "y2": 1616
+    },
+    "a_8_s0": {
+      "css": {
+        "stroke": "#6B6A65",
+        "stroke-width": "5px"
+      },
+      "kind": "line",
+      "page": "full",
+      "x": 4186,
+      "x2": 4290,
+      "y": 422,
+      "y2": 422
+    },
+    "a_8_t0": {
+      "css": {
+        "stroke": "#6B6A65",
+        "stroke-width": "5px"
+      },
+      "kind": "arrow",
+      "page": "full",
+      "x": 4290,
+      "x2": 4394,
+      "y": -175,
+      "y2": -175
+    },
+    "a_8_t1": {
+      "css": {
+        "stroke": "#6B6A65",
+        "stroke-width": "5px"
+      },
+      "kind": "arrow",
+      "page": "full",
+      "x": 4290,
+      "x2": 4394,
+      "y": 1019,
+      "y2": 1019
+    },
+    "a_8_v": {
+      "css": {
+        "stroke": "#6B6A65",
+        "stroke-width": "5px"
+      },
+      "kind": "line",
+      "page": "full",
+      "x": 4290,
+      "x2": 4290,
+      "y": -175,
+      "y2": 1019
+    },
+    "a_9_s0": {
+      "css": {
+        "stroke": "#6B6A65",
+        "stroke-width": "5px"
+      },
+      "kind": "line",
+      "page": "full",
+      "x": 4816,
+      "x2": 4920,
+      "y": -175,
+      "y2": -175
+    },
+    "a_9_s1": {
+      "css": {
+        "stroke": "#6B6A65",
+        "stroke-width": "5px"
+      },
+      "kind": "line",
+      "page": "full",
+      "x": 4816,
+      "x2": 4920,
+      "y": 1019,
+      "y2": 1019
+    },
+    "a_9_t0": {
+      "css": {
+        "stroke": "#6B6A65",
+        "stroke-width": "5px"
+      },
+      "kind": "arrow",
+      "page": "full",
+      "x": 4920,
+      "x2": 5024,
+      "y": 422,
+      "y2": 422
+    },
+    "a_9_v": {
+      "css": {
+        "stroke": "#6B6A65",
+        "stroke-width": "5px"
+      },
+      "kind": "line",
+      "page": "full",
+      "x": 4920,
+      "x2": 4920,
+      "y": -175,
+      "y2": 1019
+    },
+    "a_m5040_s0": {
+      "css": {
+        "stroke": "#6B6A65",
+        "stroke-width": "5px"
+      },
+      "kind": "line",
+      "page": "full",
+      "x": 5446,
+      "x2": 5550,
+      "y": 422,
+      "y2": 422
+    },
+    "a_m5040_t0": {
+      "css": {
+        "stroke": "#6B6A65",
+        "stroke-width": "5px"
+      },
+      "kind": "arrow",
+      "page": "full",
+      "x": 5550,
+      "x2": 5654,
+      "y": -175,
+      "y2": -175
+    },
+    "a_m5040_t1": {
+      "css": {
+        "stroke": "#6B6A65",
+        "stroke-width": "5px"
+      },
+      "kind": "arrow",
+      "page": "full",
+      "x": 5550,
+      "x2": 5654,
+      "y": 1019,
+      "y2": 1019
+    },
+    "a_m5040_v": {
+      "css": {
+        "stroke": "#6B6A65",
+        "stroke-width": "5px"
+      },
+      "kind": "line",
+      "page": "full",
+      "x": 5550,
+      "x2": 5550,
+      "y": -175,
+      "y2": 1019
+    },
+    "a_m5670_s0": {
+      "css": {
+        "stroke": "#6B6A65",
+        "stroke-width": "5px"
+      },
+      "kind": "line",
+      "page": "full",
+      "x": 6076,
+      "x2": 6180,
+      "y": -175,
+      "y2": -175
+    },
+    "a_m5670_s1": {
+      "css": {
+        "stroke": "#6B6A65",
+        "stroke-width": "5px"
+      },
+      "kind": "line",
+      "page": "full",
+      "x": 6076,
+      "x2": 6180,
+      "y": 1019,
+      "y2": 1019
+    },
+    "a_m5670_t0": {
+      "css": {
+        "stroke": "#6B6A65",
+        "stroke-width": "5px"
+      },
+      "kind": "arrow",
+      "page": "full",
+      "x": 6180,
+      "x2": 6284,
+      "y": -1369,
+      "y2": -1369
+    },
+    "a_m5670_t1": {
+      "css": {
+        "stroke": "#6B6A65",
+        "stroke-width": "5px"
+      },
+      "kind": "arrow",
+      "page": "full",
+      "x": 6180,
+      "x2": 6284,
+      "y": -175,
+      "y2": -175
+    },
+    "a_m5670_t2": {
+      "css": {
+        "stroke": "#6B6A65",
+        "stroke-width": "5px"
+      },
+      "kind": "arrow",
+      "page": "full",
+      "x": 6180,
+      "x2": 6284,
+      "y": 1019,
+      "y2": 1019
+    },
+    "a_m5670_t3": {
+      "css": {
+        "stroke": "#6B6A65",
+        "stroke-width": "5px"
+      },
+      "kind": "arrow",
+      "page": "full",
+      "x": 6180,
+      "x2": 6284,
+      "y": 2213,
+      "y2": 2213
+    },
+    "a_m5670_v": {
+      "css": {
+        "stroke": "#6B6A65",
+        "stroke-width": "5px"
+      },
+      "kind": "line",
+      "page": "full",
+      "x": 6180,
+      "x2": 6180,
+      "y": -1369,
+      "y2": 2213
+    },
+    "a_m6300_s0": {
+      "css": {
+        "stroke": "#6B6A65",
+        "stroke-width": "5px"
+      },
+      "kind": "line",
+      "page": "full",
+      "x": 6706,
+      "x2": 6810,
+      "y": -1369,
+      "y2": -1369
+    },
+    "a_m6300_s1": {
+      "css": {
+        "stroke": "#6B6A65",
+        "stroke-width": "5px"
+      },
+      "kind": "line",
+      "page": "full",
+      "x": 6706,
+      "x2": 6810,
+      "y": -175,
+      "y2": -175
+    },
+    "a_m6300_s2": {
+      "css": {
+        "stroke": "#6B6A65",
+        "stroke-width": "5px"
+      },
+      "kind": "line",
+      "page": "full",
+      "x": 6706,
+      "x2": 6810,
+      "y": 1019,
+      "y2": 1019
+    },
+    "a_m6300_s3": {
+      "css": {
+        "stroke": "#6B6A65",
+        "stroke-width": "5px"
+      },
+      "kind": "line",
+      "page": "full",
+      "x": 6706,
+      "x2": 6810,
+      "y": 2213,
+      "y2": 2213
+    },
+    "a_m6300_t0": {
+      "css": {
+        "stroke": "#6B6A65",
+        "stroke-width": "5px"
+      },
+      "kind": "arrow",
+      "page": "full",
+      "x": 6810,
+      "x2": 6914,
+      "y": 422,
+      "y2": 422
+    },
+    "a_m6300_v": {
+      "css": {
+        "stroke": "#6B6A65",
+        "stroke-width": "5px"
+      },
+      "kind": "line",
+      "page": "full",
+      "x": 6810,
+      "x2": 6810,
+      "y": -1369,
+      "y2": 2213
+    },
+    "a_m6930_s0": {
+      "css": {
+        "stroke": "#6B6A65",
+        "stroke-width": "5px"
+      },
+      "kind": "line",
+      "page": "full",
+      "x": 7336,
+      "x2": 7440,
+      "y": 422,
+      "y2": 422
+    },
+    "a_m6930_t0": {
+      "css": {
+        "stroke": "#6B6A65",
+        "stroke-width": "5px"
+      },
+      "kind": "arrow",
+      "page": "full",
+      "x": 7440,
+      "x2": 7544,
+      "y": -4951,
+      "y2": -4951
+    },
+    "a_m6930_t1": {
+      "css": {
+        "stroke": "#6B6A65",
+        "stroke-width": "5px"
+      },
+      "kind": "arrow",
+      "page": "full",
+      "x": 7440,
+      "x2": 7544,
+      "y": -3757,
+      "y2": -3757
+    },
+    "a_m6930_t2": {
+      "css": {
+        "stroke": "#6B6A65",
+        "stroke-width": "5px"
+      },
+      "kind": "arrow",
+      "page": "full",
+      "x": 7440,
+      "x2": 7544,
+      "y": -2563,
+      "y2": -2563
+    },
+    "a_m6930_t3": {
+      "css": {
+        "stroke": "#6B6A65",
+        "stroke-width": "5px"
+      },
+      "kind": "arrow",
+      "page": "full",
+      "x": 7440,
+      "x2": 7544,
+      "y": -1369,
+      "y2": -1369
+    },
+    "a_m6930_t4": {
+      "css": {
+        "stroke": "#6B6A65",
+        "stroke-width": "5px"
+      },
+      "kind": "arrow",
+      "page": "full",
+      "x": 7440,
+      "x2": 7544,
+      "y": -175,
+      "y2": -175
+    },
+    "a_m6930_t5": {
+      "css": {
+        "stroke": "#6B6A65",
+        "stroke-width": "5px"
+      },
+      "kind": "arrow",
+      "page": "full",
+      "x": 7440,
+      "x2": 7544,
+      "y": 1019,
+      "y2": 1019
+    },
+    "a_m6930_t6": {
+      "css": {
+        "stroke": "#6B6A65",
+        "stroke-width": "5px"
+      },
+      "kind": "arrow",
+      "page": "full",
+      "x": 7440,
+      "x2": 7544,
+      "y": 2213,
+      "y2": 2213
+    },
+    "a_m6930_t7": {
+      "css": {
+        "stroke": "#6B6A65",
+        "stroke-width": "5px"
+      },
+      "kind": "arrow",
+      "page": "full",
+      "x": 7440,
+      "x2": 7544,
+      "y": 3407,
+      "y2": 3407
+    },
+    "a_m6930_t8": {
+      "css": {
+        "stroke": "#6B6A65",
+        "stroke-width": "5px"
+      },
+      "kind": "arrow",
+      "page": "full",
+      "x": 7440,
+      "x2": 7544,
+      "y": 4601,
+      "y2": 4601
+    },
+    "a_m6930_t9": {
+      "css": {
+        "stroke": "#6B6A65",
+        "stroke-width": "5px"
+      },
+      "kind": "arrow",
+      "page": "full",
+      "x": 7440,
+      "x2": 7544,
+      "y": 5795,
+      "y2": 5795
+    },
+    "a_m6930_v": {
+      "css": {
+        "stroke": "#6B6A65",
+        "stroke-width": "5px"
+      },
+      "kind": "line",
+      "page": "full",
+      "x": 7440,
+      "x2": 7440,
+      "y": -4951,
+      "y2": 5795
+    },
+    "a_m7560_s0": {
+      "css": {
+        "stroke": "#6B6A65",
+        "stroke-width": "5px"
+      },
+      "kind": "line",
+      "page": "full",
+      "x": 7966,
+      "x2": 8070,
+      "y": -4951,
+      "y2": -4951
+    },
+    "a_m7560_s1": {
+      "css": {
+        "stroke": "#6B6A65",
+        "stroke-width": "5px"
+      },
+      "kind": "line",
+      "page": "full",
+      "x": 7966,
+      "x2": 8070,
+      "y": -3757,
+      "y2": -3757
+    },
+    "a_m7560_s2": {
+      "css": {
+        "stroke": "#6B6A65",
+        "stroke-width": "5px"
+      },
+      "kind": "line",
+      "page": "full",
+      "x": 7966,
+      "x2": 8070,
+      "y": -2563,
+      "y2": -2563
+    },
+    "a_m7560_s3": {
+      "css": {
+        "stroke": "#6B6A65",
+        "stroke-width": "5px"
+      },
+      "kind": "line",
+      "page": "full",
+      "x": 7966,
+      "x2": 8070,
+      "y": -1369,
+      "y2": -1369
+    },
+    "a_m7560_s4": {
+      "css": {
+        "stroke": "#6B6A65",
+        "stroke-width": "5px"
+      },
+      "kind": "line",
+      "page": "full",
+      "x": 7966,
+      "x2": 8070,
+      "y": -175,
+      "y2": -175
+    },
+    "a_m7560_s5": {
+      "css": {
+        "stroke": "#6B6A65",
+        "stroke-width": "5px"
+      },
+      "kind": "line",
+      "page": "full",
+      "x": 7966,
+      "x2": 8070,
+      "y": 1019,
+      "y2": 1019
+    },
+    "a_m7560_s6": {
+      "css": {
+        "stroke": "#6B6A65",
+        "stroke-width": "5px"
+      },
+      "kind": "line",
+      "page": "full",
+      "x": 7966,
+      "x2": 8070,
+      "y": 2213,
+      "y2": 2213
+    },
+    "a_m7560_s7": {
+      "css": {
+        "stroke": "#6B6A65",
+        "stroke-width": "5px"
+      },
+      "kind": "line",
+      "page": "full",
+      "x": 7966,
+      "x2": 8070,
+      "y": 3407,
+      "y2": 3407
+    },
+    "a_m7560_s8": {
+      "css": {
+        "stroke": "#6B6A65",
+        "stroke-width": "5px"
+      },
+      "kind": "line",
+      "page": "full",
+      "x": 7966,
+      "x2": 8070,
+      "y": 4601,
+      "y2": 4601
+    },
+    "a_m7560_s9": {
+      "css": {
+        "stroke": "#6B6A65",
+        "stroke-width": "5px"
+      },
+      "kind": "line",
+      "page": "full",
+      "x": 7966,
+      "x2": 8070,
+      "y": 5795,
+      "y2": 5795
+    },
+    "a_m7560_t0": {
+      "css": {
+        "stroke": "#6B6A65",
+        "stroke-width": "5px"
+      },
+      "kind": "arrow",
+      "page": "full",
+      "x": 8070,
+      "x2": 8174,
+      "y": 422,
+      "y2": 422
+    },
+    "a_m7560_v": {
+      "css": {
+        "stroke": "#6B6A65",
+        "stroke-width": "5px"
+      },
+      "kind": "line",
+      "page": "full",
+      "x": 8070,
+      "x2": 8070,
+      "y": -4951,
+      "y2": 5795
+    },
+    "a_m8190_s0": {
+      "css": {
+        "stroke": "#6B6A65",
+        "stroke-width": "5px"
+      },
+      "kind": "line",
+      "page": "full",
+      "x": 8596,
+      "x2": 8700,
+      "y": 422,
+      "y2": 422
+    },
+    "a_m8190_t0": {
+      "css": {
+        "stroke": "#6B6A65",
+        "stroke-width": "5px"
+      },
+      "kind": "arrow",
+      "page": "full",
+      "x": 8700,
+      "x2": 8804,
+      "y": -772,
+      "y2": -772
+    },
+    "a_m8190_t1": {
+      "css": {
+        "stroke": "#6B6A65",
+        "stroke-width": "5px"
+      },
+      "kind": "arrow",
+      "page": "full",
+      "x": 8700,
+      "x2": 8804,
+      "y": 422,
+      "y2": 422
+    },
+    "a_m8190_t2": {
+      "css": {
+        "stroke": "#6B6A65",
+        "stroke-width": "5px"
+      },
+      "kind": "arrow",
+      "page": "full",
+      "x": 8700,
+      "x2": 8804,
+      "y": 1616,
+      "y2": 1616
+    },
+    "a_m8190_v": {
+      "css": {
+        "stroke": "#6B6A65",
+        "stroke-width": "5px"
+      },
+      "kind": "line",
+      "page": "full",
+      "x": 8700,
+      "x2": 8700,
+      "y": -772,
+      "y2": 1616
+    },
+    "a_m8820_s0": {
+      "css": {
+        "stroke": "#6B6A65",
+        "stroke-width": "5px"
+      },
+      "kind": "line",
+      "page": "full",
+      "x": 9226,
+      "x2": 9330,
+      "y": -772,
+      "y2": -772
+    },
+    "a_m8820_s1": {
+      "css": {
+        "stroke": "#6B6A65",
+        "stroke-width": "5px"
+      },
+      "kind": "line",
+      "page": "full",
+      "x": 9226,
+      "x2": 9330,
+      "y": 422,
+      "y2": 422
+    },
+    "a_m8820_s2": {
+      "css": {
+        "stroke": "#6B6A65",
+        "stroke-width": "5px"
+      },
+      "kind": "line",
+      "page": "full",
+      "x": 9226,
+      "x2": 9330,
+      "y": 1616,
+      "y2": 1616
+    },
+    "a_m8820_t0": {
+      "css": {
+        "stroke": "#6B6A65",
+        "stroke-width": "5px"
+      },
+      "kind": "arrow",
+      "page": "full",
+      "x": 9330,
+      "x2": 9434,
+      "y": 422,
+      "y2": 422
+    },
+    "a_m8820_v": {
+      "css": {
+        "stroke": "#6B6A65",
+        "stroke-width": "5px"
+      },
+      "kind": "line",
+      "page": "full",
+      "x": 9330,
+      "x2": 9330,
+      "y": -772,
+      "y2": 1616
+    },
+    "a_r1_s0": {
+      "css": {
+        "stroke": "#6B6A65",
+        "stroke-width": "5px"
+      },
+      "kind": "line",
+      "page": "full",
+      "x": 1666,
+      "x2": 1770,
+      "y": -175,
+      "y2": -175
+    },
+    "a_r1_s1": {
+      "css": {
+        "stroke": "#6B6A65",
+        "stroke-width": "5px"
+      },
+      "kind": "line",
+      "page": "full",
+      "x": 1666,
+      "x2": 1770,
+      "y": 1019,
+      "y2": 1019
+    },
+    "a_r1_t0": {
+      "css": {
+        "stroke": "#6B6A65",
+        "stroke-width": "5px"
+      },
+      "kind": "arrow",
+      "page": "full",
+      "x": 1770,
+      "x2": 1874,
+      "y": 422,
+      "y2": 422
+    },
+    "a_r1_v": {
+      "css": {
+        "stroke": "#6B6A65",
+        "stroke-width": "5px"
+      },
+      "kind": "line",
+      "page": "full",
+      "x": 1770,
+      "x2": 1770,
+      "y": -175,
+      "y2": 1019
+    },
+    "a_r4_s0": {
+      "css": {
+        "stroke": "#6B6A65",
+        "stroke-width": "5px"
+      },
+      "kind": "line",
+      "page": "cards",
+      "x": 13006,
+      "x2": 13110,
+      "y": 422,
+      "y2": 422
+    },
+    "a_r4_t0": {
+      "css": {
+        "stroke": "#6B6A65",
+        "stroke-width": "5px"
+      },
+      "kind": "arrow",
+      "page": "cards",
+      "x": 13110,
+      "x2": 13214,
+      "y": -1369,
+      "y2": -1369
+    },
+    "a_r4_t1": {
+      "css": {
+        "stroke": "#6B6A65",
+        "stroke-width": "5px"
+      },
+      "kind": "arrow",
+      "page": "cards",
+      "x": 13110,
+      "x2": 13214,
+      "y": -175,
+      "y2": -175
+    },
+    "a_r4_t2": {
+      "css": {
+        "stroke": "#6B6A65",
+        "stroke-width": "5px"
+      },
+      "kind": "arrow",
+      "page": "cards",
+      "x": 13110,
+      "x2": 13214,
+      "y": 1019,
+      "y2": 1019
+    },
+    "a_r4_t3": {
+      "css": {
+        "stroke": "#6B6A65",
+        "stroke-width": "5px"
+      },
+      "kind": "arrow",
+      "page": "cards",
+      "x": 13110,
+      "x2": 13214,
+      "y": 2213,
+      "y2": 2213
+    },
+    "a_r4_v": {
+      "css": {
+        "stroke": "#6B6A65",
+        "stroke-width": "5px"
+      },
+      "kind": "line",
+      "page": "cards",
+      "x": 13110,
+      "x2": 13110,
+      "y": -1369,
+      "y2": 2213
+    },
+    "a_t8_i0": {
+      "css": {
+        "stroke": "#6B6A65",
+        "stroke-width": "5px"
+      },
+      "kind": "line",
+      "page": "full",
+      "x": 10486,
+      "x2": 10590,
+      "y": -3160,
+      "y2": -3160
+    },
+    "a_t8_i1": {
+      "css": {
+        "stroke": "#6B6A65",
+        "stroke-width": "5px"
+      },
+      "kind": "line",
+      "page": "full",
+      "x": 10486,
+      "x2": 10590,
+      "y": -1966,
+      "y2": -1966
+    },
+    "a_t8_i2": {
+      "css": {
+        "stroke": "#6B6A65",
+        "stroke-width": "5px"
+      },
+      "kind": "line",
+      "page": "full",
+      "x": 10486,
+      "x2": 10590,
+      "y": -772,
+      "y2": -772
+    },
+    "a_t8_i3": {
+      "css": {
+        "stroke": "#6B6A65",
+        "stroke-width": "5px"
+      },
+      "kind": "line",
+      "page": "full",
+      "x": 10486,
+      "x2": 10590,
+      "y": 422,
+      "y2": 422
+    },
+    "a_t8_i4": {
+      "css": {
+        "stroke": "#6B6A65",
+        "stroke-width": "5px"
+      },
+      "kind": "line",
+      "page": "full",
+      "x": 10486,
+      "x2": 10590,
+      "y": 1616,
+      "y2": 1616
+    },
+    "a_t8_i5": {
+      "css": {
+        "stroke": "#6B6A65",
+        "stroke-width": "5px"
+      },
+      "kind": "line",
+      "page": "full",
+      "x": 10486,
+      "x2": 10590,
+      "y": 2810,
+      "y2": 2810
+    },
+    "a_t8_i6": {
+      "css": {
+        "stroke": "#6B6A65",
+        "stroke-width": "5px"
+      },
+      "kind": "line",
+      "page": "full",
+      "x": 10486,
+      "x2": 10590,
+      "y": 4004,
+      "y2": 4004
+    },
+    "a_t8_iv": {
+      "css": {
+        "stroke": "#6B6A65",
+        "stroke-width": "5px"
+      },
+      "kind": "line",
+      "page": "full",
+      "x": 10590,
+      "x2": 10590,
+      "y": -3160,
+      "y2": 4004
+    },
+    "a_t8_out": {
+      "css": {
+        "stroke": "#6B6A65",
+        "stroke-width": "5px"
+      },
+      "kind": "arrow",
+      "page": "full",
+      "x": 10590,
+      "x2": 10694,
+      "y": 422,
+      "y2": 422
+    },
+    "a_t8_s0": {
+      "css": {
+        "stroke": "#6B6A65",
+        "stroke-width": "5px"
+      },
+      "kind": "line",
+      "page": "full",
+      "x": 9856,
+      "x2": 9960,
+      "y": 422,
+      "y2": 422
+    },
+    "a_t8_t0": {
+      "css": {
+        "stroke": "#6B6A65",
+        "stroke-width": "5px"
+      },
+      "kind": "arrow",
+      "page": "full",
+      "x": 9960,
+      "x2": 10064,
+      "y": -3160,
+      "y2": -3160
+    },
+    "a_t8_t1": {
+      "css": {
+        "stroke": "#6B6A65",
+        "stroke-width": "5px"
+      },
+      "kind": "arrow",
+      "page": "full",
+      "x": 9960,
+      "x2": 10064,
+      "y": -1966,
+      "y2": -1966
+    },
+    "a_t8_t2": {
+      "css": {
+        "stroke": "#6B6A65",
+        "stroke-width": "5px"
+      },
+      "kind": "arrow",
+      "page": "full",
+      "x": 9960,
+      "x2": 10064,
+      "y": -772,
+      "y2": -772
+    },
+    "a_t8_t3": {
+      "css": {
+        "stroke": "#6B6A65",
+        "stroke-width": "5px"
+      },
+      "kind": "arrow",
+      "page": "full",
+      "x": 9960,
+      "x2": 10064,
+      "y": 422,
+      "y2": 422
+    },
+    "a_t8_t4": {
+      "css": {
+        "stroke": "#6B6A65",
+        "stroke-width": "5px"
+      },
+      "kind": "arrow",
+      "page": "full",
+      "x": 9960,
+      "x2": 10064,
+      "y": 1616,
+      "y2": 1616
+    },
+    "a_t8_t5": {
+      "css": {
+        "stroke": "#6B6A65",
+        "stroke-width": "5px"
+      },
+      "kind": "arrow",
+      "page": "full",
+      "x": 9960,
+      "x2": 10064,
+      "y": 2810,
+      "y2": 2810
+    },
+    "a_t8_t6": {
+      "css": {
+        "stroke": "#6B6A65",
+        "stroke-width": "5px"
+      },
+      "kind": "arrow",
+      "page": "full",
+      "x": 9960,
+      "x2": 10064,
+      "y": 4004,
+      "y2": 4004
+    },
+    "a_t8_v": {
+      "css": {
+        "stroke": "#6B6A65",
+        "stroke-width": "5px"
+      },
+      "kind": "line",
+      "page": "full",
+      "x": 9960,
+      "x2": 9960,
+      "y": -3160,
+      "y2": 4004
+    },
+    "c_13_0": {
+      "bold": true,
+      "fill": "orange",
+      "page": "full",
+      "size": 30,
+      "text": "CONDITION\nIF Memecoins",
+      "w": 390,
+      "x": 7560,
+      "y": -5618
+    },
+    "c_13_1": {
+      "bold": true,
+      "fill": "orange",
+      "page": "full",
+      "size": 30,
+      "text": "CONDITION\nIF Cat coins",
+      "w": 390,
+      "x": 7560,
+      "y": -4424
+    },
+    "c_13_10": {
+      "bold": true,
+      "fill": "orange",
+      "page": "full",
+      "size": 30,
+      "text": "CONDITION\nIF no group reaches 35%",
+      "w": 390,
+      "x": 7560,
+      "y": 5128
+    },
+    "c_13_3": {
+      "bold": true,
+      "fill": "orange",
+      "page": "full",
+      "size": 30,
+      "text": "CONDITION\nIF AI agents",
+      "w": 390,
+      "x": 7560,
+      "y": -3230
+    },
+    "c_13_4": {
+      "bold": true,
+      "fill": "orange",
+      "page": "full",
+      "size": 30,
+      "text": "CONDITION\nIF DePIN",
+      "w": 390,
+      "x": 7560,
+      "y": -2036
+    },
+    "c_13_5": {
+      "bold": true,
+      "fill": "orange",
+      "page": "full",
+      "size": 30,
+      "text": "CONDITION\nIF DeFi",
+      "w": 390,
+      "x": 7560,
+      "y": -842
+    },
+    "c_13_6": {
+      "bold": true,
+      "fill": "orange",
+      "page": "full",
+      "size": 30,
+      "text": "CONDITION\nIF Real world assets",
+      "w": 390,
+      "x": 7560,
+      "y": 352
+    },
+    "c_13_7": {
+      "bold": true,
+      "fill": "orange",
+      "page": "full",
+      "size": 30,
+      "text": "CONDITION\nIF Gaming",
+      "w": 390,
+      "x": 7560,
+      "y": 1546
+    },
+    "c_13_8": {
+      "bold": true,
+      "fill": "orange",
+      "page": "full",
+      "size": 30,
+      "text": "CONDITION\nIF Infrastructure",
+      "w": 390,
+      "x": 7560,
+      "y": 2740
+    },
+    "c_13_9": {
+      "bold": true,
+      "fill": "orange",
+      "page": "full",
+      "size": 30,
+      "text": "CONDITION\nIF Big coins from other chains",
+      "w": 390,
+      "x": 7560,
+      "y": 3934
+    },
+    "c_15_0": {
+      "bold": true,
+      "fill": "orange",
+      "page": "full",
+      "size": 30,
+      "text": "CONDITION\nIF 60% or more",
+      "w": 390,
+      "x": 8820,
+      "y": -1439
+    },
+    "c_15_1": {
+      "bold": true,
+      "fill": "orange",
+      "page": "full",
+      "size": 30,
+      "text": "CONDITION\nIF 40 to 59%",
+      "w": 390,
+      "x": 8820,
+      "y": -245
+    },
+    "c_15_2": {
+      "bold": true,
+      "fill": "orange",
+      "page": "full",
+      "size": 30,
+      "text": "CONDITION\nIF under 40%",
+      "w": 390,
+      "x": 8820,
+      "y": 949
+    },
+    "c_16_0": {
+      "bold": true,
+      "fill": "orange",
+      "page": "full",
+      "size": 30,
+      "text": "CONDITION\nIF 30 days or more",
+      "w": 390,
+      "x": 5670,
+      "y": -842
+    },
+    "c_16_1": {
+      "bold": true,
+      "fill": "orange",
+      "page": "full",
+      "size": 30,
+      "text": "CONDITION\nIF under 30 days",
+      "w": 390,
+      "x": 5670,
+      "y": 352
+    },
+    "c_22_0": {
+      "bold": true,
+      "fill": "orange",
+      "page": "cards",
+      "size": 30,
+      "text": "CONDITION\nIF over 20% more trades and fewer tokens: FOCUSED",
+      "w": 390,
+      "x": 13230,
+      "y": -2036
+    },
+    "c_22_1": {
+      "bold": true,
+      "fill": "orange",
+      "page": "cards",
+      "size": 30,
+      "text": "CONDITION\nIF over 20% fewer trades: CALMER",
+      "w": 390,
+      "x": 13230,
+      "y": -842
+    },
+    "c_22_2": {
+      "bold": true,
+      "fill": "orange",
+      "page": "cards",
+      "size": 30,
+      "text": "CONDITION\nIF trades within 20%: STEADY",
+      "w": 390,
+      "x": 13230,
+      "y": 352
+    },
+    "c_22_3": {
+      "bold": true,
+      "fill": "orange",
+      "page": "cards",
+      "size": 30,
+      "text": "CONDITION\nIF over 20% more trades and as many tokens or more: LOUDER",
+      "w": 390,
+      "x": 13230,
+      "y": 1546
+    },
+    "c_23_0": {
+      "bold": true,
+      "fill": "orange",
+      "page": "full",
+      "size": 30,
+      "text": "CONDITION\nIF average 2025 or later",
+      "w": 390,
+      "x": 6300,
+      "y": -2036
+    },
+    "c_23_1": {
+      "bold": true,
+      "fill": "orange",
+      "page": "full",
+      "size": 30,
+      "text": "CONDITION\nIF average 2023",
+      "w": 390,
+      "x": 6300,
+      "y": 352
+    },
+    "c_23_2": {
+      "bold": true,
+      "fill": "orange",
+      "page": "full",
+      "size": 30,
+      "text": "CONDITION\nIF average 2024",
+      "w": 390,
+      "x": 6300,
+      "y": -842
+    },
+    "c_23_3": {
+      "bold": true,
+      "fill": "orange",
+      "page": "full",
+      "size": 30,
+      "text": "CONDITION\nIF average 2022 or older",
+      "w": 390,
+      "x": 6300,
+      "y": 1546
+    },
+    "c_2_0": {
+      "bold": true,
+      "fill": "orange",
+      "page": "full",
+      "size": 30,
+      "text": "CONDITION\nIF it has a .skr name",
+      "w": 390,
+      "x": 1260,
+      "y": -842
+    },
+    "c_2_1": {
+      "bold": true,
+      "fill": "pink",
+      "page": "full",
+      "size": 30,
+      "text": "AI TIP\nIF it has no .skr name: short address",
+      "w": 390,
+      "x": 1260,
+      "y": 352
+    },
+    "c_5_0": {
+      "bold": true,
+      "fill": "orange",
+      "page": "full",
+      "size": 30,
+      "text": "CONDITION\nIF under 50 days",
+      "w": 390,
+      "x": 2520,
+      "y": -1439
+    },
+    "c_5_1": {
+      "bold": true,
+      "fill": "orange",
+      "page": "full",
+      "size": 30,
+      "text": "CONDITION\nIF 50 to 200 days",
+      "w": 390,
+      "x": 2520,
+      "y": -245
+    },
+    "c_5_2": {
+      "bold": true,
+      "fill": "orange",
+      "page": "full",
+      "size": 30,
+      "text": "CONDITION\nIF over 200 days",
+      "w": 390,
+      "x": 2520,
+      "y": 949
+    },
+    "c_6_0": {
+      "bold": true,
+      "fill": "orange",
+      "page": "full",
+      "size": 30,
+      "text": "CONDITION\nIF Fear or Extreme Fear",
+      "w": 390,
+      "x": 3150,
+      "y": -1439
+    },
+    "c_6_1": {
+      "bold": true,
+      "fill": "orange",
+      "page": "full",
+      "size": 30,
+      "text": "CONDITION\nIF Greed or Extreme Greed",
+      "w": 390,
+      "x": 3150,
+      "y": -245
+    },
+    "c_6_2": {
+      "bold": true,
+      "fill": "orange",
+      "page": "full",
+      "size": 30,
+      "text": "CONDITION\nIF Neutral",
+      "w": 390,
+      "x": 3150,
+      "y": 949
+    },
+    "c_9_0": {
+      "bold": true,
+      "fill": "orange",
+      "page": "full",
+      "size": 30,
+      "text": "CONDITION\nIF the right token",
+      "w": 390,
+      "x": 4410,
+      "y": -842
+    },
+    "c_9_1": {
+      "bold": true,
+      "fill": "orange",
+      "page": "full",
+      "size": 30,
+      "text": "CONDITION\nIF a wrong token",
+      "w": 390,
+      "x": 4410,
+      "y": 352
+    },
+    "c_slow": {
+      "bold": true,
+      "fill": "orange",
+      "page": "full",
+      "size": 30,
+      "text": "CONDITION\nIF loading takes over 30 s, or 3 automatic retries failed",
+      "w": 390,
+      "x": 630,
+      "y": 2103
+    },
+    "c_t8_0": {
+      "bold": true,
+      "fill": "pink",
+      "page": "full",
+      "size": 30,
+      "text": "AI TIP\n1. IF a token was really held 180 days or more (no SOL, stables or forgotten bags)",
+      "w": 390,
+      "x": 10080,
+      "y": -3827
+    },
+    "c_t8_1": {
+      "bold": true,
+      "fill": "pink",
+      "page": "full",
+      "size": 30,
+      "text": "AI TIP\n2. IF a token's holders grew 10 times or more after the first buy",
+      "w": 390,
+      "x": 10080,
+      "y": -2633
+    },
+    "c_t8_2": {
+      "bold": true,
+      "fill": "pink",
+      "page": "full",
+      "size": 30,
+      "text": "AI TIP\n3. IF half or more of 8 or more picks still trade",
+      "w": 390,
+      "x": 10080,
+      "y": -1439
+    },
+    "c_t8_3": {
+      "bold": true,
+      "fill": "pink",
+      "page": "full",
+      "size": 30,
+      "text": "AI TIP\n4. IF the year had 3 or more eras",
+      "w": 390,
+      "x": 10080,
+      "y": -245
+    },
+    "c_t8_4": {
+      "bold": true,
+      "fill": "pink",
+      "page": "full",
+      "size": 30,
+      "text": "AI TIP\n5. IF half or more of the trades were late at night (22:00 to 04:00, phone time)",
+      "w": 390,
+      "x": 10080,
+      "y": 949
+    },
+    "c_t8_5": {
+      "bold": true,
+      "fill": "pink",
+      "page": "full",
+      "size": 30,
+      "text": "AI TIP\n6. IF half or more of the holds lasted under 2 days",
+      "w": 390,
+      "x": 10080,
+      "y": 2143
+    },
+    "c_t8_6": {
+      "bold": true,
+      "fill": "pink",
+      "page": "full",
+      "size": 30,
+      "text": "AI TIP\n7. IF none of the types above fits",
+      "w": 390,
+      "x": 10080,
+      "y": 3337
+    },
+    "cards_n": {
+      "fill": "gray",
+      "page": "cards",
+      "size": 24,
+      "text": "Six takes on one card that people want to post, like the X Wrapped card. Same sample wallet in all. Share rules kept: no amounts, no addresses or names, no percentages, no rank against other wallets. \"Get yours\" points to the dApp Store until the launch link exists.",
+      "w": 1020,
+      "x": 0,
+      "y": 900
+    },
+    "cmp_n": {
+      "fill": "gray",
+      "page": "cards",
+      "size": 24,
+      "text": "How it works (Claude's proposal, 9 Dec): a small outline button 'compare' sits right above the chart. A tap rolls out the years we have data for; a tap on a year switches the card into compare mode and the button folds into a gold '‹ 2025'. A tap on the gold button rolls the years out again, the x turns compare off. The button stops the tap, so the story does not move on. Data for an earlier year is loaded only when someone taps (no extra calls for everyone else). The share card always shows 2026 only.\n2a: the days line gets '· 88 in 2025', the trades line '· 306 in 2025', and the heatmap of the picked year in silver sits under the 2026 one (it replaces the busiest day hours while compare is on).\n2b: a dashed silver needle shows the top mood of 2025, with a small legend 2026 Greed / 2025 Fear. Coingecko Fear & Greed starts in Aug 2024, so only 2025 is offered.\nDNA: under the chart 'from DeFi to Memes' and two taste rows, 2026 and the picked year, colours as on screen 10.\nIf we go this way, screen 10 and 9a ('what a year') leave the flow and the recap ends: type, goal, Purrfolio.",
+      "w": 1450,
+      "x": 10700,
+      "y": 900
+    },
+    "cmp_t": {
+      "bold": true,
+      "page": "cards",
+      "size": 44,
+      "text": "IDEA: the past as a layer on the cards, not a screen at the end",
+      "w": 1450,
+      "x": 10700,
+      "y": -260
+    },
+    "f_k0": {
+      "fill": "blue",
+      "page": "full",
+      "text": "BUILD NOTES FOR CLAUDE CODE\n(the full notes are in the project doc claude/recap-build-notes.md); the \n\n1 · SHARING\nNo share button on any screen. A screenshot on a story opens the share sheet, like Spotify Wrapped. Detect with expo-screen-capture addScreenshotListener (no runtime permission on Android 14+, Seeker is on Android 16, hardware buttons only, test on the real phone). The app shares its own clean card (react-native-view-shot, 1080 x 1920), not the raw screenshot. Cards show no amounts, addresses, .sol names or percentages. Exact dates are shown. Targets: Save, X, Telegram, Copy link, More. Copy link = link to the launch post on X, one config value, filled in after launch. No sheet on: opener, intro, quick guess question, the DNA question, result, goal, Purrfolio slide.\n\n2 · SCREENS WITH SEVERAL PARTS\nA screen marked PLAYS is one screen, never separate slides. Parts change with a fade (out about 0.45 s, in about 0.5 s), each part plays its own entrance, stays about 5 s, then moves on. Tap right = next part. Only the last part has the Next pill. Parts that wait for the user: the quick guess question and the goal. MY PERSONAL ONE: NO, it should be fade out and in as user swipes, so user is controlling)\n\n3 · PROGRESS LINE\n11 steps, one per screen. On a screen with parts the current step fills in equal pieces. Opener, intro and the end screen have no line. If screen 9 is skipped the line has 10 steps.\n\n4 · INTRO\nAfter sign in comes the intro ('2026 was a rollercoaster. But you made it through.'). Gold line = SOL price in 2026 (Coingecko) with a dot riding it. Start is here.\n\n5 · YEAR TAPE (1a)\nWallet older than 1 year: a tape of years rolls back from 2026 to the first transaction year, the number counts 1st, 2nd, 3rd, then First trade fades in. First year wallet: no tape.\n\n7 · THIS YEAR VS THE PAST (10)\nYear chips like on 9b, one per earlier year with 10 or more trades (2022 at the earliest), pick which year 2026 is compared with. 2025 is picked first. Trades, tokens traded and longest hold for 2026 and the picked year, the big number, the disc and the last line follow the pick. No result row: Coingecko wallet PnL is all-time only. No earlier year with 10 or more trades: skip the screen.\n\n8 · YOUR YEAR ON ONE CARD (11b)\nTrades, tokens traded, most traded, longest hold, days on-chain, type name, result since first trade. The result row is never on the shared card.\n\n9 · GOAL FOR 2027 (End a)\nSix fixed choices, one can be picked. Stored on the device, shown on the Purrfolio slide as 'Your promise', added to the share card. The app gives no advice and no numbers to hit.\n\nLATER, NOT NOW\n- Compare with a friend (after launch).\n- 'Transactions signed' on the year card through Helius. For now the card says Trades.",
+      "w": 460,
+      "x": 0,
+      "y": 4939
+    },
+    "f_k1": {
+      "fill": "blue",
+      "page": "full",
+      "text": "BUILD NOTES 2 · SWIPE, WARM LINES, DNA\n(full rules: project doc claude/recap-build-notes.md, sections 2 and 11)\n\nSWIPE: the recap is a vertical feed like a social app. Swipe up = next part, swipe down = one back. A round arrow button sits in the bottom left corner and does the same as a swipe up. Nothing moves on by itself (only the loading screen). The old part fades and moves up a little, the new one fades in from below.\n\nWARM LINES: one short gold serif sentence under the number, it fades in last. Each one is picked by the rule drawn in the flow. A case with no line shows no line.\n\nQUICK GUESS: right token turns gold, a wrong pick turns silver, one line, then the answer fades in. Shuffle the three tokens.\n\nCOLOURS: silver #C3CAD6 replaces Ear Pink everywhere (wrong guess, second colour in charts).\n\nGLOW: screens of 2026 have a big gold glow top right and a small silver one bottom left. The look back (9a and 10) has it the other way round.\n\nORDER (8 Dec): 1 first trade (no year tape), 2, 3, then 11 crypto age, then 4 DNA, 5, 6, 7, 8 (pack, type, your card). Then 9a 'What a year!' and 10 vs the past, which now holds the result since the first trade (9b is gone). The board names keep their old numbers, the progress line has 10 steps.\n\nSKIPPED SCREENS and the 'Not much data' gate: see the orange note left of the flow and section 12 of the project doc.\n\nDNA: map every token to ONE of our 9 groups (no dog coins, they are memecoins). Each group has its own line, plus Mixed when the top group is under 35%. All 10 cases are in the flow.\n\n8a PACK: 'Who you really are.' is printed on a gacha pack (your blank flat pack picture, the text is set in code). Tap = the top strip tears off, the pack drops away with a flash, and your card (8c, titled with your type) pops in from the middle by itself (about 1 s in all). 8b and 8c are one card now (9 Dec).\n\nNew screens: 0a Loading (4 lines, 2 s each, Mittens sniffing frames in the dashed box), 8a 'Here is who you are', 9a 'What a year!', the gate 'Not much data'.",
+      "w": 460,
+      "x": 520,
+      "y": 4939
+    },
+    "f_s0": {
+      "fill": "orange",
+      "page": "full",
+      "text": "HOW TO READ THIS PAGE\n\nOne flow, left to right. Every board is one stop: the user swipes up (or taps the round arrow in the bottom left corner) and the next stop fades in from below. Nothing moves on by itself, except the loading screen.\n\nWhere the flow fans out, the app picks ONE of the boards.\nTeal sticky QUESTION = what the app asks about the wallet.\nOrange sticky CONDITION = when this board shows. Your lines, and mine that you kept.\nPink sticky AI TIP = a case I added so no wallet is left out. Not confirmed by you yet.\n\nThe number in a board name is the screen. 2a and 2b are the parts of screen 2 (2c is now inside 2a, 9 Dec). The order changed on 8 Dec (11 now comes after 3b, 1a and 9b are gone), the names kept their numbers. The thin line on top has 10 steps.\n\nBelow the flow: the live versions and the share sheet, then the build notes and your own notes.\n\nDashed boxes on the screens are places for your Mittens pictures.",
+      "w": 460,
+      "x": -540,
+      "y": 0
+    },
+    "f_t0": {
+      "kind": "title1",
+      "maxW": 1150,
+      "page": "full",
+      "text": "Purrfolio Recap · look 02 · the whole flow",
+      "w": 240,
+      "x": 0,
+      "y": -330
+    },
+    "f_t2": {
+      "kind": "title1",
+      "maxW": 2200,
+      "page": "full",
+      "text": "Build notes, and your notes and pictures (all worked in)",
+      "w": 240,
+      "x": 0,
+      "y": 4679
+    },
+    "f_t3": {
+      "kind": "title1",
+      "maxW": 3200,
+      "page": "full",
+      "text": "Live versions: tap, or drag up, to move through the parts of one screen",
+      "w": 240,
+      "x": 0,
+      "y": 3275
+    },
+    "g_a": {
+      "css": {
+        "stroke": "#6B6A65",
+        "stroke-width": "5px"
+      },
+      "kind": "arrow",
+      "page": "full",
+      "x": 825,
+      "x2": 825,
+      "y": 860,
+      "y2": 924
+    },
+    "g_c": {
+      "bold": true,
+      "fill": "orange",
+      "page": "full",
+      "size": 30,
+      "text": "CONDITION\nIF under 10 trades or under 5 active days in 2026, all wallets together",
+      "w": 390,
+      "x": 630,
+      "y": 934
+    },
+    "g_skip": {
+      "fill": "orange",
+      "page": "full",
+      "text": "CONDITION · WHEN A SCREEN IS SKIPPED\nA screen shows only when it makes sense. You confirmed these numbers on 8 Dec.\n\nWhole recap: under 10 trades or under 5 active days in 2026 (all wallets together) = the 'Not much data' screen, with Add more wallets.\n2b Market mood: under 10 active days.\n2a busiest day part (hours chart and its line): hidden when the busiest day has under 3 trades. The days and the heatmap always show.\n3 Quick guess: under 3 different tokens, or the top token has under 3 trades.\n4 DNA: under 5 tokens, or under 70% of the trades have a group.\n5 Early: no token that fits (optional screen).\n6 Still standing: under 5 picks.\n7 Longest hold: nothing held for at least 1 day.\n10 Vs the past: no earlier year with 10 or more trades.\n11 Crypto age: under 3 tokens with a known launch date.\n\nAlways shown: 1 first trade, 2a days, 8 type and year card, the end.\nThe progress line counts only the screens that show.",
+      "w": 460,
+      "x": -540,
+      "y": 1150
+    },
+    "image-kegvqi": {
+      "alt": "Pasted image",
+      "h": 603,
+      "kind": "image",
+      "page": "full",
+      "src": "/_blob/0a5476ebf506e24581e34e42cb618562",
+      "w": 281,
+      "x": 1940,
+      "y": 6439
+    },
+    "m7_n": {
+      "fill": "gray",
+      "page": "cards",
+      "size": 24,
+      "text": "Mockups of ideas 1, 2, 4, 5, 7, 8 and 9 from the chat (9 Dec), sample data, 2026 against 2025. Year chips as on screen 10 where the idea compares with a picked year (7 is all time, so no chips). Data: 1 Coingecko categories of the traded tokens per year; 2 the type picker run on each year; 4 holders history of the most traded 2025 token; 5 price history after the wallet got out of a token; 7 wallet PnL sorted by token result, no amounts; 8 SOL price chart and trades per month; 9 Fear and Greed per active day. MOONPUP is a made up token name.",
+      "w": 2000,
+      "x": 6300,
+      "y": 900
+    },
+    "m7_t": {
+      "bold": true,
+      "page": "cards",
+      "size": 44,
+      "text": "SCREEN 10 IDEAS: what else Coingecko can show about this year vs the past",
+      "w": 2000,
+      "x": 6300,
+      "y": -260
+    },
+    "m8_n": {
+      "fill": "gray",
+      "page": "cards",
+      "size": 24,
+      "text": "Screen 10 merged (Foxy, 9 Dec): the year chips stay (tap 2022 to 2025, sample data per year), stats are trades and tokens traded, plus market mood (Coingecko Fear & Greed on your active days) and taste (Coingecko categories). Longest hold is gone. The result since the first trade is kept at the bottom, say if it should go. A: everything in one table, mood and top group as words, one white serif line that sums it up. B: two number tiles, then 2026 above the picked year as a mood strip and as a DNA pill.",
+      "w": 900,
+      "x": 7440,
+      "y": 900
+    },
+    "new_n": {
+      "fill": "pink",
+      "page": "cards",
+      "size": 24,
+      "text": "AI TIP\nA: the token you sold out of and bought back the most (wallet trades). Mittens points at Purrfolio's lessons: buying a closed token again shows why you left.\nB: one token's share of all your trades (wallet trades). Mittens points at the limit you set yourself in Purrfolio. Never a suggested number, never 'sell'.",
+      "w": 1020,
+      "x": 4919,
+      "y": 900
+    },
+    "new_t": {
+      "bold": true,
+      "page": "cards",
+      "size": 44,
+      "text": "NEW CARDS THAT POINT AT PURRFOLIO (proposals, Coingecko data only)",
+      "w": 1020,
+      "x": 4919,
+      "y": -260
+    },
+    "note-24mc51": {
+      "fill": "blue",
+      "page": "full",
+      "text": "just idea dump if we are able to do that",
+      "w": 460,
+      "x": 1100,
+      "y": 6699
+    },
+    "past_n": {
+      "fill": "gray",
+      "page": "cards",
+      "size": 24,
+      "text": "Live board of 9a and 10. In the app these two screens are not shown now: the recap ends with the card (step 9 of 9), then the goal and the Purrfolio slide. Idea to bring the past back as a layer on the cards: boards C40 to C42 on the left.",
+      "w": 390,
+      "x": 13860,
+      "y": 900
+    },
+    "past_t": {
+      "bold": true,
+      "page": "cards",
+      "size": 44,
+      "text": "THE LOOK BACK (9a + 10): parked here, out of the flow (Foxy, 9 Dec)",
+      "w": 1650,
+      "x": 12600,
+      "y": -2620
+    },
+    "q_13": {
+      "bold": true,
+      "fill": "teal",
+      "page": "full",
+      "size": 34,
+      "text": "QUESTION\n4b · Which group has the most trades?",
+      "w": 390,
+      "x": 7560,
+      "y": -5873
+    },
+    "q_15": {
+      "bold": true,
+      "fill": "teal",
+      "page": "full",
+      "size": 34,
+      "text": "QUESTION\n6 · How many picks still trade?",
+      "w": 390,
+      "x": 8820,
+      "y": -1694
+    },
+    "q_16": {
+      "bold": true,
+      "fill": "teal",
+      "page": "full",
+      "size": 34,
+      "text": "QUESTION\n7 · How long was the longest hold?",
+      "w": 390,
+      "x": 5670,
+      "y": -1097
+    },
+    "q_2": {
+      "bold": true,
+      "fill": "teal",
+      "page": "full",
+      "size": 34,
+      "text": "QUESTION\n0b · Does the wallet have a .skr name?",
+      "w": 390,
+      "x": 1260,
+      "y": -1097
+    },
+    "q_22": {
+      "bold": true,
+      "fill": "teal",
+      "page": "cards",
+      "size": 34,
+      "text": "QUESTION\n10 · Trades and tokens in 2026 against the picked year?",
+      "w": 390,
+      "x": 13230,
+      "y": -2291
+    },
+    "q_23": {
+      "bold": true,
+      "fill": "teal",
+      "page": "full",
+      "size": 34,
+      "text": "QUESTION\n11 · Average launch year of the tokens?",
+      "w": 390,
+      "x": 6300,
+      "y": -2291
+    },
+    "q_5": {
+      "bold": true,
+      "fill": "teal",
+      "page": "full",
+      "size": 34,
+      "text": "QUESTION\n2a · How many active days in 2026?",
+      "w": 390,
+      "x": 2520,
+      "y": -1694
+    },
+    "q_6": {
+      "bold": true,
+      "fill": "teal",
+      "page": "full",
+      "size": 34,
+      "text": "QUESTION\n2b · Which mood has the most active days?",
+      "w": 390,
+      "x": 3150,
+      "y": -1694
+    },
+    "q_9": {
+      "bold": true,
+      "fill": "teal",
+      "page": "full",
+      "size": 34,
+      "text": "QUESTION\n3a · What does the person tap?",
+      "w": 390,
+      "x": 4410,
+      "y": -1097
+    },
+    "q_t8": {
+      "bold": true,
+      "fill": "teal",
+      "page": "full",
+      "size": 34,
+      "text": "QUESTION\n8c · Which type fits best? The strongest fit wins (Foxy, 9 Dec).",
+      "w": 390,
+      "x": 10080,
+      "y": -4142
+    },
+    "x_age": {
+      "fill": "gray",
+      "page": "full",
+      "size": 24,
+      "text": "Crypto age, bottom part (Foxy, 9 Dec): two trading cards. Left the OLDEST token you traded on a silver card, right the YOUNGEST on a gold card with a slow holo shine. Each card: launch year, coin with the first letter, name, Age (years since launch, 'brand new' if it launched in 2026). Under them 'six years apart' (years between the two). Launch year = Coingecko launch date of the token.\nWarm line by the average launch year (Foxy, 9 Dec): 2025 or later 'You like new things.', 2024 'You're right in the middle.', 2023 'You trust the classics.', 2022 or older 'You're a real OG.' Under the big year the white serif 'on average'.",
+      "w": 390,
+      "x": 6300,
+      "y": 2685
+    },
+    "x_early": {
+      "fill": "gray",
+      "page": "full",
+      "size": 24,
+      "text": "Optional. Shown only when a token you bought in 2026 still trades (same check as Still standing, Foxy 9 Dec, to save calls), had 50+ holders at your buy, has 1,000+ today, grew 3 times or more and did not fall after your buy. How long you held it does not matter (Foxy, 9 Dec). Every token that still trades and passes the holder count check gets its holders chart. No such token: skipped.",
+      "w": 390,
+      "x": 8190,
+      "y": 894
+    },
+    "x_guess": {
+      "fill": "gray",
+      "page": "full",
+      "size": 24,
+      "text": "A swipe without a guess: no line, straight to 3b.",
+      "w": 390,
+      "x": 4410,
+      "y": 1491
+    },
+    "x_heat": {
+      "fill": "gray",
+      "page": "full",
+      "size": 24,
+      "text": "2a and 2c are one card (Foxy, 9 Dec). Heatmap: brighter = more trades that day, in 6 gold steps by share of YOUR busiest day (under 10%, 10 to 20, 20 to 35, 35 to 50, 50 to 75, 75 to 99%), the busiest day itself white hot with a gold ring. Bubble = all trades of 2026. The busiest line stays on one row: shrink the font if a long date or a big number would wrap.",
+      "w": 390,
+      "x": 2520,
+      "y": 2088
+    },
+    "x_load": {
+      "fill": "gray",
+      "page": "full",
+      "size": 24,
+      "text": "Moves on by itself when the wallet data is ready. The only screen that does.",
+      "w": 390,
+      "x": 630,
+      "y": -190
+    },
+    "x_music": {
+      "fill": "pink",
+      "page": "full",
+      "size": 24,
+      "text": "MUSIC (Foxy, 9 Dec)\nWhile loading: soft elevator music with a few cat purrs and murmurs now and then. When the data is ready and the intro opens: the Solana song starts (Foxy sends the file).",
+      "w": 390,
+      "x": 630,
+      "y": -600
+    },
+    "x_notify": {
+      "fill": "pink",
+      "page": "full",
+      "size": 22,
+      "text": "LOADING STATES AND NOTIFICATIONS (Foxy's ask, Claude's logic, 9 Dec)\nNormal: the lines change every 2 s, under the dots 'Big wallets take a little longer. Thanks for waiting.'\nError: the hint changes to 'Something went wrong on our side. Trying again…' and the app retries by itself (after 2 s, 5 s, 15 s).\nOver 30 s or 3 failed retries: this screen. The job keeps running on the server in a queue.\nPush 1 the moment the Recap is ready: 'Your 2026 Recap is ready. Mittens sniffed through every trade.'\nPush 2 if not opened after 24 h: 'Your Recap is still waiting. Mittens saved you a seat.'\nPush 3 if still not opened 3 days after it was ready: 'Your 2026 Solana Recap is ready whenever you are.'\nFrom then on the same push 3 once a day until the Recap is opened.\nNever two on the same day, none between 21:00 and 09:00 phone time (moved to 09:00), stop as soon as the Recap is opened or notifications are off.",
+      "w": 390,
+      "x": 0,
+      "y": 2103
+    },
+    "x_pack": {
+      "fill": "gray",
+      "page": "full",
+      "size": 24,
+      "text": "A gacha pack: your flat pack picture with the text \"Who you really are.\" set in code. A tap on it (or a swipe up, or the arrow) rips it open. Then your card (8c, titled with your type) pops in from the middle of the screen by itself.",
+      "w": 390,
+      "x": 9450,
+      "y": 894
+    },
+    "x_types": {
+      "fill": "gray",
+      "page": "full",
+      "size": 22,
+      "text": "HOW THE TYPE IS PICKED (Foxy, 9 Dec: strongest fit)\nEach rule gets a score = the wallet's value / the rule's line, capped at 2.5 so no rule wins just by being huge. Only scores of 1 or more count.\n1 Diamond Paw: longest real hold in days / 180\n2 Scout: holder growth after the buy / 10\n3 Survivor Picker: share of picks still trading / 50% (8+ picks)\n4 Narrative Hopper: eras / 3\n5 Night Shift Cat: share of night trades / 50%\n6 Zoomies: share of holds under 2 days / 50%\nThe highest score wins, a tie goes to the lower number. No score of 1: Loaf.\nReal hold (Foxy: people sit on SOL and dead coins for years): no SOL, stablecoins, liquid staking or wrapped BTC/ETH, and the wallet bought more or sold during the hold, so a forgotten bag does not count.\nTODO: 500 test runs, then tune the lines and the cap (build notes, section 13).",
+      "w": 390,
+      "x": 10710,
+      "y": -3582
+    },
+    "x_vs": {
+      "fill": "gray",
+      "page": "cards",
+      "size": 22,
+      "text": "SCREEN 10 · THIS YEAR VS THE PAST (Foxy, 9 Dec: HERO 1 from page 2)\nWhat it shows, top to bottom: gold serif 'this year vs the past', ONE big gold word, 'compared to <year>', two tiles (Trades and Tokens traded, 2026 against the picked year), 'Market mood on your days' as two small Fear & Greed gauges (picked year left, 2026 right, coloured by slice size), 'Your taste' as two DNA pills (2026 above the picked year), then the year button. The year chips are folded into ONE gold button with the picked year and a small arrow (Foxy, 9 Dec). A tap rolls out all years, a tap on a year picks it, the row folds back to that year and the data changes. Longest hold and the result since the first trade are gone.\nTaste colours (Foxy, 9 Dec): the 2026 groups keep the colours they have on the DNA screen and the card. In the picked year the same group keeps the same colour; a group that is not in the 2026 top three gets grey #8F8899, then cream #E8DDC6, then #5E5670. Two groups never share a colour.\nThe year chips: one per earlier year with 10 or more trades, never before 2022, 2025 picked first. A tap changes the word, the tiles, the left gauge and the lower pill.\nTHE WORD, from trades and tokens against the picked year:\nFOCUSED: over 20% more trades and fewer tokens. You did more with less.\nLOUDER: over 20% more trades and as many tokens or more. More of everything.\nCALMER: over 20% fewer trades. Less noise, no judgement.\nSTEADY: trades within 20%. Same rhythm as before.\nWhy words and not '2x': one word reads as a verdict on how you changed, it is personal and easy to share, like the type on the card. The numbers stay in the tiles. It costs no extra API calls (trades and tokens per year are already loaded). The words are kind on purpose: no word may read as a telling off, and none hints at money or advice.\nData: Coingecko wallet trades per year, token categories, Fear & Greed chart. No earlier year with 10 or more trades: the screen is skipped. Fewer than 10 active days in the picked year: hide that year's gauge. The share card leaves out the % on the gauges.",
+      "w": 390,
+      "x": 13230,
+      "y": 2685
+    }
+  },
+  "order": [
+    "F02_Open.dc.html",
+    "F02_First.dc.html",
+    "F02_Heat.dc.html",
+    "F02_Mood.dc.html",
+    "F02_Guess.dc.html",
+    "F02_Top.dc.html",
+    "F02_DNA.dc.html",
+    "F02_Early.dc.html",
+    "F02_Standing.dc.html",
+    "F02_Held.dc.html",
+    "F02_Age.dc.html",
+    "F02_Type.dc.html",
+    "F02_Share.dc.html",
+    "F02_Next.dc.html",
+    "F02_Intro.dc.html",
+    "F02_DNAb.dc.html",
+    "F02_Promise.dc.html",
+    "F02_HeatA.dc.html",
+    "F02_GuessA.dc.html",
+    "F02_DNAa.dc.html",
+    "F02_VsLast.dc.html",
+    "F02_TypeA.dc.html",
+    "F02_GoalA.dc.html",
+    "F02_Load.dc.html",
+    "F02_TypeQ.dc.html",
+    "V02_IntroAddr.dc.html",
+    "V02_DaysLow.dc.html",
+    "V02_DaysHigh.dc.html",
+    "V02_MoodFear.dc.html",
+    "V02_MoodNeutral.dc.html",
+    "V02_GuessRight.dc.html",
+    "V02_GuessWrong.dc.html",
+    "V02_DNA_ai.dc.html",
+    "V02_DNA_depin.dc.html",
+    "V02_DNA_mixed.dc.html",
+    "V02_StandHalf.dc.html",
+    "V02_StandFew.dc.html",
+    "V02_HeldShort.dc.html",
+    "V02_VsGrass.dc.html",
+    "V02_VsSteady.dc.html",
+    "V02_VsBusy.dc.html",
+    "V02_AgeNew.dc.html",
+    "V02_AgeMid.dc.html",
+    "V02_AgeOG.dc.html",
+    "V02_DNA_cat.dc.html",
+    "V02_DNA_defi.dc.html",
+    "V02_DNA_rwa.dc.html",
+    "V02_DNA_game.dc.html",
+    "V02_DNA_infra.dc.html",
+    "V02_DNA_major.dc.html",
+    "F02_PastA.dc.html",
+    "F02_Empty.dc.html",
+    "F02_Past.dc.html",
+    "V02_Type_scout.dc.html",
+    "V02_Type_survivor.dc.html",
+    "V02_Type_hopper.dc.html",
+    "V02_Type_night.dc.html",
+    "V02_Type_zoomies.dc.html",
+    "V02_Type_loaf.dc.html",
+    "V02_LoadSlow.dc.html",
+    "N01_onoff.dc.html",
+    "N02_eggs.dc.html",
+    "C30_s10_mergeA.dc.html",
+    "C40_cmp_days.dc.html",
+    "C41_cmp_mood.dc.html",
+    "C42_cmp_dna.dc.html"
+  ],
+  "pages": [
+    {
+      "id": "full",
+      "name": "02 Night edition: the whole flow"
+    },
+    {
+      "id": "cards",
+      "name": "Share card iterations (4b + 8b + 8c in one)"
+    }
+  ],
+  "title": "Purrfolio Recap: all screens"
+}

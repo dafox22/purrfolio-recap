@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Night edition: your card, type Night Shift Cat (screen 9)</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@400;500;800;900&amp;family=Instrument+Serif:ital@0;1&amp;display=swap">
+<style>
+body{margin:0}
+button{cursor:pointer;font:inherit}
+
+.l2{position:relative;width:390px;height:844px;box-sizing:border-box;overflow:hidden;padding:20px 24px 28px;display:flex;flex-direction:column;background:#16131D;color:#FFF8E7;font-family:'Inter Tight',sans-serif}
+.l2>*{position:relative}
+.l2>.blob{position:absolute;inset:-20%;pointer-events:none;animation:l2Drift 12s ease-in-out infinite alternate}
+.l2 .voice{margin:0;font-family:'Instrument Serif',serif;font-style:italic;font-size:36px;line-height:1;color:#FFC857}
+.l2 .voice span{display:inline-block;animation:l2Word .5s cubic-bezier(.2,.8,.2,1) both}
+.l2 .serif{font-family:'Instrument Serif',serif;font-style:italic;line-height:1}
+.l2 .hero{margin:0;font-weight:900;line-height:.8;letter-spacing:-.06em;white-space:nowrap}
+.l2 .lbl{font-size:13px;font-weight:800;letter-spacing:.1em;text-transform:uppercase}
+.l2 .hd{display:flex;justify-content:space-between;align-items:center;margin-top:14px;min-height:36px}
+.l2 .pill{height:36px;padding:0 16px;border-radius:18px;border:1px solid rgba(255,248,231,.5);background:transparent;color:#FFF8E7;font-weight:800;font-size:13px;letter-spacing:.08em;text-transform:uppercase;display:flex;align-items:center;gap:8px}
+.l2 .disc{flex:none;border-radius:50%;background:#FFC857;color:#16131D;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;box-shadow:0 22px 44px rgba(0,0,0,.4);animation:l2Pop .5s cubic-bezier(.2,.8,.2,1) .75s both,l2Float 4.5s ease-in-out 1.25s infinite alternate}
+.l2 .rise{animation:l2Rise .8s cubic-bezier(.2,.8,.2,1) both}
+.l2 .fade{animation:l2Fade .6s ease-out both}
+.l2 .gx{transform-origin:0 50%;animation:l2GrowX .6s cubic-bezier(.2,.8,.2,1) both}
+.l2 .gy{transform-origin:50% 100%;animation:l2GrowY .5s cubic-bezier(.2,.8,.2,1) both}
+@keyframes l2Drift{from{transform:translate(0,0) scale(1)}to{transform:translate(-26px,30px) scale(1.08)}}
+@keyframes l2Float{from{transform:translateY(0) rotate(-6deg)}to{transform:translateY(-8px) rotate(-6deg)}}
+@keyframes l2Pop{from{opacity:0;transform:scale(.4) rotate(-20deg)}to{opacity:1;transform:scale(1) rotate(-6deg)}}
+@keyframes l2Word{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+@keyframes l2Rise{from{opacity:0;transform:translateY(70px)}to{opacity:1;transform:none}}
+@keyframes l2Fade{from{opacity:0}to{opacity:1}}
+@keyframes l2GrowX{from{transform:scaleX(0)}to{transform:scaleX(1)}}
+@keyframes l2GrowY{from{transform:scaleY(0)}to{transform:scaleY(1)}}
+@keyframes l2Draw{to{stroke-dashoffset:0}}
+@keyframes l2Nudge{0%,100%{transform:translateY(-2px)}50%{transform:translateY(3px)}}
+@keyframes l2Up{from{opacity:0;transform:translateY(28px)}to{opacity:1;transform:none}}
+@keyframes l2Down{from{opacity:0;transform:translateY(-28px)}to{opacity:1;transform:none}}
+.l2 .swipe svg{animation:l2Nudge 1.6s ease-in-out infinite}
+@keyframes l2Pulse{0%,100%{box-shadow:0 0 0 0 rgba(255,200,87,.7)}50%{box-shadow:0 0 0 9px rgba(255,200,87,0)}}
+
+@media (prefers-reduced-motion: reduce){*{animation:none !important}}
+</style>
+</helmet>
+<div class="l2">
+<div class="blob" aria-hidden="true" style="background: radial-gradient(circle at 86% 26%, rgba(255,200,87,.34) 0%, rgba(255,200,87,0) 30%), radial-gradient(circle at 8% 84%, rgba(195,202,214,.2) 0%, rgba(195,202,214,0) 30%)"></div>
+<div aria-hidden="true" style="display: flex; gap: 4px"><i style="flex: 1; height: 3px; border-radius: 2px; background: #FFF8E7"></i><i style="flex: 1; height: 3px; border-radius: 2px; background: #FFF8E7"></i><i style="flex: 1; height: 3px; border-radius: 2px; background: #FFF8E7"></i><i style="flex: 1; height: 3px; border-radius: 2px; background: #FFF8E7"></i><i style="flex: 1; height: 3px; border-radius: 2px; background: #FFF8E7"></i><i style="flex: 1; height: 3px; border-radius: 2px; background: #FFF8E7"></i><i style="flex: 1; height: 3px; border-radius: 2px; background: #FFF8E7"></i><i style="flex: 1; height: 3px; border-radius: 2px; background: #FFF8E7"></i><i style="flex: 1; height: 3px; border-radius: 2px; background: rgba(255,248,231,.22); overflow: hidden"><b style="display: block; height: 100%; width: 100%; border-radius: 2px; background: #FFF8E7"></b></i></div>
+<p class="voice" style="margin-top: 34px; font-size: 36px; white-space: nowrap"><span style="animation-delay: 0.10s">my</span> <span style="animation-delay: 0.18s">2026</span> <span style="animation-delay: 0.26s">on</span> <span style="animation-delay: 0.34s">Solana</span></p>
+<div class="rise" style="margin-top: 18px; perspective: 900px; animation-delay: .2s"><style>@keyframes tcIdle{0%,100%{transform:rotateX(0deg) rotateY(0deg)}25%{transform:rotateX(4deg) rotateY(-6deg)}50%{transform:rotateX(-1deg) rotateY(2deg)}75%{transform:rotateX(-3deg) rotateY(6deg)}}</style><div style="{{tc}}" onPointerMove="{{tpm}}" onPointerLeave="{{tpl}}" onPointerDown="{{tpd}}" onPointerUp="{{tpu}}" onPointerCancel="{{tpl}}"><span aria-hidden="true" style="{{tg}}"></span>
+  <p class="hero" style="font-size: 52px; line-height: .86; letter-spacing: -.05em; text-transform: uppercase; white-space: normal">Night<br><span style="color: #FFC857">Shift Cat</span></p>
+  <div class="lbl" style="font-size: 11px; color: #C9C1D2; margin: 18px 0 8px">2026 DNA</div>
+  <div role="img" aria-label="2026 DNA: mostly memes, then AI, then DePIN" style="display: flex; height: 34px; border-radius: 17px; overflow: hidden; gap: 2px"><span style="flex: 41 1 auto; display: flex; align-items: center; justify-content: center; padding: 0 10px; background: #FFC857; color: #16131D; font-size: 13px; font-weight: 800; white-space: nowrap">Memes</span><span style="flex: 27 1 auto; display: flex; align-items: center; justify-content: center; padding: 0 10px; background: #C3CAD6; color: #16131D; font-size: 13px; font-weight: 800; white-space: nowrap">AI</span><span style="flex: 12 1 auto; display: flex; align-items: center; justify-content: center; padding: 0 10px; background: #7B5CD6; color: #FFF8E7; font-size: 13px; font-weight: 800; white-space: nowrap">DePIN</span><span style="flex: 20 1 auto; display: flex; align-items: center; justify-content: center; padding: 0 10px; background: rgba(255,248,231,.16); color: #C9C1D2; font-size: 13px; font-weight: 800; white-space: nowrap">Other</span></div>
+  <div style="height: 1px; background: rgba(255,248,231,.16); margin: 18px 0"></div>
+  <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 16px 12px"><div><div class="lbl" style="font-size: 11px; color: #9A93A6; margin-bottom: 4px">Trades</div><b style="font-weight: 900; font-size: 25px; letter-spacing: -.035em; color: #FFF8E7">612</b></div><div><div class="lbl" style="font-size: 11px; color: #9A93A6; margin-bottom: 4px">Tokens traded</div><b style="font-weight: 900; font-size: 25px; letter-spacing: -.035em; color: #FFF8E7">48</b></div><div><div class="lbl" style="font-size: 11px; color: #9A93A6; margin-bottom: 4px">Most traded</div><b style="font-weight: 900; font-size: 25px; letter-spacing: -.035em; color: #FFC857">$JUP</b></div><div><div class="lbl" style="font-size: 11px; color: #9A93A6; margin-bottom: 4px">Most active on</div><b style="font-weight: 900; font-size: 25px; letter-spacing: -.035em; color: #FFF8E7">Greed days</b></div><div><div class="lbl" style="font-size: 11px; color: #9A93A6; margin-bottom: 4px">First trade</div><b style="font-weight: 900; font-size: 25px; letter-spacing: -.035em; color: #FFF8E7">Jan 3</b></div><div><div class="lbl" style="font-size: 11px; color: #9A93A6; margin-bottom: 4px">Busiest month</div><b style="font-weight: 900; font-size: 25px; letter-spacing: -.035em; color: #FFF8E7">March</b></div></div>
+</div></div>
+<p class="serif fade" style="margin: 20px 12px 0; font-size: 23px; line-height: 1.15; text-align: center; text-wrap: balance; color: #FFF8E7; animation-delay: .9s">most of trades happened after 10 PM</p>
+<div style="margin-top: auto; padding-top: 16px; min-height: 52px; display: flex; justify-content: space-between; align-items: flex-end; gap: 12px"><a href="F02_GoalA.dc.html" aria-label="Next" class="swipe" style="flex: none; width: 52px; height: 52px; border-radius: 50%; background: #FFF8E7; color: #16131D; text-decoration: none; cursor: pointer; display: flex; align-items: center; justify-content: center"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M6 13l6 6 6-6"></path></svg></a><span style="font-size: 12px; font-weight: 400; line-height: 1.35; text-align: right; color: #9A93A6">Data: Coingecko</span></div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+
+class Component extends DCLogic {
+  constructor(p) { super(p); this.state = { trx: 0, try_: 0 }; }
+  componentDidMount() { this.tiltOn(); }
+  componentWillUnmount() { this.tiltOff(); }
+  tiltOn() {
+    this._ori = (e) => {
+      if (e.beta == null || e.gamma == null || this._grab) return;
+      if (this._b0 == null) { this._b0 = e.beta; this._g0 = e.gamma; }
+      const cl = (x) => Math.max(-14, Math.min(14, x));
+      this.setState({ trx: cl(-(e.beta - this._b0) * 0.45), try_: cl((e.gamma - this._g0) * 0.55), tlive: true });
+    };
+    window.addEventListener('deviceorientation', this._ori);
+  }
+  tiltOff() { if (this._ori) window.removeEventListener('deviceorientation', this._ori); }
+  tiltVals(v) {
+    const s = this.state, rx = s.trx || 0, ry = s.try_ || 0, hand = !!s.thand, idle = !hand && !s.tlive;
+    v.tc = 'position: relative; border-radius: 28px; padding: 22px 20px; background: linear-gradient(180deg, rgba(43,36,56,.92), rgba(28,23,37,.96)); border: 1.5px solid rgba(255,200,87,.55); touch-action: none; transform-style: preserve-3d; will-change: transform; '
+      + 'box-shadow: ' + (-ry * 1.4).toFixed(1) + 'px ' + (30 + rx * 1.2).toFixed(1) + 'px 60px rgba(0,0,0,.45); '
+      + 'transform: rotateX(' + rx.toFixed(2) + 'deg) rotateY(' + ry.toFixed(2) + 'deg); transition: transform ' + (hand ? '.08s' : '.7s') + ' cubic-bezier(.2,.8,.2,1), box-shadow .3s ease'
+      + (idle ? '; animation: tcIdle 7s ease-in-out 1.2s infinite' : '');
+    const gx = 50 + ry * 3.2, gy = 50 - rx * 3.2;
+    v.tg = 'position: absolute; inset: 0; z-index: 2; border-radius: 28px; pointer-events: none; background: radial-gradient(circle at ' + gx.toFixed(1) + '% ' + gy.toFixed(1) + '%, rgba(255,248,231,' + (hand || s.tlive ? '.16' : '.07') + '), rgba(255,248,231,0) 58%)';
+    const at = (e) => { const r = e.currentTarget.getBoundingClientRect(); return [(e.clientX - r.left) / r.width - 0.5, (e.clientY - r.top) / r.height - 0.5]; };
+    v.tpm = (e) => {
+      if (e.pointerType !== 'mouse' && !this._grab) return;
+      const p = at(e);
+      if (this._grab && this._gx != null && Math.hypot(e.clientX - this._gx, e.clientY - this._gy) > 6) this._moved = true;
+      this.setState({ trx: -p[1] * 18, try_: p[0] * 22, thand: true });
+    };
+    v.tpd = (e) => { this._grab = true; this._moved = false; this._gx = e.clientX; this._gy = e.clientY; const p = at(e); this.setState({ trx: -p[1] * 18, try_: p[0] * 22, thand: true }); };
+    v.tpu = () => { if (this._moved) this._swipeAt = Date.now(); this._grab = false; this.setState({ trx: 0, try_: 0, thand: false }); };
+    v.tpl = () => { this._grab = false; this.setState({ trx: 0, try_: 0, thand: false }); };
+    return v;
+  }
+  renderVals() { return this.tiltVals({}); }
+}
+</script>
+</body>
+</html>

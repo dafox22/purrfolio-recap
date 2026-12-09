@@ -1,0 +1,392 @@
+# Purrfolio Recap: build notes for Claude Code
+
+Living notes. Each section is a decision Foxy made while finalising the UI on 8 Dec 2026. The designs are on the canvas "Purrfolio Recap: all screens", one page with the whole flow and its arrows: https://claude.ai/artifact/TN2rzHoCXhwWKzCWJu2Baj#page-full . F02_* boards are the sample wallet, V02_* boards are the other cases of a rule.
+
+## 0. What is fixed
+
+- The look is 02 Night edition. Nothing else is built.
+- Ground: Purr Ink #16131D. Text: Warm Milk #FFF8E7. Accents: Purr Gold #FFC857, Silver #C3CAD6 (Foxy, 8 Dec: it replaces Ear Pink everywhere, pink did not go with the gold), violet #7B5CD6 (only as the third colour in the DNA chart). Muted text #C9C1D2.
+- Background glow (Foxy, 8 Dec): two soft radial glows that drift slowly. Screens of 2026 (opener to screen 8, and the end): a big gold glow top right (at 86% 26%, gold at 34% opacity fading out), a small silver one bottom left (at 8% 84%, 20%). Look back screens 9 to 11: the other way round, a big silver glow top right (40%) and a small gold one bottom left, because they are about the past.
+- Fonts: Inter Tight (400, 500, 800, 900) and Instrument Serif italic.
+- No small label row at the top of the story screens (Foxy, 8 Dec): no "Days on-chain", "Market mood" and so on, no "Screenshot to share", no "Private" lock label. The gold serif line sits right under the progress line (34 px gap). The brand bar "Purrfolio Recap | 2026/2027" on the opener, loading, intro, "Not much data", goal and end screens stays. Screen 4a ("the big question") stays as a pause before the DNA, like the pack on 8a.
+- Less text (Foxy, 8 Dec): the data source corner says only "Data: Coingecko". No explanations above it, with one exception: 9b says "Data: Coingecko wallet PnL. Trades before 28 Apr 2022 are not counted." 4b keeps "Counted by trades, not by money". Nothing says "Powered by Helius" (1a is cut). No hint texts under charts ("The first square of your year lights up here.", "SOL price, Jan to Dec 2026", "average sell against average buy", "Counted from 28 Apr 2022" are all gone). The loading screen has no "Loading your 2026" line. The opener has no "Max 10 wallets" sentence (the button says "1 of 10"). The 8b type screen has no gold disc: the 214 days are already in the sentence and the first row.
+- Small quiet texts are regular weight, not bold (Foxy, 8 Dec): the data source text in the bottom right corner ("Data: Coingecko" and the line above it) is 12 px, weight 400, colour #9A93A6. Month names under a chart (Jan, Apr, Jul, Oct, Dec) are the same: 12 px, 400, #9A93A6, sentence case, no letter spacing. Chart labels on 2a ("one square per day") and other small chart texts are 12 px, 400, #C9C1D2 unless section 14 says otherwise.
+- Every story screen has the same order: thin progress line, one gold serif line, one giant number or word, one gold disc with a second fact (not on 2a and 2b since 9 Dec), one chart at the bottom, footer with the round swipe arrow on the left and the data source on the right.
+- Motion: the serif line appears word by word, the giant number rises and counts up, the disc pops in and then floats, bars and lines grow. Every chart part has an entrance (Foxy, 9 Dec, many boards had lost it): bars grow up, rows and cards pop in (scale from 30% and fade), lines draw in, slices pop one after another. All of it is opacity, translate and scale with delays plus a number timer (Reanimated).
+- The opener file F02_Open was edited by Foxy in the canvas. Use his version (serif line "powered by Coingecko").
+- Text under the big number is always Instrument Serif italic (Foxy, 9 Dec): a white serif line, then the gold serif warm line. No Inter body text there. Crypto age: "on average" + warm line; You were early: "from 3,100 holders to 41,000"; 4a: "What is your investor DNA?" in white serif.
+- Tickers always carry the $ sign everywhere (Foxy, 9 Dec): $JUP, $BONK, $SOL, $ORBT, also in big words, on the card, in the type lines and in the goal choices ("Stake $SOL"). A token name shown big is always gold, numbers shown big are white.
+- "Data: Coingecko" only on parts that show data (Foxy, 9 Dec): not on 3a (the question), 4a (the big question), 8a (the pack) and 9a (what a year).
+- "powered by Coingecko" is APPROVED (Foxy, 9 Dec 2026). Use exactly this wording where we name Coingecko as the source of the recap; do not invent other Coingecko taglines.
+
+### Screen list (order of 9 Dec: 9 steps on the progress line)
+
+On the canvas every part is one board in the flow. The "cover" files are the live boards (row "Live versions") that play all parts of one screen. The board names keep their old numbers (11 is now step 4, and so on) so nothing gets mixed up while we design; the Step column is the real order.
+
+| Step | Board names | Screen | Parts inside it | Canvas files |
+|---|---|---|---|---|
+| 0 | 0 | Opener | sign in, add wallets | F02_Open |
+| 0a | 0a | Loading / Not enough data | lines while the data loads; the gate (section 12) | F02_Load, F02_Empty |
+| 0b | 0b | Intro | greeting, filler with the Start button | F02_Intro |
+| 1 | 1b | First trade | one part (the year tape 1a is cut, Coingecko has no trades before 28 Apr 2022) | F02_First |
+| 2 | 2a, 2b | Your activity | Days on-chain with the busiest day (2c is now inside 2a, Foxy 9 Dec), then Market mood | F02_Heat, parts F02_HeatA, F02_Mood |
+| 3 | 3a, 3b | Quick guess | Question, then Most traded with top four | F02_Guess, parts F02_GuessA, F02_Top |
+| 4 | 7 | Longest hold | one part (Foxy, 9 Dec: right after 3b, "What loyalty!" leads into "the one you did not let go") | F02_Held |
+| 5 | 11 | Crypto age | one part, now with the 2026 glow (big gold top right, small silver bottom left) | F02_Age |
+| 6 | 4a, 4b | 2026 DNA | The big question, then the DNA reveal | F02_DNA, parts F02_DNAa, F02_DNAb |
+| 7 | 5 | You were early | one part | F02_Early |
+| 8 | 6 | Still standing | one part | F02_Standing |
+| 9 | 8a, 8c | Your type on your card | the pack, then your card with your type as its title (sections 7 and 15). 8b and 8c are one card since 9 Dec | F02_Type, parts F02_TypeQ, then F02_TypeA (Diamond Paw) or one of the V02_Type_* cards |
+| parked | 9a, 10 | The look back | NOT in the app now (Foxy, 9 Dec): the boards moved to canvas page 2. The flow goes from the card straight to the goal. Section 9 stays as the spec in case it comes back | page 2: F02_Past, F02_PastA, F02_VsLast and the V02_Vs* boards |
+| end | End | Goal and Purrfolio | Goal for 2027, then the Purrfolio slide | F02_Next, parts F02_GoalA, F02_Promise |
+| extra | | Share sheet | opens after a screenshot | F02_Share |
+
+Cut on 8 Dec: 1a Year on-chain (the year tape, also its first year case), 3c JUP in numbers, 9b Result since first trade (its number moved to screen 10, then dropped with HERO 1 on 9 Dec). Merged on 9 Dec: 2c Loudest day went into 2a (board F02_Loudest is gone).
+
+## 1. Sharing: no buttons, a screenshot opens the share sheet
+
+Decision: there is no share button on any screen. Sharing works like Spotify Wrapped: when the user takes a screenshot, the app notices and a share sheet slides up from the bottom.
+
+### Behaviour
+1. The user takes a screenshot while a story is on screen.
+2. A short white flash, the story dims, the sheet slides up (about 0.5 s).
+3. The story stops auto-advancing while the sheet is open.
+4. Swipe down or tap outside closes the sheet and the story continues.
+
+### How to detect the screenshot
+- Library: `expo-screen-capture`, `addScreenshotListener(listener)` or the `useScreenshotListener` hook. The listener gets no arguments, so the app must know which story and which part is on screen.
+- Android 14 and newer: no runtime permission is needed. It uses the system screenshot detection API with the install-time permission `DETECT_SCREEN_CAPTURE`.
+- Seeker runs Android 16 (update MR7, March 2026), so this path applies.
+- Do not add `READ_MEDIA_IMAGES`. On Android 13 or lower the listener would need it, and Google Play limits that permission. On those devices the feature is simply off.
+- Limits: only screenshots made with the hardware buttons are detected, and only while the app is in the foreground. Screenshots made with adb or test tools are not detected. Test on the real phone with the buttons.
+
+Sources: https://docs.expo.dev/versions/latest/sdk/screen-capture/ , https://developer.android.com/about/versions/14/features/screenshot-detection , https://docs.solanamobile.com/seeker/release-notes/mr7
+
+### What gets shared
+- Not the raw screenshot. The app draws its own clean share card for the part that was on screen and shares that image. The user's own screenshot stays in the gallery untouched.
+- Render the card off screen at 1080 x 1920 and capture it (for example `react-native-view-shot`). Share it with the Android share menu (for example `expo-sharing` or `react-native-share`).
+- One card design per part, in the same look: small label "My 2026 on Solana", the gold serif line, the giant word or number, one serif line under it, footer "Purrfolio Recap" and "Data: Coingecko".
+
+### Share card rules (privacy)
+A share card never shows: amounts, wallet addresses, .sol names, percentages.
+- Exact dates and times ARE shown, like Spotify (Foxy, 8 Dec). The first trade card says "January 3 at 14:20".
+- Market mood and DNA: the card says the word (Greed days, memecoins), not the percent.
+- Counts that are not money are fine (143 days, 31 of 48, 214 days).
+
+### Sheet content
+- Grabber on top.
+- The share card preview.
+- One row of targets: Save, X, Telegram, Copy link, More. "More" opens the Android share menu. There is no contacts row.
+
+### Copy link
+- It copies the link to the launch post on X. That post does not exist yet. Keep the link as one config value (`SHARE_LINK`) and fill it in after launch.
+- Why not the dApp Store: the store only offers an in-phone deep link, `solanadappstore://details?id=<package_name>`. It opens the listing on a device that has the dApp Store (a Seeker), but it is not a web link, so it is not clickable in a post on X or on a phone without the store. It also only works once the app is published. It can still be used inside the app, for example for "update the app".
+
+Source: https://docs.solanamobile.com/dapp-store/link-to-dapp-listing-page
+
+### Where the sheet does not open
+Opener, loading, the "Not much data" screen, intro, quick guess (the question), the DNA question, the pack screen 8a, "What a year", the goal screen and the Purrfolio slide. A screenshot there does nothing.
+
+### Hint
+No hint on the screens (Foxy, 8 Dec: the small label row is gone, also "Screenshot to share"). People find the share sheet by taking a screenshot.
+
+## 2. Screens with several parts (one screen load, fade out and in)
+
+Decision (Foxy, 8 Dec): boards that sit under each other on the canvas are ONE screen, like one Spotify Wrapped story. Do not build them as separate slides.
+
+Decision (Foxy, 8 Dec, final): the user controls everything. The recap is a vertical feed like a social app.
+
+- Swipe up = the next part. Swipe down = one part back. After the last part of a screen the same swipe goes to the next screen.
+- Nothing moves on by itself. Two exceptions: the loading screen goes to the intro when the data is ready, and on 8a your card (8c, titled with your type) shows by itself after the pack is ripped open (section 11).
+- A round arrow button (arrow down, 52 px, Warm Milk) sits in the bottom LEFT corner of every story part (Foxy, 8 Dec). A tap on it does the same as a swipe up. It replaces the old "Next" pill. The data source text moves to the bottom right, right aligned.
+- The change between parts: the old part fades out and moves up about 28 px (about 0.45 s), the new part fades in from about 28 px below (about 0.5 s) and plays its own entrance (serif line, number, disc, chart). Going back runs the other way.
+- Quick guess: a tap on a token answers. A swipe or the arrow skips the guess. Goal screen: "Set my goal" moves on. Intro: the Start button moves on.
+- On the canvas the live boards (row "Live versions") play the parts of one screen: tap or drag up for the next part, drag down for the one before. They loop on the canvas, in the app the last part leads to the next screen.
+
+## 3. Progress line
+
+- One step per screen that shows, 9 at most (see the screen list; the card is step 9 of 9). A skipped screen (section 12) takes its step away.
+- On a screen with several parts the current step fills in equal pieces: 1 of 3, 2 of 3, 3 of 3.
+- The opener, the intro and the end screen (goal, Purrfolio slide) have no progress line.
+
+## 4. Intro (between the opener and screen 1)
+
+- After sign in the opener fades into the intro. Copy: gold serif line "2026 was a rollercoaster", big line "But you made it through."
+- The gold line is the SOL price in 2026 from Coingecko, drawn as a rollercoaster track. A dot rides along it from January to December. The label at the end of the line is "$SOL" (Foxy, 9 Dec: it replaces "YOU MADE IT", which only repeated the headline).
+- The Start button is on this screen. No other screen has a Start button. Under it, centred: "Data: Coingecko" (12 px, regular, #9A93A6), not above the button (Foxy, 9 Dec).
+- Before the intro comes the loading screen (section 11): the wallet data loads there, the intro shows when it is ready.
+- Greeting above the gold serif line: "gm, <.skr name>" (the wallet's Seeker ID name). No .skr name: the short address. No line under the big text (Foxy, 9 Dec: "Only one wallet had this exact year. Yours." is gone).
+
+## 5. Year tape: cut (Foxy, 8 Dec)
+
+Coingecko wallet trades only start on 28 Apr 2022, so a tape back to 2020 would promise data we do not have. Screen 1 is only the first trade of 2026. No screen says "Powered by Helius" any more. The .skr name lookup on the intro still needs a Solana RPC from the backend.
+
+## 6. JUP in numbers: cut (Foxy, 8 Dec)
+
+Screen 3 has two parts now: the question, then Most traded (3b) with "What loyalty!". There is no third part about the top token. The progress step of screen 3 fills in halves.
+
+## 7. Your card (8c): the share card (Foxy, 8 Dec)
+
+Motion (Foxy, 9 Dec): the card stays in place but tilts in 3D. It follows the phone tilt (gyroscope, expo-sensors DeviceMotion or the deviceorientation angles, baseline = the angle when the card appears, about 0.5 degree of card per degree of phone, max about 14 degrees) and the finger when the card is held (tilts toward the touch point, springs back on release). A soft light spot moves over the card with the tilt and the shadow shifts the other way. No sensor: a slow idle sway. A drag on the card must not count as a swipe to the next screen.
+8c is now the card Foxy picked (canvas page "Share card iterations", card 5 with DNA 5A). In the flow: progress line, gold serif line "my 2026 on Solana" above the card, then the card: dark card with a thin gold edge, the type name in two lines (second line gold), "2026 DNA" with ONE pill cut into colours (top three groups in gold, silver, violet, then "Other" dark) with the group name inside each piece (width follows the share but the word always fits, no percentages), a thin line, then six stats in two columns: Trades, Tokens traded, Most traded (gold), Most active on, First trade, Busiest month. "Most active on" replaced "Longest hold" (Foxy, 9 Dec): the mood of the Fear & Greed band with the most active days, the same number as on 2b, written as "<Mood> days" (sample "Greed days"). Long values ("Neutral days", "Extreme greed days") shrink the font so they stay on one row. Under 10 active days (2b is skipped) the row shows "Longest hold" as before. Footer: swipe arrow left, "Data: Coingecko" right.
+- The image that gets shared is the same card with the "PURRFOLIO RECAP" pill in the top left corner instead of the progress line, and "Get yours: Purrfolio Recap on the dApp Store" plus "Data: Coingecko" at the bottom (board C07_dna_segment). No logo, no year label, no warm line.
+- Type and DNA follow the wallet (section 15 and the DNA table).
+
+## 8. Goal for 2027 (end screen, first part)
+
+- Question: "What is your goal for 2027?" Six fixed choices, one can be picked: Hold at least 6 months, Fewer memecoins, Try DeFi, Fewer night trades, Stake $SOL, Beat just holding $SOL.
+- Under the question one small line: "Next year we check if you kept it." The picked goal is not repeated under the buttons (Foxy, 8 Dec).
+- "Set my goal" fades to the Purrfolio slide. It shows the goal as "Your promise" with the copy "Purrfolio helps you keep it and stay disciplined." (Foxy, 8 Dec: shorter)
+- Store the goal on the device. It is added to the share card. Next year's recap can say if it was kept.
+- The goals are the user's own choice. The app gives no advice and no numbers to hit.
+- Not decided: passing the goal into the Purrfolio app when "Open Purrfolio" is tapped.
+
+## 9. This year vs the past (screen 10)
+
+Parked (Foxy, 9 Dec): screens 9a and 10 are out of the flow and sit on canvas page 2. Do not build them for this release unless Foxy brings them back. An idea for bringing the past back as a small "compare" button on 2a, 2b and DNA is on page 2 (boards C40 to C42).
+
+Decision (Foxy, 9 Dec): HERO 1 from page 2 (board C32_s10_word) is the screen. The old "2×" number, the gold disc, the longest hold and the result row are gone.
+- Top to bottom: gold serif line "this year vs the past", ONE big gold word, the serif line "compared to <year>" (Foxy, 9 Dec: works for all four words, "focused than" was wrong English), two tiles (Trades and Tokens traded, 2026 against the picked year), "Market mood on your days" with two small Fear & Greed gauges (picked year left, 2026 right, colours by slice size as in section 14), "Your taste" with two DNA pills (2026 above the picked year), and the year chips at the bottom. The parts are spread evenly over the screen.
+- The word, from trades and tokens against the picked year:
+
+| Word | When |
+|---|---|
+| FOCUSED | over 20% more trades and fewer tokens |
+| LOUDER | over 20% more trades and as many tokens or more |
+| CALMER | over 20% fewer trades |
+| STEADY | trades within 20% |
+
+- Why a word and not "2×" (Foxy asked, 9 Dec): one word reads as a verdict on how you changed, it is personal and easy to share, like the type on the card. The numbers stay in the tiles. It needs no extra calls (trades and tokens per year are loaded anyway). The words are kind on purpose: none may read as a telling off, and none hints at money or advice. BUSIER and CHILLER were offered as other words, not chosen.
+- The year chips are folded (Foxy, 9 Dec): the screen shows ONE gold button on the RIGHT with a small arrow pointing left and then the picked year ("‹ 2025"), because the row rolls out to the left. A tap rolls the row out to the left: the picked button keeps its size and place, the arrow folds away, the other years grow from 0 to the same width one after another (0.55 s, easing out, 50 ms apart) and fade in a little after. On a pick the chosen year turns gold, the others fade out fast and shrink, and the chosen one slides back to the right edge. A tap on a year picks it, the data changes and the row folds back into one button with that year. A tap on the picked year while open just folds it back.
+- Chips: one per earlier year with 10 or more trades, from the first trade year up to 2025, never before 2022 (Coingecko trades start 28 Apr 2022). The picked chip is filled gold, the others are outlined. 2025 is picked first (or the latest year that has a chip). A tap changes the word, "compared to <year>", the second number in both tiles, the left gauge and the lower pill.
+- Data: Coingecko wallet trades per year (30 day windows like 2026, about 12 calls per year), token categories for the taste pills, the Fear & Greed chart for the gauges. Load 2025 with the rest of the recap and an older year only when its chip is tapped.
+- Taste colours (Foxy, 9 Dec): the 2026 groups keep the colours they have on the DNA screen and the card (gold, silver, violet by rank). In the picked year the same group keeps the same colour; a group that is not in the 2026 top three gets grey #8F8899, then cream #E8DDC6, then #5E5670. Two groups never share a colour.
+- Fewer than 10 active days in the picked year: that year's gauge is hidden. No earlier year with 10 or more trades: the screen is skipped.
+- The share card leaves out the % on the gauges.
+- On the canvas: F02_VsLast (FOCUSED) works with taps, V02_VsBusy (LOUDER), V02_VsGrass (CALMER) and V02_VsSteady (STEADY) show the other words with 2025 picked. The gray note x_vs explains the screen.
+
+## 9b. Later, not in this release
+
+- **Compare with a friend.** Foxy, 8 Dec: after launch. It runs the same recap for a second address, doubles the API calls per session, and a .sol name needs a name lookup that Coingecko does not have.
+- Passing the 2027 goal into the Purrfolio app.
+
+## 9c. Warm lines
+
+Decided and built on 8 Dec. See section 11.
+
+## 10. Rules that always apply
+
+- Never commit, expose or log API keys. Keys live only on the server side in env vars and in `.env.local`. A leaked key disqualifies the hackathon entry.
+- The cat never says "sell". No suggested limit values. No financial advice.
+- No "better than X% of wallets" lines.
+- Data: Coingecko is the ONLY data source (Foxy, 8 Dec: pure Coingecko API, no Helius and no other fallback). Solana wallet trades in Coingecko start on 28 Apr 2022. Anything we cannot get from Coingecko is not shown. Crypto age says "Oldest" and "Youngest" (tokens you traded), not "you hold", because current balances would need another source.
+
+## 11. Warm lines and the if / then rules (built 8 Dec)
+
+Foxy wants the recap to feel personal, not only "here is data, here is data". A warm line is one short sentence under the number: gold Instrument Serif italic, about 25 px, it fades in last (about 1.1 s after the screen starts). Each line is picked by a rule from the wallet's own data. A case with no line shows no line: never invent one. No ranking against other wallets, no advice.
+
+The canvas shows it as ONE flow, left to right, with arrows (Foxy, 8 Dec: one tree with all screens). Every board is one stop of the feed. Where a line depends on the data the flow fans out: the teal sticky QUESTION is what the app asks about the wallet, the sticky above each board is when that board shows, the board is the screen that wallet sees. The sample wallet's own case is the F02_* board, the other cases are V02_* boards. Orange stickies CONDITION are Foxy's lines and Claude's lines he kept. Pink stickies AI TIP are cases Claude added so that no wallet is left out and Foxy has not confirmed yet.
+
+### Always shown
+
+| Where | Line |
+|---|---|
+| 0a Loading | "Sniffing through your bags…", "Checking your picks…", "Licking the red candles clean…", "Knocking your bags off the table…", "Reading your trades…", "Almost there." (Foxy, 9 Dec) One line at a time, 2 s each, fade between them. No spinner. Foxy delivers low frame pictures of Mittens sniffing: they play in the dashed box while the lines change. |
+| 3b Most traded | "What loyalty!" (Foxy's text, the "a" dropped on 9 Dec), gold Instrument Serif italic like every warm line |
+| 5 Early | "You saw it before the crowd did." |
+| 8a | Gold line "we watched your whole year", then a gold gacha pack with "Who you really are." on it, and under it the small serif hint "tap the pack". See "The pack on 8a" below. |
+| 8c Year card | "That was your 2026. Thank you for spending it on-chain." |
+| End, Purrfolio slide | "See you in 2027." and a picture of Mittens sitting (Foxy delivers it) with the bubble "I will be watching. Quietly." |
+
+### The pack on 8a (Foxy, 8 Dec, idea from the Spotify Wrapped video)
+
+- 8a shows a gacha pack with the line "Who you really are." on it (Foxy, 8 Dec, final wording). It replaces the old plain text "Here is who you are." The pack is tilted 4 degrees and wiggles a little every few seconds so people see it can be tapped.
+- The pack is a PICTURE plus real text. The picture is Foxy's blank flat pack (file `recap-pack.png`, 874 x 1416, transparent background, the pack standing straight, drawn in the flat style of Mittens and her room). It is shown 252 x 408 on the 390 wide screen. The app adds the tilt and a soft drop shadow.
+- The text is set in code on top of the picture, in ink #16131D, positions for the 252 x 408 size: a dashed line across at 68 px from the top (the tear line), the labels "PURRFOLIO RECAP" (left) and "2026" (right) at 90 px, the big line "Who you / really / are." in Inter Tight 900, 50 px, line height 0.9, starting at 150 px, and the label "1 TYPE INSIDE" at 322 px. Labels are 10 px, weight 800, uppercase, letter spacing 0.1em.
+- To rip it, draw the pack (picture and text) twice and clip one copy to the part above a jagged seam and the other to the part below it. The seam runs along the dashed tear line.
+- A tap on the pack rips it: the top strip tears off along a jagged line and flies up to the right, the pack shakes, drops and fades, a short gold flash comes from the middle. About 1 s in all.
+- Then your card (8c, titled with your type, section 7) shows BY ITSELF, with no second tap: it pops in from the middle of the screen (scale from about 0.6 to 1 and fade in, about 0.55 s). This is the second place where the app moves on by itself (the first is the loading screen).
+- A swipe up or the round arrow on 8a does the same as a tap on the pack (Claude's assumption, so nobody gets stuck). Swipe down goes back as everywhere.
+- Canvas: the board F02_TypeQ rips on a tap and then resets, the live board F02_Type plays the whole thing.
+
+### Lines with a condition
+
+| Screen | Condition | Line |
+|---|---|---|
+| 0b Intro greeting | wallet has a .skr name | "gm, <name>.skr" |
+| | no .skr name (Claude's assumption) | "gm, <short address>" |
+| 1a Year | first transaction before 2026 | "Still here." |
+| | first transaction in 2026 | "Welcome in." (no tape) |
+| 2a Days on-chain | under 50 days | "You touched a lot of grass." (Foxy, 9 Dec) |
+| | 50 to 200 days | "You showed up. A lot." |
+| | over 200 days | "Do you ever touch grass?" |
+| 2b Market mood | most active days were Fear or Extreme Fear | "You show up when others hide. Brave." |
+| | most were Greed or Extreme Greed | "You like a good party." |
+| | most were Neutral | "No drama needed." (Foxy, 8 Dec) |
+| 3a Quick guess | the person taps the right token | "You know yourself." |
+| | the person taps a wrong token | "Even you did not see that coming." |
+| | the person swipes on without a guess | no line |
+| 4b DNA | see the group table below | one line per group |
+| 6 Still standing | 60% or more of the picks still trade | "You pick survivors." |
+| | 40 to 59% | "Half made it. That is still a lot in our world." (two lines, break after "Half made it.") |
+| | under 40% | "You like moon shots?" |
+| 7 Longest hold | 30 days or more | "Patience looks good on you." |
+| | under 30 days | "Swing mode on?" (the gold serif line on top changes to "the longest you held on was") |
+| 9b Result (private) | above +5% | "Nicely done." |
+| | between -5% and +5% | "You broke even in a year like this. Not bad." |
+| | below -5% | "Rough year. You are still here, and that counts!" |
+| 11 Crypto age (warm line) | average launch year 2025 or later | "You like new things." |
+| | 2024 | "You're right in the middle." (Foxy, 9 Dec) |
+| | 2023 | "You trust the classics." |
+| | 2022 or older | "You're a real OG." (Foxy, 9 Dec) |
+
+Borders (proposed by Claude, confirmed by Foxy on 8 Dec): 60% and 40% on Still standing, plus and minus 5% on Result, 20% on Vs the past (the word), 35% for Mixed in the DNA.
+
+The .skr greeting: every Seeker gets one .skr name, minted once per device, and it sits in ONE wallet account of the Seed Vault Wallet. So the connected wallet has no .skr name when the user signs in with another wallet app, or for the extra wallets he adds (up to 10). Look the name up with the package `@solana-mobile/skr-domain` (reverse lookup, address to name). Its `getSkrDomains` uses `getProgramAccounts`, which many RPC providers limit, so call it from the backend. No name found: greet with the short address. Source: https://docs.solanamobile.com/solana-mobile-stack/skr-domain
+
+Note on 7: the data spec only counted holds of 30 days or more. With Foxy's line for short holds the screen now shows for everyone who held anything.
+
+Note on 2b: the screen counts active days (buys and sells), so the fear line says "show up", not "buy" (Foxy, 8 Dec).
+
+### Quick guess behaviour
+
+Tap on a token: the right one turns gold, a wrong pick turns silver, the other fades. There is no "Tap to answer" label (Foxy removed it). One line appears, after about 1.7 s the answer part fades in. Shuffle the order of the three tokens in the app (on the canvas the right one is first).
+
+### DNA groups
+
+Coingecko has hundreds of categories and one token sits in several at once (also ecosystem and portfolio categories). So the app maps every token to exactly ONE of these nine groups. Take the first group in this order that matches the token's Coingecko categories. A token that matches none goes to "Other" and never gets a line. SOL, liquid staking tokens and stablecoins are left out before counting (data spec K5). Verify the exact Coingecko category names in Claude Code.
+
+Decision (Foxy, 8 Dec, final): every group keeps its own line. He liked the lines Claude wrote (for example RWA). There is no basic line.
+
+| Order | Group | Disc word | Line |
+|---|---|---|---|
+| 1 | Cat coins | Cats | "Purrfolio approves." (Foxy's edit) |
+| 2 | AI agents | AI | "You bet on the future." |
+| 3 | DePIN | DePIN | "You like things that exist." |
+| 4 | Real world assets (also tokenized stocks) | RWA | "You like real things." (Foxy's edit) |
+| 5 | Gaming | Games | "You are here to play." |
+| 6 | DeFi | DeFi | "You read the docs." |
+| 7 | Infrastructure (oracles, bridges) | Infra | "Someone has to like the pipes." |
+| 8 | Big coins from other chains (wrapped BTC, ETH and so on) | Majors | "Old money, new chain." |
+| 9 | Memecoins (any meme token that is not a cat coin, dog coins included) | Memes | "You came for the jokes." |
+| | Mixed: the top group has under 35% of the trades | Mixed | "You taste everything once." |
+
+No Dog coins group (Foxy, 8 Dec): dog coins count as Memecoins. All 10 cases are drawn in the flow on the canvas (F02_DNAb for Memecoins, V02_DNA_* for the others).
+
+The screen shows the three biggest groups and "Other" (Foxy, 9 Dec: one word everywhere, also in the legend). The gold disc says "TOP GROUP" and the group word (not "top type", the word type belongs to the card). The gold serif line on top is the eras line when the year had clear eras ("memes in spring, AI by autumn"), otherwise "most of your trades went to", and for Mixed "you tried a bit of everything".
+
+## 12. The look back, skipped screens and the "Not much data" gate (8 Dec)
+
+### Order
+
+Screens 1 to 8 are the year 2026. They end with screen 8: the pack "Who you really are.", the type, the year card. Then screen 9 opens the look back with a filler part: gold line "what a year!", big text "Now let's look further into the past." (Foxy's idea, wording polished by Claude), and under it a small white serif line (22 px): "Nobody loves looking back at old bags (especially the ones that faded), but we promise this one won't hurt." (Foxy, 9 Dec). After it: this year vs the past. Then the goal for 2027 and the Purrfolio slide.
+
+### Screen 5 is optional
+
+"You were early" shows only when a token fits the rule from the data spec (K7): a token the wallet bought itself in 2026 (not SOL, liquid staking tokens or stablecoins), 50 or more holders at the buy (keeps out snipers and bots), 1,000 or more today, holders grew 3 times or more, and the holder count did not fall after the buy (no rugs). How long the token was held does NOT matter (Foxy, 9 Dec: the 30 day rule is gone, the screen is about buying early, holding has its own screen). If several tokens fit, the biggest growth wins. No such token: the screen is skipped.
+
+How to get the data without a cap (Foxy, 9 Dec: no limit of 5 tokens, it must be correct for everyone):
+1. Only tokens that still trade are candidates (Foxy, 9 Dec, to save calls): the same check as screen 6 (Still standing), from `/onchain/networks/solana/tokens/multi` (50 tokens per call). A dead token never gets this screen.
+2. For every candidate token read today's holder count from Coingecko Token Info (`/onchain/networks/solana/tokens/{address}/info`, field holders.count). Drop tokens under 1,000 holders.
+3. For every token that is left, call the Historical Token Holders Chart (`/onchain/networks/solana/tokens/{address}/holders_chart?days=max`, pairs of timestamp and holder count, Analyst plan or higher) and read the count at the week of the buy.
+4. Both answers go into the shared token cache (12 to 24 h), so a popular token like $JUP or $BONK is fetched once for all users, not once per wallet. The recap runs as a server job, so a big wallet just takes a little longer.
+5. Long charts come in weekly points, so the screen shows rounded numbers ("about 3,100"), never "you were holder number 312".
+
+### When a screen is skipped
+
+Foxy asked for a minimum so a screen shows only when it makes sense. Foxy confirmed these numbers on 8 Dec, including the gate of 10 trades and 5 active days for the whole recap.
+
+| Screen | Skipped when |
+|---|---|
+| 2b Market mood | under 10 active days |
+| 2a busiest day part | the busiest day has under 3 trades: the hours chart and its line are hidden, the days and the heatmap still show |
+| 3 Quick guess, most traded | under 3 different tokens, or the top token has under 3 trades |
+| 4 DNA | under 5 tokens, or under 70% of the trades have a group |
+| 5 You were early | no token fits (see above) |
+| 6 Still standing | under 5 picks |
+| 7 Longest hold | nothing was held for at least 1 day |
+| 10 Vs the past | no earlier year with 10 or more trades |
+| 11 Crypto age | under 3 tokens with a known launch date |
+
+Always shown: 1 (year and first trade), 2a (days on-chain), 8 (type and year card), the end. The year card (8c) has six stats: trades, tokens traded, most traded, most active on, first trade, busiest month. It has no result row (Foxy, 8 Dec), because the result has its own private screen 9b after it. When all parts of a screen are skipped its step leaves the progress line.
+
+### The "Not much data" gate (F02_Empty)
+
+Under 10 trades or under 5 active days in 2026, counted over all added wallets together: no recap. After loading the app shows "Not much data for this wallet." (with more than one wallet: "these wallets"), one sentence that explains the minimum, and the button "Add more wallets", which goes back to the wallet list on the opener (max 10 wallets). No fake or demo data, ever.
+
+
+## 13. Open points (8 Dec)
+
+- **Storm days: removed everywhere (Foxy, 8 Dec).** No storm data is computed and nothing in the app says "storm". 2a has no silver squares and no storm footer, 2c no storm chip, the disc on 7 says "since <month>", the loading line is "Checking your picks…". The type **The Storm Sleeper is gone** from the type list. **The Diamond Paw** rule is now only "held a token that still trades for 180 days or more" (no storms). The sample wallet is The Diamond Paw: 8b says "you are the / DIAMOND / PAW", the sentence "You held JUP for 214 days and never let go.", 12 dots (one per month of 2026, the months the token was held are gold) with the small label "one dot per month", and two rows under "Why you got it": "214 days holding JUP" and "31/48 picks still trade". The year card title is "Diamond Paw". The type list is in section 15.
+- **TODO music (Foxy, 8 Dec, updated 9 Dec).** Two pieces of sound. While the loading screen (0a) runs: soft elevator music with a few cat purrs and murmurs now and then. When the data is ready and the intro opens: the Solana song starts. Foxy sends the song (made in Suno). Make it while on a paid Suno plan (Pro or Premier) and download it through Suno: only then may it be used commercially, songs from the free plan are non-commercial only and a later subscription does not change that. The elevator music must also be cleared for commercial use. Keep the audio files out of the open-source license of the repo and note where they come from. Whether the song loops and the mute control are not designed yet. Idea for later, not now: a different song per DNA group.
+- **DONE 2c Loudest day (Foxy, 9 Dec): one day, inside 2a.** The old TODO text, kept for history: Now: the single calendar day of 2026 with the most trades (sample March 11, 23 trades), its market mood (Fear & Greed that day, sample Extreme Fear) and the hours of that day's trades. Under the chart one quiet sentence (Foxy, 8 Dec): "The whole market was in extreme fear that day." (the mood word follows the data). Foxy's alternative: the weekday and hour the wallet trades most across all of 2026 ("Thursdays, 2 PM"), maybe as a 7 x 24 grid with the strongest slot gold. Not decided. If the habit version is picked, convert the block times (UTC) to the phone's time zone first.
+- **TODO credits screen (Foxy, 8 Dec).** Short end credits like a film, before the goal screen: "Made with Coingecko" and under it one line per screen with the Coingecko data behind it (for example "Your DNA: token categories", "You were early: holder history", "Market mood: Fear & Greed", "This year vs the past: wallet trades and Fear & Greed"). The same list goes into the README and the demo video. Not designed yet.
+- **TODO .skr greeting.** The .skr name lookup needs a Solana RPC, which is not Coingecko. If the recap must be pure Coingecko, the intro greets with the short address only. Ask Foxy.
+- **New cards that point at Purrfolio (proposals, canvas page 2).** A "On and off": the token the wallet sold out of and bought back the most, a 2026 strip of the times it was held, Mittens: "In Purrfolio, I'd show you why you left last time." B "One basket": one token's share of all trades as 100 dots, Mittens: "In Purrfolio, you pick your own limit. I just tell you when one token gets too big." Both from wallet trades only. Not in the flow yet.
+- **TODO type test runs (Foxy, 9 Dec).** Before launch, run the type picker on about 500 real Solana wallets with the same Coingecko calls as the app (a script on the server, keys only in env vars, no wallet addresses in the repo or in logs). Mix them: small and big, new and old, memecoin traders, DeFi users, long holders, bots left out. For every run note which rules are met, all six scores and the winner. Look at: the share of each type (aim: no type over about 30%, every type at least about 5%, Loaf under about 20%), how often two scores are close (under 0.1 apart), and 20 random wallets by hand to see if the type feels right. Then tune the lines, the cap of 2.5 and the real hold rule, and run again until it looks right. Watch the API cost of 500 wallets (calls per wallet times 500) and the rate limit.
+- **Unslop test.** Foxy tried a polish pass with the unslop skill (Damir Sokolovsky, @heydamir, github.com/heydamir/unslop) on four screens and did not like it. He deleted the test page. He took one thing from it: the regular weight for the small quiet texts (section 0). Do not unslop the screens on your own.
+
+## 14. Chart per screen (picked on page 2, built into the flow 8 Dec)
+
+Every F02 screen and its V02 variants now use these charts. The page 2 row on the canvas shows each one alone.
+
+- **0b Intro (G05_intro_1).** The line draws in 1.4 s and a gold dot rides on the curve while it draws, then stays at the end.
+- **Fear & Greed gauges, one design everywhere (Foxy, 9 Dec: look C from page 2, board C55).** Half ring of blocks, outer radius 124 and inner 80, hairline dark gaps of 1 px between the blocks, FEAR and GREED in small muted caps under the two ends. No block jumps out. Needle: milk, 5 wide, it stays inside the ring (ends 8 px before the inner edge) so it never covers a number, round hub of 8. Motion: the gauge fades in with all blocks dim (24% opacity). At about 0.9 s the needle sweeps from FEAR to the result (about 1.6 s, ease in and out). Every block the needle passes lights up (0.3 s) and stays lit. The result block gets a soft glow behind it (blur of 9 in its own colour, up to 90% then settles at 50%) and its number pops in (scale from 60%). 1b: one value on a fixed scale of five equal blocks, the blocks after the value stay dim like an unfilled speedometer, colours #6E6A7A, #C3CAD6, #8F8899, #FFC857, #FFE3A3, only the index number inside the result block. 2b: blocks sized by share of days, coloured by size (gold for the biggest, then #EFCF8C, #C8BBA0, #8F8899, #5E5A68), the needle stops in the middle of the biggest block, the blocks after it light up one by one after the needle lands, every block that has room shows its % (14 px, the result 20 px). Screen 10 is parked, its small gauges still use the old look. Reduced motion: the end state.
+- **1 First trade (G03_first_2).** Big gold "$JUP". The year strip at the bottom ("DAY 3 OF 365", "362 days to go") is gone (Foxy, 9 Dec: 2a shows the year right after it). Under $JUP: "on a Saturday" (the weekday follows the data). Then the Fear & Greed of that day as a BIG gauge in the free space above the footer (Foxy, 9 Dec): label "Fear & Greed that day" on top, the gauge (see the gauge rule above) with five equal slices in the mood colours, the index number (sample 64) inside the result slice, and under the gauge only the mood word in gold (sample Greed). Data: Coingecko Fear & Greed history for that date.
+- **2a Days and the busiest day (Foxy, 9 Dec, 2a and 2c in one).** Gold serif "this year you traded on" (not "showed up", that word stays only in the warm line), the big number of active days, "days", the warm line. No gold bubble (Foxy, 9 Dec): ALL trades of 2026 sit as a small line right UNDER the heatmap, the number gold and bold (18 px) and next to it the word "trades" in regular weight (14 px, #C9C1D2, lower case) (sample 612, the same number as on the card 8c). Then the heatmap: one square per day, no labels under it (no month names, no "one square per day"). Brightness follows the trades of that day in 6 gold steps, measured against the user's OWN busiest day: under 10%, 10 to 20%, 20 to 35%, 35 to 50%, 50 to 75%, 75 to 99% (gold at 16, 30, 46, 64, 84, 100% opacity, the top step with a soft glow). The busiest day itself is white hot (#FFF3D1) with a glow and a thin gold ring around it. Days with no trade are rgba(255,248,231,.09). Under the heatmap the hours of the busiest day as bars (the busiest hour gold, labels 12a 6a 12p 6p 11p) and ONE line on one row, 14 px: "You were busiest at **2 PM** on **March 11** with **5 trades**." (gold: the hour with AM/PM, the month and day, the number with "trades"; the number is the trades in that hour). If a long date or a big number would wrap, shrink the font so it stays on one row. Under it the quiet line "The whole market was in extreme fear that day." (mood word from the Coingecko Fear & Greed of that day). Gone: the loudest month disc, the "BUSIEST DAY" heading, "We hope there was coffee."
+- **2b Mood (G04_mood_1).** Gold serif "you traded most on <mood> days". No "market mood" bubble (Foxy, 9 Dec): the mood word is already in the gold line. The gauge and its motion follow the gauge rule above (look C). The FEAR and GREED end labels are muted #C9C1D2. The blocks stay in their order from fear (left) to greed (right).
+- **3a Quick guess.** In the big question "trade the most?" is gold (Foxy, 9 Dec).
+- **3b Top tokens (G07_top_1).** Under "What loyalty!" a heatmap of the top token only (Foxy, 9 Dec): small gold label "$JUP DAYS", one square per day of 2026, same 6 gold steps as 2a but measured against the busiest day of that token, its busiest day white hot (no ring). Then the small label "OTHERS" and the list below. The list starts at place 2 (place 1 is the big number above). Letter avatar, name, trades, and a 2 px bar under each. The full bar length equals the number one token, no caption under the list (Foxy, 9 Dec).
+- **4 DNA (G07_dna_1).** Stacked bars per month by trades, top three groups in gold, silver, violet, the rest dark. Legend under it, footer "Counted by trades, not by money".
+- **5 Early (G03_early_3).** Big gold "$BONK", the warm line right under it (wraps left of the disc). The chart has no axis numbers. Under the chart, centred, the WHITE serif line "from 3,100 holders to 41,000" (24 px, no side lines; Foxy, 9 Dec).
+- **6 Still standing (G09_stand_1, "drain").** 48 dots start all gold. Then ALL dead tokens blink twice together and go out together (Foxy, 9 Dec), while the counter on the right runs up to the final number. Labels "STILL TRADING" left and "GONE" right, no line under the dots (Foxy, 9 Dec: the number and the disc already say it), only the gone counter on the right. Timing: the dots fill in until about 1.4 s, then all 48 stay full and gold for 0.6 s (Foxy, 9 Dec). At about 2.0 s all dead dots start at once, 1.0 s in all: two quick blinks (down to 10% and back, twice, about 0.14 s each step), then they fade out and shrink to 40%. The counter runs from 0 to the number of gone tokens while they fade (about 2.7 s to 3.15 s). The counter lives in the component state, not in an inline script.
+- **7 Held (G03_held_1).** "days holding $JUP". One square per day held, labels under it "BOUGHT" and "STILL HELD" (short hold: "BOUGHT" and "<month> · SOLD"). The month is only in the disc ("since <month>"). The short hold variant has NO disc (Foxy, 9 Dec: "since" sounded like the token is still held), and its white line "days holding $WIF" uses the full width.
+- **9b Result.** Original kept.
+- **11 Age (Foxy, 9 Dec: AGE 5A from page 2).** The bar chart and the Oldest / Newest rows are gone. Under the warm line two trading cards side by side, tilted a little (-4 and +4 degrees), like the gacha pack: left the OLDEST token traded on a silver card (#C3CAD6, ink text), right the YOUNGEST on a gold card with a soft glow and a slow holo shine that sweeps over it every few seconds. Each card has a thin inner frame, the label and the launch year on top, a coin with the first letter of the token and two thin rings in the middle, the token name, and a row "Age" (years since launch, "brand new" for a 2026 launch). Under the big year the white serif line "on average" (Foxy, 9 Dec, so 2023 is not read as a range against the cards). Token names on the cards with $ ($SOL, $ORBT). Under the cards the gold serif line "six years apart" (years between the two launch years, written as a word). Launch year from the Coingecko launch date of the token (genesis date); tokens without one are left out. If only one token has a launch date the screen is skipped anyway (under 3, section 12).
+
+## 15. Your type: one type per wallet, shown as the title of your card (Claude's proposal, 8 Dec, not confirmed by Foxy)
+
+How the type is picked (Foxy, 9 Dec: the strongest fit, not the first one in the list). Each of the rules 1 to 6 gets a score = the wallet's value divided by the rule's line, capped at 2.5 so that no rule wins just because its numbers can get huge. Only a score of 1 or more counts (the rule is met). The highest score wins; a tie goes to the lower number in the table. No rule met: Loaf.
+
+| # | Score |
+|---|---|
+| 1 Diamond Paw | longest REAL hold in days / 180 |
+| 2 Scout | holder growth since the first buy / 10 |
+| 3 Survivor Picker | share of picks that still trade / 0.5 (only with 8 or more picks) |
+| 4 Narrative Hopper | number of eras / 3 |
+| 5 Night Shift Cat | share of trades between 22:00 and 04:00 phone time / 0.5 |
+| 6 Zoomies | share of holds under 2 days / 0.5 |
+
+A REAL hold for Diamond Paw (Foxy: lots of people sit on SOL and dead coins for years, so a plain long hold would make almost everyone a Diamond Paw): leave out SOL, stablecoins, liquid staking tokens and wrapped BTC/ETH (like the DNA, K5), the token must still trade, and the wallet must have done something with it during the hold (bought more or sold part), so a forgotten bag does not count. Claude's proposal, check it in the test runs.
+
+Every wallet gets exactly one type: Loaf catches everyone else (the old Loaf rule "under the full Wrapped threshold" is gone, because such wallets now see "Not much data"). Since 9 Dec (Foxy) there is no separate type screen: 8b and 8c are the same card, with 8c as the template. The pack (8a) opens straight onto the card, and the card's big title is the type (first word white, last line gold, a one word type is one gold line: SCOUT, ZOOMIES, LOAF; NIGHT / SHIFT CAT, NARRATIVE / HOPPER, SURVIVOR / PICKER, DIAMOND / PAW). All seven cards are drawn in the flow (F02_TypeA and the V02_Type_* boards, still with the pink AI TIP stickies for the rules). Under the card one short white line in Instrument Serif italic, centred, 23 px, starting with a small letter and with no full stop (Foxy, 9 Dec), it says why this type: "you held $JUP for 214 days and never let go", "you found $BONK at 3,100 holders, now it has 41,000", "26 of your 40 picks still trade", "memes in spring, AI in summer, DePIN in autumn", "most of your trades happened after 10 PM", "half of your holds lasted less than 2 days", "a calm year, loaves know how to wait" (token names and numbers from the data; balance the two lines when it wraps). The dots and "Why you got it" in the table below are no longer shown; they stay here only because they explain each rule.
+
+| # | Type | When | Sentence (sample) | Dots | Why you got it |
+|---|---|---|---|---|---|
+| 1 | Diamond Paw | a token that still trades was held 180 days or more | "You held JUP for 214 days and never let go." | 12, one per month, held months gold | 214 days holding JUP; 31/48 picks still trade |
+| 2 | Scout | a token's holders grew 10 times or more after the first buy (from screen 5 data) | "You joined BONK at about 3,100 holders. It has about 41,000 now." | 13, one per 3,100 holders, the first gold | 13× more holders since you joined; 41,000 holders today |
+| 3 | Survivor Picker | half or more of 8 or more picks still trade (screen 6 data) | "26 of your 40 picks still trade." | one per token, the living ones gold | 26/40 picks still trade; 40 tokens traded |
+| 4 | Narrative Hopper | the year had 3 or more eras (DNA data) | "Memes in spring, AI in summer, DePIN in autumn." | 12 months in the three DNA colours | 3 eras in one year; the month the second era began |
+| 5 | Night Shift Cat | half or more of the trades between 22:00 and 04:00 phone time | "Most of your trades happened late at night." | 24, one per hour, night hours gold (no hour number on the screen) | 6/10 trades late at night; nights traded |
+| 6 | Zoomies | half or more of the holds lasted under 2 days | "Half of your holds lasted less than 2 days." | 10, one per tenth of the holds | 6/10 holds under 2 days; trades this year |
+| 7 | Loaf | none of the above | "A calm year. Loaves know how to wait." | 12 months, months with a trade gold | trades this year; months with a trade |
+
+Night Shift Cat needs the block times converted from UTC to the phone's time zone. Token names follow the share card rule (name only for tokens with 1,000 or more holders).
+
+## 16. Loading, waiting and notifications (Foxy's ask, logic by Claude, 9 Dec)
+
+The recap is computed on the server as a job in a queue. The phone only shows the state of that job.
+
+**Normal (0a, F02_Load).** The six lines change every 2 s and loop through all six (the canvas board was stuck on the first four, fixed). Under the dots, quiet and centred (13 px, regular, #9A93A6): "Big wallets take a little longer. Thanks for waiting."
+
+**Error.** If a request fails, the hint line changes to "Something went wrong on our side. Trying again…" and the app retries by itself after 2 s, 5 s and 15 s. Nothing else on the screen changes. Never show fake or demo data.
+
+**Slow (V02_LoadSlow).** After 30 s, or after the 3 retries failed: the gold line changes to "This is taking longer than we expected." and under it "Lots of people are opening their Recap right now. You are in the queue, so you can close the app. We will send you a notification when your Recap is ready." The job keeps running on the server. If notifications are off, a quiet outline button "Turn on notifications" asks for the Android permission (POST_NOTIFICATIONS, Android 13 and newer). If they are on, no button. If the Recap finishes while the app is still open, the screen simply goes to the intro.
+
+**Notifications** (sender: the cat's name, cat voice, never about prices or advice):
+1. The moment the Recap is ready: "Your 2026 Recap is ready. Mittens sniffed through every trade."
+2. If it was not opened after 24 h: "Your Recap is still waiting. Mittens saved you a seat."
+3. If it is still not opened 3 days after it was ready: "Your 2026 Solana Recap is ready whenever you are."
+4. From then on the same push 3 once a day until the Recap is opened (Foxy, 9 Dec).
+
+Rules: never two on the same day, none between 21:00 and 09:00 phone time (a push that falls in that window waits until 09:00), stop for good as soon as the Recap is opened or notifications are turned off. A tap opens the app straight on the intro of the finished Recap. Check that push works on the Seeker (Firebase Cloud Messaging needs Google Play services) before relying on it.

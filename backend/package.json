@@ -1,0 +1,10 @@
+{
+  "name": "purrfolio-recap-backend",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "engines": { "node": ">=22.18" },
+  "scripts": {
+    "check:trades": "node --env-file=.env.local scripts/check-wallet-trades.ts"
+  }
+}
