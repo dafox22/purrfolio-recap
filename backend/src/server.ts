@@ -37,10 +37,12 @@ const supabase = supabaseUrl && supabaseKey ? connectSupabase(supabaseUrl, supab
 
 const store = supabase?.store ?? new MemoryStore()
 const coingecko = apiKey ? new Coingecko({ apiKey, reserve: supabase?.reserve }) : undefined
+const market = coingecko ? new Market({ coingecko, store }) : undefined
 const jobs = coingecko
   ? new RecapJobs({
       coingecko,
       tokens: new Tokens({ coingecko, store }),
+      market,
       store: supabase?.jobs ?? new MemoryJobStore(),
       // On Vercel the function may go on with the job after the answer is sent.
       background: hosted ? (work) => waitUntil(work) : undefined,
@@ -52,7 +54,7 @@ const app = new Hono()
 const routes = createApp({
   auth: new Auth({ domain, secret, store }),
   jobs,
-  market: coingecko ? new Market({ coingecko, store }) : undefined,
+  market,
   daily: supabase?.daily,
   cronSecret: process.env.CRON_SECRET,
 })

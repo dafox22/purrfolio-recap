@@ -1,0 +1,78 @@
+import assert from 'node:assert/strict'
+import { test } from 'node:test'
+import type { Decision, DecisionType, TokenKind } from '../src/decisions.ts'
+import { buildStory, cleanSymbol, leadToken, localTime, STORY_VERSION } from '../src/story.ts'
+
+const WSOL = 'So11111111111111111111111111111111111111112'
+const kinds: Record<string, TokenKind> = { [WSOL]: 'sol', jito: 'sol', usdc: 'stable' }
+const kindOf = (token: string): TokenKind => kinds[token] ?? 'token'
+const symbols: Record<string, string> = { jup: 'JUP', wif: '$WIF', usdc: 'USDC', jito: 'JitoSOL' }
+const symbolOf = (token: string) => symbols[token] ?? null
+
+function decision(type: DecisionType, time: number, sold: [string, number][], bought: [string, number][]): Decision {
+  const legs = (items: [string, number][]) => items.map(([token, usd]) => ({ token, amount: 1, usd }))
+  return { wallet: 'me', time, type, sold: legs(sold), bought: legs(bought), usd: 0, plan: false, fills: 1, anomalous: false }
+}
+
+const at = (month: number, day: number, hour = 12, minute = 0) => Date.UTC(2026, month, day, hour, minute) / 1000
+const story = (decisions: Decision[], timeZone = 'UTC', moods = {}) => buildStory({ year: 2026, decisions, timeZone, symbolOf, kindOf, moods })
+
+test('the clock and the calendar follow the time zone', () => {
+  // 3 January 2026 was a Saturday.
+  assert.deepEqual(localTime(at(0, 3, 14, 20), 'UTC'), { year: 2026, month: 0, day: 3, weekday: 6, hour: 14, minute: 20 })
+  assert.deepEqual(localTime(at(0, 3, 23, 30), 'Europe/Prague'), { year: 2026, month: 0, day: 4, weekday: 0, hour: 0, minute: 30 })
+  assert.deepEqual(localTime(at(6, 1, 2, 5), 'America/New_York'), { year: 2026, month: 5, day: 30, weekday: 2, hour: 22, minute: 5 })
+})
+
+test('the token of a trade: what was bought, for a sell what was sold, for SOL against dollars the SOL side', () => {
+  assert.equal(leadToken(decision('buy', 0, [[WSOL, 100]], [['jup', 100]]), kindOf), 'jup')
+  assert.equal(leadToken(decision('sell', 0, [['jup', 100]], [['usdc', 100]]), kindOf), 'jup')
+  assert.equal(leadToken(decision('swap', 0, [['jup', 100]], [['wif', 100]]), kindOf), 'wif')
+  assert.equal(leadToken(decision('base', 0, [[WSOL, 100]], [['usdc', 100]]), kindOf), WSOL)
+  assert.equal(leadToken(decision('base', 0, [['usdc', 100]], [['jito', 100]]), kindOf), 'jito')
+  // Two tokens bought in one go: the bigger one.
+  assert.equal(leadToken(decision('buy', 0, [[WSOL, 100]], [['wif', 30], ['jup', 70]]), kindOf), 'jup')
+})
+
+test('tickers lose a "$" of their own', () => {
+  assert.equal(cleanSymbol('$WIF'), 'WIF')
+  assert.equal(cleanSymbol(' JUP '), 'JUP')
+  assert.equal(cleanSymbol('$'), null)
+  assert.equal(cleanSymbol(null), null)
+})
+
+test('the first trade of the year with its day, time and market mood', () => {
+  const moods = { '2026-01-03': { value: 64, mood: 'greed' as const } }
+  const result = story([decision('buy', at(0, 3, 14, 20), [[WSOL, 50]], [['jup', 50]]), decision('sell', at(1, 1), [['jup', 60]], [[WSOL, 60]])], 'UTC', moods)
+  assert.deepEqual(result, {
+    version: STORY_VERSION,
+    first: { symbol: 'JUP', time: at(0, 3, 14, 20), month: 0, day: 3, weekday: 6, hour: 14, minute: 20, mood: { value: 64, mood: 'greed' } },
+  })
+})
+
+test('the mood is the one of the UTC day, the clock is the phone clock', () => {
+  const moods = { '2026-01-03': { value: 20, mood: 'extreme_fear' as const }, '2026-01-04': { value: 80, mood: 'extreme_greed' as const } }
+  const first = story([decision('buy', at(0, 3, 23, 30), [[WSOL, 50]], [['wif', 50]])], 'Europe/Prague', moods).first!
+  assert.equal(first.symbol, 'WIF')
+  assert.equal(first.day, 4)
+  assert.equal(first.weekday, 0)
+  assert.deepEqual(first.mood, { value: 20, mood: 'extreme_fear' })
+})
+
+test('wrapped SOL is $SOL, a day without an index has no mood', () => {
+  const first = story([decision('base', at(2, 9), [['usdc', 50]], [[WSOL, 50]])]).first!
+  assert.equal(first.symbol, 'SOL')
+  assert.equal(first.mood, null)
+})
+
+test('a token without a ticker is passed over, and so is a trade that is still last year on the phone', () => {
+  const decisions = [
+    // 1 January 02:00 UTC is still 31 December in New York.
+    decision('buy', at(0, 1, 2), [[WSOL, 50]], [['wif', 50]]),
+    decision('buy', at(0, 2), [[WSOL, 50]], [['nameless', 50]]),
+    decision('buy', at(0, 5), [[WSOL, 50]], [['jup', 50]]),
+  ]
+  assert.equal(story(decisions, 'America/New_York').first!.symbol, 'JUP')
+  assert.equal(story(decisions, 'UTC').first!.symbol, 'WIF')
+  assert.equal(story([decisions[1]]).first, null)
+})

@@ -33,6 +33,7 @@ function toJob(row: Row): Job {
     rows: row.rows,
     summary: row.summary ?? undefined,
     botWallet: row.bot_wallet ?? undefined,
+    story: row.story ?? undefined,
   }
 }
 
@@ -52,6 +53,7 @@ function toRow(patch: Partial<Job>): Row {
   if (patch.rows !== undefined) row.rows = patch.rows
   if (patch.summary !== undefined) row.summary = patch.summary
   if (patch.botWallet !== undefined) row.bot_wallet = patch.botWallet
+  if (patch.story !== undefined) row.story = patch.story
   return row
 }
 

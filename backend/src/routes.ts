@@ -25,7 +25,13 @@ function checkWallets(input: unknown): Check {
 
 // What the phone may see of a job. Never the raw trades.
 function publicJob(job: Job) {
-  return { jobId: job.id, status: job.status, wallets: job.wallets.length, ...(job.status === 'bot' ? { botWallet: job.botWallet } : {}) }
+  return {
+    jobId: job.id,
+    status: job.status,
+    wallets: job.wallets.length,
+    ...(job.status === 'bot' ? { botWallet: job.botWallet } : {}),
+    ...(job.status === 'ready' ? { story: job.story } : {}),
+  }
 }
 
 export interface AppOptions {

@@ -3,6 +3,7 @@
 // when hosted (src/supabase.ts).
 
 import type { Decision } from './decisions.ts'
+import type { Story } from './story.ts'
 
 export type JobStatus = 'queued' | 'running' | 'ready' | 'not_enough_data' | 'bot' | 'failed'
 
@@ -29,6 +30,8 @@ export interface Job {
   summary?: { trades: number; activeDays: number }
   // Filled when the status is bot: the wallet that broke a bot rule.
   botWallet?: string
+  // Filled when the status is ready: what the story screens show.
+  story?: Story
 }
 
 // The finished work on one wallet of a job, saved so a later worker does not repeat it.

@@ -2,8 +2,10 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { Coingecko } from '../src/coingecko.ts'
 import { MemoryJobStore } from '../src/job-store.ts'
+import { Market } from '../src/market.ts'
 import { RecapJobs } from '../src/recap-jobs.ts'
 import { MemoryStore } from '../src/store.ts'
+import { STORY_VERSION } from '../src/story.ts'
 import { Tokens } from '../src/tokens.ts'
 import { MAX_PAGES_PER_WINDOW, MAX_ROWS_PER_YEAR, PAGE_SIZE, yearWindows } from '../src/trades.ts'
 
@@ -24,6 +26,8 @@ interface FakeTrade {
 // One tokens/multi call for the two tokens, and one page for each of the four category lists.
 const TOKEN_CALLS = 5
 const COIN_IDS: Record<string, string> = { usdc: 'usd-coin', usdt: 'tether' }
+// Tokens Coingecko knows by ticker only.
+const TICKERS: Record<string, string> = { jup: 'JUP' }
 
 // A stand in for Coingecko wallet trades: filters by wallet and window, pages by cursor.
 function fakeCoingecko(trades: FakeTrade[], options: { endless?: boolean; failFirst?: number } = {}) {
@@ -39,8 +43,13 @@ function fakeCoingecko(trades: FakeTrade[], options: { endless?: boolean; failFi
     const url = new URL(String(input))
     if (url.pathname.includes('/tokens/multi/')) {
       const addresses = url.pathname.split('/').at(-1)!.split(',')
-      const data = addresses.filter((address) => COIN_IDS[address]).map((address) => ({ attributes: { address, symbol: address.toUpperCase(), coingecko_coin_id: COIN_IDS[address] } }))
+      const data = addresses
+        .filter((address) => COIN_IDS[address] || TICKERS[address])
+        .map((address) => ({ attributes: { address, symbol: TICKERS[address] ?? address.toUpperCase(), coingecko_coin_id: COIN_IDS[address] ?? null } }))
       return Response.json({ data })
+    }
+    if (url.pathname.endsWith('/global/fear_and_greed_chart')) {
+      return Response.json({ fear_and_greed: [[Date.UTC(2026, 0, 1), 64, 'greed']] })
     }
     if (url.pathname.endsWith('/coins/markets')) {
       return Response.json(url.searchParams.get('category') === 'stablecoins' ? Object.values(COIN_IDS).map((id) => ({ id })) : [])
@@ -91,12 +100,14 @@ function row(trade: FakeTrade, index: number) {
 
 const jan = (day: number, hour = 12) => Date.UTC(2026, 0, day, hour) / 1000
 
-function setup(fake: ReturnType<typeof fakeCoingecko>, options: { workBudgetMs?: number; clock?: () => number } = {}) {
+function setup(fake: ReturnType<typeof fakeCoingecko>, options: { workBudgetMs?: number; clock?: () => number; mood?: boolean } = {}) {
   const clock = options.clock ?? (() => NOW)
   const lines: string[] = []
   const store = new MemoryJobStore(clock)
-  const tokens = new Tokens({ coingecko: fake.coingecko, store: new MemoryStore(clock) })
-  const jobs = new RecapJobs({ coingecko: fake.coingecko, tokens, store, now: clock, log: (line) => lines.push(line), workBudgetMs: options.workBudgetMs })
+  const cache = new MemoryStore(clock)
+  const tokens = new Tokens({ coingecko: fake.coingecko, store: cache })
+  const market = options.mood ? new Market({ coingecko: fake.coingecko, store: cache, now: clock }) : undefined
+  const jobs = new RecapJobs({ coingecko: fake.coingecko, tokens, market, store, now: clock, log: (line) => lines.push(line), workBudgetMs: options.workBudgetMs })
   return { jobs, store, lines }
 }
 
@@ -251,4 +262,40 @@ test('a job with a live worker is left alone, a job that keeps dying fails', asy
   await jobs.get('dying')
   await jobs.idle()
   assert.equal((await store.get('dying'))!.status, 'failed')
+})
+
+test('a ready recap carries its story: the first trade and the mood of that day', async () => {
+  const trades = Array.from({ length: 12 }, (_, i) => ({ wallet: WALLET, time: jan(1 + (i % 6), 14) + 20 * 60, tx: `tx${i}`, from: 'usdc', to: 'jup' }))
+  const fake = fakeCoingecko(trades)
+  const { jobs } = setup(fake, { mood: true })
+  const started = await jobs.start(WALLET, [WALLET], 'UTC')
+  await jobs.idle()
+  const job = (await jobs.get(started.id))!
+  assert.equal(job.status, 'ready')
+  assert.deepEqual(job.story, {
+    version: STORY_VERSION,
+    first: { symbol: 'JUP', time: jan(1, 14) + 20 * 60, month: 0, day: 1, weekday: 4, hour: 14, minute: 20, mood: { value: 64, mood: 'greed' } },
+  })
+  // The story costs one more call (the mood chart); the token facts come from the cache.
+  assert.equal(job.calls, yearWindows(2026, NOW).length + TOKEN_CALLS + 1)
+})
+
+test('without the mood chart the recap is still ready, and too little data has no story', async () => {
+  const trades = Array.from({ length: 12 }, (_, i) => ({ wallet: WALLET, time: jan(1 + (i % 6)), tx: `tx${i}`, from: 'usdc', to: 'jup' }))
+  const ready = await run(trades)
+  assert.equal(ready.job.story?.first?.symbol, 'JUP')
+  assert.equal(ready.job.story?.first?.mood, null)
+  const few = await run(trades.slice(0, 4))
+  assert.equal(few.job.status, 'not_enough_data')
+  assert.equal(few.job.story, undefined)
+})
+
+test('a recap stored with an older story is computed again', async () => {
+  const trades = Array.from({ length: 12 }, (_, i) => ({ wallet: WALLET, time: jan(1 + (i % 6)), tx: `tx${i}`, from: 'usdc', to: 'jup' }))
+  const { job, jobs, store } = await run(trades)
+  await store.update(job.id, { story: { version: STORY_VERSION - 1, first: null } })
+  const again = await jobs.start(WALLET, [WALLET], 'UTC')
+  assert.notEqual(again.id, job.id)
+  await jobs.idle()
+  assert.equal((await jobs.get(again.id))!.story?.version, STORY_VERSION)
 })

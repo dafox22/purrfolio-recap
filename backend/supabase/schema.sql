@@ -26,8 +26,11 @@ create table if not exists public.jobs (
   calls int not null default 0,
   rows int not null default 0,
   summary jsonb,
-  bot_wallet text
+  bot_wallet text,
+  story jsonb
 );
+-- Added after the first version of the table.
+alter table public.jobs add column if not exists story jsonb;
 create index if not exists jobs_owner_key on public.jobs (owner, key, created_at desc);
 
 -- The finished wallets of a job that is still running.

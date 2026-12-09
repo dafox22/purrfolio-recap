@@ -1,6 +1,6 @@
 // The recap is computed on the server as a job. The phone only shows the job's state.
-// Built so far: read the trades of every wallet, the bot rules, token facts, decisions and the
-// "Not much data" gate.
+// Built so far: read the trades of every wallet, the bot rules, token facts, decisions, the
+// "Not much data" gate and the story (src/story.ts).
 //
 // A job is worked on one wallet at a time and every finished wallet is saved. So when a hosted
 // function runs out of time, the next poll from the phone carries on where it stopped.
@@ -9,6 +9,8 @@ import { randomBytes } from 'node:crypto'
 import type { Coingecko } from './coingecko.ts'
 import { toDecisions, type Decision } from './decisions.ts'
 import type { Job, JobStore } from './job-store.ts'
+import type { Market, Moods } from './market.ts'
+import { buildStory, leadToken, STORY_VERSION, type Story } from './story.ts'
 import { kindFinder, type Tokens } from './tokens.ts'
 import { BotCapError, fetchWalletYear } from './trades.ts'
 
@@ -32,6 +34,8 @@ export interface RecapJobsOptions {
   coingecko: Coingecko
   tokens: Tokens
   store: JobStore
+  // For the Fear & Greed index of a day. Without it the story has no market mood.
+  market?: Market
   now?: () => number
   log?: (line: string) => void
   // Hands background work to the host, so it may go on after the answer is sent.
@@ -43,6 +47,7 @@ export class RecapJobs {
   private coingecko: Coingecko
   private tokens: Tokens
   private store: JobStore
+  private market: Market | undefined
   private now: () => number
   private log: (line: string) => void
   private background: (work: Promise<void>) => void
@@ -53,6 +58,7 @@ export class RecapJobs {
     this.coingecko = options.coingecko
     this.tokens = options.tokens
     this.store = options.store
+    this.market = options.market
     this.now = options.now ?? Date.now
     this.log = options.log ?? ((line) => console.log(line))
     this.background = options.background ?? (() => {})
@@ -63,7 +69,8 @@ export class RecapJobs {
   async start(owner: string, wallets: string[], timeZone: string): Promise<Job> {
     const key = `${[...wallets].sort().join(',')}|${timeZone}`
     const known = await this.store.findFresh(owner, key, this.now() - JOB_TTL_MS)
-    if (known) return this.wake(known)
+    // A recap stored by an older version of the story is computed again.
+    if (known && (known.status !== 'ready' || known.story?.version === STORY_VERSION)) return this.wake(known)
     const job: Job = {
       id: randomBytes(12).toString('hex'),
       owner,
@@ -152,14 +159,41 @@ export class RecapJobs {
       }
       const decisions = (await this.store.parts(id)).flatMap((part) => part.decisions).sort((a, b) => a.time - b.time)
       const summary = { trades: decisions.length, activeDays: countDays(decisions, job.timeZone) }
-      // The story screens will be computed here, from the decisions, and stored with the job.
       const status = summary.trades < MIN_TRADES || summary.activeDays < MIN_ACTIVE_DAYS ? 'not_enough_data' : 'ready'
-      await this.finish(job, { status, summary, rows }, started, counter.calls, decisions.length)
+      const story = status === 'ready' ? await this.story(decisions, job.timeZone, counter) : undefined
+      await this.finish(job, { status, summary, rows, story }, started, counter.calls, decisions.length)
     } catch (error) {
       this.log(`recap failed: ${error instanceof Error ? error.message : 'unknown error'}`)
       await this.finish(job, { status: 'failed' }, started, counter.calls, 0)
     } finally {
       clearInterval(touch)
+    }
+  }
+
+  // The token facts were fetched while the wallets were read, so they come from the cache here.
+  private async story(decisions: Decision[], timeZone: string, counter: { calls: number }): Promise<Story> {
+    const [kinds, moods] = await Promise.all([this.tokens.kinds(counter), this.moods(counter)])
+    const noFacts = kindFinder(new Map(), kinds)
+    const leads = [...new Set(decisions.map((decision) => leadToken(decision, noFacts)).filter((token): token is string => token !== null))]
+    const facts = await this.tokens.facts(leads, counter)
+    return buildStory({
+      year: RECAP_YEAR,
+      decisions,
+      timeZone,
+      symbolOf: (token) => facts.get(token)?.symbol ?? null,
+      kindOf: kindFinder(facts, kinds),
+      moods,
+    })
+  }
+
+  // A recap is still a recap when the market mood cannot be loaded: its place stays empty.
+  private async moods(counter: { calls: number }): Promise<Moods> {
+    if (!this.market) return {}
+    try {
+      return await this.market.moods(RECAP_YEAR, counter)
+    } catch {
+      this.log('market mood was not loaded')
+      return {}
     }
   }
 
