@@ -70,19 +70,17 @@ export interface Story {
     trades: number
     // Trades on each day of the year, 0 is 1 January.
     days: number[]
-    busiest: {
-      month: number
-      day: number
-      index: number
-      trades: number
-      // Trades in each hour of that day, 24 numbers.
-      hours: number[]
-      topHour: number
-      topHourTrades: number
-      mood: Mood | null
-    }
+    busiest: { month: number; day: number; index: number; trades: number }
+    // The busiest day hour by hour (24 numbers). Null when that day had too few trades.
+    hourly: { hours: number[]; topHour: number; topHourTrades: number; mood: Mood | null } | null
     // Active days per market mood, from extreme fear to extreme greed.
     moodDays: number[] | null
+  } | null
+  top: {
+    // The most traded tokens, the winner first, five at most.
+    tokens: { symbol: string; trades: number }[]
+    // Trades of the winner on each day of the year.
+    days: number[]
   } | null
 }
 

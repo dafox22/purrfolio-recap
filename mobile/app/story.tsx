@@ -1,37 +1,50 @@
 import { useRouter } from 'expo-router'
-import { ReactNode, useEffect, useRef, useState } from 'react'
+import { ReactNode, useEffect, useState } from 'react'
 import { Days } from '@/components/recap/days'
 import { FirstTrade } from '@/components/recap/first-trade'
 import { MoodDays } from '@/components/recap/mood-days'
+import { QuickGuess } from '@/components/recap/quick-guess'
 import { RecapScreen } from '@/components/recap/screen'
 import { LEAVE_MS, StoryFrame } from '@/components/recap/story-frame'
+import { TopTokens } from '@/components/recap/top-tokens'
 import { useStory } from '@/features/recap/use-story'
 import { useSession } from '@/features/session/session-provider'
 import type { Story } from '@/utils/api'
 
 // The story: a vertical feed after the intro (build notes, section 2). Swipe up or the round arrow
-// is the next part, swipe down is one part back, nothing moves on by itself.
-// Built so far: screens 1 and 2. Until the next ones join, the last part has no arrow.
+// is the next part, swipe down is one part back. Nothing moves on by itself, except the answer of
+// the quick guess.
+// Built so far: screens 1 to 3. Until the next ones join, the last part has no arrow.
+
+type PartKey = 'first' | 'days' | 'mood' | 'guess' | 'top'
 
 interface Part {
-  key: string
+  key: PartKey
   // The story screen this part belongs to (the place on the progress line), and its place in it.
   step: number
   part: number
   parts: number
-  node: ReactNode
 }
 
-// The parts this wallet gets, in order. A screen without data is left out.
+// A part that shows no data (a question) carries no data source line.
+const NO_SOURCE: PartKey[] = ['guess']
+
+// The parts this wallet gets, in order. A screen without data is left out, and its step with it.
 function partsOf(story: Story): Part[] {
-  const screens: { key: string; node: ReactNode }[][] = []
-  if (story.first) screens.push([{ key: 'first', node: <FirstTrade first={story.first} /> }])
-  if (story.activity) {
-    const screen = [{ key: 'days', node: <Days activity={story.activity} /> }]
-    if (story.activity.moodDays) screen.push({ key: 'mood', node: <MoodDays counts={story.activity.moodDays} /> })
-    screens.push(screen)
-  }
-  return screens.flatMap((screen, index) => screen.map((item, position) => ({ ...item, step: index + 1, part: position + 1, parts: screen.length })))
+  const screens: PartKey[][] = []
+  if (story.first) screens.push(['first'])
+  if (story.activity) screens.push(story.activity.moodDays ? ['days', 'mood'] : ['days'])
+  if (story.top) screens.push(['guess', 'top'])
+  return screens.flatMap((screen, index) => screen.map((key, position) => ({ key, step: index + 1, part: position + 1, parts: screen.length })))
+}
+
+function PartView({ name, story, onNext }: { name: PartKey; story: Story; onNext: () => void }): ReactNode {
+  if (name === 'first' && story.first) return <FirstTrade first={story.first} />
+  if (name === 'days' && story.activity) return <Days activity={story.activity} />
+  if (name === 'mood' && story.activity?.moodDays) return <MoodDays counts={story.activity.moodDays} />
+  if (name === 'guess' && story.top) return <QuickGuess symbols={story.top.tokens.slice(0, 3).map((token) => token.symbol)} onAnswered={onNext} />
+  if (name === 'top' && story.top) return <TopTokens top={story.top} />
+  return null
 }
 
 export default function StoryRoute() {
@@ -40,7 +53,6 @@ export default function StoryRoute() {
   const story = useStory()
   const [index, setIndex] = useState(0)
   const [move, setMove] = useState<{ from: number; direction: 1 | -1 } | null>(null)
-  const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
 
   useEffect(() => {
     if (!session.ready) return
@@ -48,11 +60,17 @@ export default function StoryRoute() {
     // The story lives in memory only. Without it (the app was restarted here) go back to the intro.
     else if (!story) router.replace('/recap')
   }, [router, session.ready, session.signedIn, story])
-  useEffect(() => () => clearTimeout(timer.current), [])
+
+  // The part that was left stays drawn while it fades out.
+  useEffect(() => {
+    if (!move) return
+    const timer = setTimeout(() => setMove(null), LEAVE_MS)
+    return () => clearTimeout(timer)
+  }, [move])
 
   const parts = story ? partsOf(story) : []
   const current = parts[index]
-  if (!current) return <RecapScreen bar={false} />
+  if (!story || !current) return <RecapScreen bar={false} />
 
   const go = (direction: 1 | -1) => {
     const next = index + direction
@@ -63,23 +81,24 @@ export default function StoryRoute() {
       return
     }
     if (next >= parts.length) return
-    clearTimeout(timer.current)
     setMove({ from: index, direction })
     setIndex(next)
-    timer.current = setTimeout(() => setMove(null), LEAVE_MS)
   }
+  const next = () => go(1)
   const leaving = move && move.from !== index ? parts[move.from] : null
+  const view = (part: Part) => ({ key: part.key, node: <PartView name={part.key} story={story} onNext={next} /> })
 
   return (
     <StoryFrame
       step={current.step}
       part={current.part}
       parts={current.parts}
-      onNext={index + 1 < parts.length ? () => go(1) : undefined}
+      onNext={index + 1 < parts.length ? next : undefined}
       onBack={() => go(-1)}
-      current={current}
-      leaving={leaving}
+      current={view(current)}
+      leaving={leaving ? view(leaving) : null}
       direction={move?.direction ?? 1}
+      source={!NO_SOURCE.includes(current.key)}
     />
   )
 }

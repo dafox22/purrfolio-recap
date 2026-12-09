@@ -1,6 +1,6 @@
 import { StyleSheet, Text, View } from 'react-native'
 import Animated, { useReducedMotion } from 'react-native-reanimated'
-import Svg, { Rect } from 'react-native-svg'
+import { Heatmap } from '@/components/recap/heatmap'
 import { Fade, Rise, Voice } from '@/components/recap/motion'
 import { useScale } from '@/components/recap/screen'
 import { BigText, SerifLine, useCountUp, WarmLine } from '@/components/recap/story-bits'
@@ -14,19 +14,6 @@ type ActivityData = NonNullable<Story['activity']>
 
 const CONTENT_WIDTH = DESIGN_WIDTH - 48
 const MONTH_NAMES = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December']
-const ROWS = 7
-const SQUARE = 5.2
-const HOT = '#FFF3D1'
-// Brightness against the wallet's own busiest day: under 10%, 20%, 35%, 50%, 75%, and above.
-const STEPS: [number, number][] = [
-  [0.1, 0.16],
-  [0.2, 0.3],
-  [0.35, 0.46],
-  [0.5, 0.64],
-  [0.75, 0.84],
-  [Infinity, 1],
-]
-
 // Foxy's lines for the number of active days.
 function warmLine(days: number) {
   if (days < 50) return 'You touched a lot of grass.'
@@ -41,34 +28,6 @@ function hourWord(hour: number) {
 function moodLine(mood: Mood) {
   if (mood === 'neutral') return 'The whole market was neutral that day.'
   return `The whole market was in ${mood.replace('_', ' ')} that day.`
-}
-
-// One square per day of the year, in columns of seven from 1 January.
-function Heatmap({ days, busiest, width }: { days: number[]; busiest: number; width: number }) {
-  const columns = Math.ceil(days.length / ROWS)
-  const unit = width / CONTENT_WIDTH
-  const step = (CONTENT_WIDTH - SQUARE) / (columns - 1)
-  const top = Math.max(1, days[busiest])
-  const place = (index: number) => ({ x: Math.floor(index / ROWS) * step, y: (index % ROWS) * 6.56 })
-  const hot = place(busiest)
-  const height = (ROWS - 1) * 6.56 + SQUARE + 4
-  return (
-    <Svg width={width} height={height * unit} viewBox={`-2 -2 ${CONTENT_WIDTH + 4} ${height}`}>
-      {days.map((count, index) => {
-        if (index === busiest) return null
-        const { x, y } = place(index)
-        if (count === 0) return <Rect key={index} x={x} y={y} width={SQUARE} height={SQUARE} rx={1.3} fill="rgba(255,248,231,0.09)" />
-        const opacity = STEPS.find(([limit]) => count / top < limit)?.[1] ?? 1
-        return (
-          <Rect key={index} x={x} y={y} width={SQUARE} height={SQUARE} rx={1.3} fill={colors.gold} fillOpacity={opacity} stroke={opacity === 1 ? colors.gold : undefined} strokeOpacity={0.3} strokeWidth={opacity === 1 ? 2.4 : 0} />
-        )
-      })}
-      {/* The busiest day: white hot, with a glow and a thin gold ring. */}
-      <Rect x={hot.x - 2.4} y={hot.y - 2.4} width={SQUARE + 4.8} height={SQUARE + 4.8} rx={3} fill={HOT} fillOpacity={0.22} />
-      <Rect x={hot.x} y={hot.y} width={SQUARE} height={SQUARE} rx={1.3} fill={HOT} />
-      <Rect x={hot.x - 3.2} y={hot.y - 3.2} width={SQUARE + 6.4} height={SQUARE + 6.4} rx={3} fill="none" stroke={colors.gold} strokeWidth={1.4} />
-    </Svg>
-  )
 }
 
 const growFrames = { from: { transform: [{ scaleY: 0 }] }, to: { transform: [{ scaleY: 1 }] } }
@@ -122,6 +81,7 @@ export function Days({ activity }: { activity: ActivityData }) {
   const width = CONTENT_WIDTH * scale
   const shown = useCountUp(activity.activeDays)
   const busy = activity.busiest
+  const hourly = activity.hourly
   const date = `${MONTH_NAMES[busy.month]} ${busy.day}`
   return (
     <>
@@ -140,32 +100,39 @@ export function Days({ activity }: { activity: ActivityData }) {
           accessibilityRole="image"
           accessibilityLabel={`Your 2026 as a calendar, one square per day, on ${activity.activeDays} days you traded. The more trades on a day, the brighter its square. ${date}, your busiest day, shines the most and is circled in gold.`}
         >
-          <Heatmap days={activity.days} busiest={busy.index} width={width + 4 * scale} />
+          <Heatmap days={activity.days} width={width} ring />
         </View>
       </Fade>
       <Fade delay={800} style={styles.tradesRow}>
         <Text style={styles.tradesNumber}>{activity.trades}</Text>
         <Text style={styles.tradesWord}>{activity.trades === 1 ? 'trade' : 'trades'}</Text>
       </Fade>
-      <View
-        accessible
-        accessibilityRole="image"
-        accessibilityLabel={`Your busiest day, ${date}, hour by hour. Busiest at ${hourWord(busy.topHour)}, ${busy.topHourTrades} trades in that hour alone.`}
-        style={{ marginTop: 24 }}
-      >
-        <HourBars hours={busy.hours} topHour={busy.topHour} width={width} />
-      </View>
-      <Fade delay={1200}>
-        {/* One row: a long date or a big number makes the font smaller instead of wrapping. */}
-        <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} style={styles.busiest}>
-          You were busiest at <Text style={styles.gold}>{hourWord(busy.topHour)}</Text> on <Text style={styles.gold}>{date}</Text> with{' '}
-          <Text style={styles.gold}>
-            {busy.topHourTrades} {busy.topHourTrades === 1 ? 'trade' : 'trades'}
-          </Text>
-          .
-        </Text>
-        {busy.mood ? <Text style={styles.quiet}>{moodLine(busy.mood)}</Text> : null}
-      </Fade>
+      {/* Under 3 trades on the busiest day there is nothing to show hour by hour. */}
+      {hourly ? (
+        <>
+          <View
+            accessible
+            accessibilityRole="image"
+            accessibilityLabel={`Your busiest day, ${date}, hour by hour. Busiest at ${hourWord(hourly.topHour)}, ${hourly.topHourTrades} trades in that hour alone.`}
+            style={{ marginTop: 24 }}
+          >
+            <HourBars hours={hourly.hours} topHour={hourly.topHour} width={width} />
+          </View>
+          <Fade delay={1200}>
+            {/* One row: a long date or a big number makes the font smaller instead of wrapping. */}
+            <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} style={styles.busiest}>
+              You were busiest at <Text style={styles.gold}>{hourWord(hourly.topHour)}</Text> on <Text style={styles.gold}>{date}</Text> with{' '}
+              <Text style={styles.gold}>
+                {hourly.topHourTrades} {hourly.topHourTrades === 1 ? 'trade' : 'trades'}
+              </Text>
+              .
+            </Text>
+            {hourly.mood ? <Text style={styles.quiet}>{moodLine(hourly.mood)}</Text> : null}
+          </Fade>
+        </>
+      ) : (
+        <View style={{ height: 24 }} />
+      )}
     </>
   )
 }

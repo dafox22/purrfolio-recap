@@ -43,9 +43,11 @@ interface StoryFrameProps {
   leaving?: StoryPart | null
   // 1 when the last move went forward, -1 when it went back.
   direction: 1 | -1
+  // False on a part that shows no data: no data source line.
+  source?: boolean
 }
 
-export function StoryFrame({ step, part = 1, parts = 1, onNext, onBack, current, leaving, direction }: StoryFrameProps) {
+export function StoryFrame({ step, part = 1, parts = 1, onNext, onBack, current, leaving, direction, source = true }: StoryFrameProps) {
   const still = useReducedMotion()
   const swipe = useMemo(
     () =>
@@ -100,7 +102,7 @@ export function StoryFrame({ step, part = 1, parts = 1, onNext, onBack, current,
           ) : (
             <View />
           )}
-          <Attribution />
+          {source ? <Attribution /> : null}
         </View>
       </View>
     </RecapScreen>
