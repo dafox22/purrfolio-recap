@@ -1,6 +1,6 @@
 // Checks that the Coingecko wallet trades endpoint returns Solana data for 2026.
 // Run: npm run check:trades -- <wallet address> [more addresses]
-// With no address it takes a few real traders of $JUP from the top traders endpoint.
+// With no address it takes a few wallets that traded $JUP in the last 24 hours.
 // The API key is read from .env.local and is never printed. Addresses are printed shortened.
 
 const BASE = 'https://pro-api.coingecko.com/api/v3'
@@ -38,10 +38,11 @@ function count<T>(items: T[], key: (item: T) => string): Record<string, number> 
   return out
 }
 
-async function checkWindow(wallet: string, from: string, to: string) {
-  const path = `/onchain/networks/solana/wallets/${wallet}/trades?from=${from}&to=${to}&per_page=300`
+async function checkWindow(wallet: string, from: string | null, to: string | null) {
+  const range = from && to ? `from=${from}&to=${to}&` : ''
+  const path = `/onchain/networks/solana/wallets/${wallet}/trades?${range}per_page=300`
   const { status, body } = await get(path)
-  console.log(`\n  window ${from} to ${to}: HTTP ${status}`)
+  console.log(`\n  window ${from && to ? `${from} to ${to}` : 'default (last 7 days)'}: HTTP ${status}`)
   if (status !== 200) {
     console.log('  error body:', JSON.stringify(body).slice(0, 400))
     return
@@ -92,22 +93,28 @@ async function main() {
 
   let wallets = process.argv.slice(2)
   if (wallets.length === 0) {
-    const top = await get(`/onchain/networks/solana/tokens/${JUP}/top_traders?traders=10`)
-    console.log(`\ntop traders of $JUP: HTTP ${top.status}`)
-    const list: Json[] = top.body?.data?.attributes?.traders ?? top.body?.data ?? []
-    wallets = list
-      .map((t: Json) => t.address ?? t.attributes?.address)
-      .filter(Boolean)
+    // Wallets that traded $JUP in the last 24 hours: they are certainly active right now.
+    const recent = await get(`/onchain/networks/solana/tokens/${JUP}/trades`)
+    console.log(`\nrecent trades of $JUP: HTTP ${recent.status}`)
+    const rows: Json[] = (recent.body?.data ?? []).map((row: Json) => row.attributes ?? {})
+    const perSigner = count(rows, (r) => String(r.tx_from_address))
+    // Take signers with only a few trades in the sample, they are more likely people than bots.
+    wallets = Object.entries(perSigner)
+      .sort((a, b) => a[1] - b[1])
+      .map(([address]) => address)
       .slice(0, 3)
+    console.log(`  rows: ${rows.length}, distinct signers: ${Object.keys(perSigner).length}`)
     if (wallets.length === 0) {
-      console.log('  no trader addresses found, body:', JSON.stringify(top.body).slice(0, 400))
+      console.log('  no signer found, body:', JSON.stringify(recent.body).slice(0, 400))
       console.log('  pass a wallet address: npm run check:trades -- <address>')
     }
   }
 
+  const day = (offset: number) => new Date(Date.now() - offset * 86400000).toISOString().slice(0, 10)
   for (const wallet of wallets) {
     console.log(`\nwallet ${short(wallet)}`)
-    await checkWindow(wallet, '2026-11-09', '2026-12-09')
+    await checkWindow(wallet, null, null)
+    await checkWindow(wallet, day(30), day(0))
     await checkWindow(wallet, '2026-01-01', '2026-01-31')
   }
 

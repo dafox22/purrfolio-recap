@@ -3,8 +3,11 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "engines": { "node": ">=22.18" },
+  "engines": {
+    "node": ">=22.18"
+  },
   "scripts": {
-    "check:trades": "node --env-file=.env.local scripts/check-wallet-trades.ts"
+    "check:trades": "node --env-file=.env.local scripts/check-wallet-trades.ts",
+    "test": "node --test \"test/**/*.test.ts\""
   }
 }

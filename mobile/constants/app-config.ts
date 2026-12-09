@@ -8,7 +8,19 @@ import {
 } from '@wallet-ui/react-native-kit'
 
 export class AppConfig {
-  static identity: DappIdentity = { name: 'Purrfolio Recap', uri: 'https://mobile.example.com' }
+  // Shown by the wallet in the connect and sign in sheet.
+  static website = 'https://purrfolioapp.com'
+  static identity: DappIdentity = { name: 'Purrfolio Recap', uri: AppConfig.website }
+
+  // Coingecko attribution, the same text everywhere it is shown. A tap opens the link.
+  static attribution = { text: 'Powered by Coingecko', url: 'https://www.coingecko.com/en/api' }
+
+  // The Purrfolio app in the Solana dApp Store. "Open Purrfolio" opens the app when it is
+  // installed, otherwise its store page.
+  static purrfolio = {
+    packageName: 'app.purrfolio.native',
+    storeUrl: 'solanadappstore://details?id=app.purrfolio.native',
+  }
   // Mainnet first: the recap reads mainnet history and sign in is a mainnet message signature.
   static networks: SolanaCluster[] = [
     createSolanaMainnet({ url: 'https://api.mainnet-beta.solana.com' }),

@@ -95,22 +95,29 @@ Leftovers in build-notes (I follow the newer rule, listed here so nobody is surp
 - So the DNA needs both: coin categories for listed tokens, onchain tags (Cat, Dog, Animal, launchpad) for unlisted ones.
 - `genesis_date` was empty for $JUP, $HNT, $PYTH and $RENDER. Crypto age will mostly run on the oldest pool date.
 
+## Decisions by Foxy (9 Dec, late)
+
+- Corner text: "Powered by Coingecko" everywhere (replaces "Data: Coingecko"), same small quiet style, a tap opens https://www.coingecko.com/en/api. One config value: `AppConfig.attribution` in `mobile/constants/app-config.ts`.
+- Website shown by the wallet: https://purrfolioapp.com (`AppConfig.website`).
+- DNA order: Cat coins, Memecoins, DePIN, AI agents, RWA, Gaming, Infrastructure, DeFi, Majors. Meme category or Pump Fun label means Memecoins. pump.fun token with no other label is a memecoin, a token with no label that is not from pump.fun is Other. Code: `backend/src/dna.ts`, result table: `docs/research/dna-categories.md`.
+- Crypto age: oldest pool date when the genesis date is empty (it was empty for all 21 tested tokens).
+
 ## Status (9 Dec, end of session 1)
 
-- M0 done: the template app builds (Gradle, JDK 17 from `~/jdks`) and runs on the Seeker as `app.purrfolio.recap`, connected to mainnet. "Sign in and connect" opens the Seeker wallet sign in sheet (not approved yet, Foxy must approve on the phone).
-- First commit is local only. No GitHub repo yet (ask Foxy before creating or pushing).
-- Run the app: start Metro with `cd mobile && npx expo start --dev-client`, then `adb reverse tcp:8081 tcp:8081` and open the app on the phone.
-- Category research is in `docs/research/dna-categories.md`.
+- M0 done: the template app builds (Gradle, JDK 17 from `~/jdks`) and runs on the Seeker as `app.purrfolio.recap` on mainnet.
+- Connect and sign in work end to end on the Seeker: Foxy approved the wallet sheet, the app showed "Connected to alice.skr" and "Signed in with <address>". The account label from the wallet is the .skr name, so the greeting of the signed in wallet may not need an RPC lookup at all (check in M1).
+- **Wallet trades work for Solana** (the gate Foxy set). Details and what it means for the pipeline: `docs/research/wallet-trades.md`.
+- Key is in `backend/.env.local`: 500 calls per minute, 500,000 credits per month. About 30 credits used so far.
+- Commits are local only. No GitHub repo yet (ask Foxy before creating or pushing).
+- Run the app: `cd mobile && npx expo start --dev-client`, then `adb reverse tcp:8081 tcp:8081` and open the app on the phone. Backend tests: `cd backend && npm test`.
 
 ## Waiting on Foxy
 
-1. Paste the Coingecko key into `backend/.env.local` (line `COINGECKO_API_KEY=`). Then run `cd backend && npm run check:trades` (about 8 credits). If Solana wallet trades do not work: stop and tell Foxy.
-2. Approve the sign in sheet on the Seeker once, to confirm connect and sign work end to end.
-3. Corner text: the designs say "Data: Coingecko". The approval Foxy got is for "Powered by Coingecko". Keep "Data: Coingecko" in the corner or change it to "Powered by Coingecko"?
-4. DNA order: should Infrastructure sit above DeFi (see `docs/research/dna-categories.md`)? And is an untagged pump.fun coin a memecoin or "Other"?
-5. Website address for the wallet sign in sheet (now `https://mobile.example.com`).
-6. Backend host (proposal: Fly.io, one small Node service with SQLite).
+1. The new assets (`assets/recap-pack.png`, `assets/mittens-sniff/`, `assets/mittens-sitting.png`) are not in `~/purrfolio-recap` or in the handoff folder. Foxy must copy them into `~/purrfolio-recap/assets/`. Note: the prompt says the pack is 874 x 1416, Foxy's message says 756 x 1225 (3x of 252 x 408); check the real file.
+2. Backend host (proposal: Fly.io, one small Node service with SQLite).
+3. A wallet that uses Jupiter DCA or limit orders, to check `tx_from_address` for them.
+4. What the app says to bot-like wallets that hit the cap of 20 pages per 30 day window.
 
 ## Next steps
 
-M1: opener screen with sign in (backend checks the signature), pasted extra wallets up to 10, .skr greeting lookup on the backend. Then M2 (pipeline) once wallet trades are confirmed for Solana.
+M1: opener screen (design F02_Open) with sign in, backend verifies the signature, pasted extra wallets up to 10, greeting name. Then M2: the pipeline (trades in 30 day windows, grouping by tx_hash with net token amounts, tokens/multi, Token Info, coin categories, holders chart, Fear & Greed, SOL chart), the shared cache and the job queue.
