@@ -58,16 +58,19 @@ function Blobs() {
 }
 
 // The frame every screen shares: ink ground, the lights, and the header row with its line.
-export function RecapScreen({ children, year = true }: PropsWithChildren<{ year?: boolean }>) {
+// The story screens pass bar={false}: they carry the progress line instead of the brand bar.
+export function RecapScreen({ children, year = true, bar = true }: PropsWithChildren<{ year?: boolean; bar?: boolean }>) {
   const insets = useSafeAreaInsets()
   return (
     <View style={styles.root}>
       <Blobs />
       <View style={[styles.frame, { paddingTop: insets.top + 20, paddingBottom: insets.bottom + 28 }]}>
-        <View style={styles.header}>
-          <Text style={styles.label}>Purrfolio Recap</Text>
-          {year ? <Text style={styles.label}>2026</Text> : null}
-        </View>
+        {bar ? (
+          <View style={styles.header}>
+            <Text style={styles.label}>Purrfolio Recap</Text>
+            {year ? <Text style={styles.label}>2026</Text> : null}
+          </View>
+        ) : null}
         {children}
       </View>
     </View>

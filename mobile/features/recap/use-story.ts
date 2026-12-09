@@ -1,0 +1,11 @@
+import { useQuery } from '@tanstack/react-query'
+import type { Story } from '@/utils/api'
+
+// The story of the recap that was loaded last. The loading screen puts it here when the job is
+// ready (features/recap/use-recap-job.ts); nothing fetches it on its own.
+export const STORY_KEY = ['recap-story']
+
+export function useStory(): Story | null {
+  const query = useQuery<Story | null>({ queryKey: STORY_KEY, queryFn: () => null, enabled: false, staleTime: Infinity, gcTime: Infinity })
+  return query.data ?? null
+}

@@ -2,22 +2,24 @@ import { useQuery } from '@tanstack/react-query'
 import { useRouter } from 'expo-router'
 import { useEffect } from 'react'
 import { StyleSheet, Text, useWindowDimensions, View } from 'react-native'
+import { ArrowIcon, PrimaryButton } from '@/components/recap/buttons'
 import { HeroText } from '@/components/recap/hero-text'
 import { Fade, Rise, Voice } from '@/components/recap/motion'
 import { Attribution, RecapScreen, useScale } from '@/components/recap/screen'
 import { SolLine } from '@/components/recap/sol-line'
 import { colors, fonts } from '@/constants/theme'
+import { useStory } from '@/features/recap/use-story'
 import { shortAddress, useSession } from '@/features/session/session-provider'
 import { api } from '@/utils/api'
 
-// Intro (board F02_Intro): the greeting, the headline and the $SOL line of the year.
-// The Start button and the story screens after it come with the next milestone.
+// Intro (board F02_Intro): the greeting, the headline, the $SOL line of the year and Start.
 export default function Recap() {
   const router = useRouter()
   const session = useSession()
   const scale = useScale()
   const { width } = useWindowDimensions()
   const token = session.token
+  const story = useStory()
 
   useEffect(() => {
     if (session.ready && !session.signedIn) router.replace('/')
@@ -44,6 +46,10 @@ export default function Recap() {
         <HeroText size={82 * scale} leading={0.88} parts={[{ text: 'But you made it ' }, { text: 'through.', color: colors.gold }]} />
       </Rise>
       <View style={{ marginTop: 'auto', marginHorizontal: -24, height: 210 }}>{sol.data ? <SolLine data={sol.data} width={width} /> : null}</View>
+      {/* Start needs the story the loading screen brought. Without it the button keeps its place. */}
+      <Fade delay={900} style={{ marginTop: 28, height: 58 }}>
+        {story ? <PrimaryButton label="Start" iconAfter={<ArrowIcon />} onPress={() => router.push('/story')} /> : null}
+      </Fade>
       <Fade delay={1000} style={{ marginTop: 14, alignItems: 'center' }}>
         <Attribution />
       </Fade>

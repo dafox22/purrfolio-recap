@@ -29,16 +29,26 @@ export function CloseIcon({ size = 16, color = colors.muted }: { size?: number; 
   )
 }
 
+export function ArrowIcon({ size = 16, color = colors.ink, down = false }: { size?: number; color?: string; down?: boolean }) {
+  return (
+    <Svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth={2.8} strokeLinecap="round" strokeLinejoin="round">
+      <Path d={down ? 'M12 5v14M6 13l6 6 6-6' : 'M5 12h14M13 6l6 6-6 6'} />
+    </Svg>
+  )
+}
+
 interface ButtonProps {
   label: string
   onPress: () => void
   icon?: ReactNode
+  // An icon after the label, like the arrow of Start.
+  iconAfter?: ReactNode
   busy?: boolean
   disabled?: boolean
 }
 
 // The milk pill: the one main action of a screen.
-export function PrimaryButton({ label, onPress, icon, busy, disabled }: ButtonProps) {
+export function PrimaryButton({ label, onPress, icon, iconAfter, busy, disabled }: ButtonProps) {
   return (
     <Pressable
       accessibilityRole="button"
@@ -49,6 +59,7 @@ export function PrimaryButton({ label, onPress, icon, busy, disabled }: ButtonPr
     >
       {busy ? <ActivityIndicator color={colors.ink} /> : icon}
       <Text style={styles.primaryText}>{label}</Text>
+      {iconAfter}
     </Pressable>
   )
 }

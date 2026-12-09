@@ -1,4 +1,6 @@
+import { useQueryClient } from '@tanstack/react-query'
 import { useEffect, useState } from 'react'
+import { STORY_KEY } from '@/features/recap/use-story'
 import { api, ApiError, JobStatus } from '@/utils/api'
 
 // Follows the recap job on the server (build notes, section 16).
@@ -27,6 +29,7 @@ export function useRecapJob(token: string | null, wallets: string[], enabled: bo
   const [view, setView] = useState<RecapJobView>({ slow: false, retrying: false, outcome: null, botWallet: null, signedOut: false })
   // The wallet list as one string, so the effect below restarts only when the set really changes.
   const walletsKey = wallets.join(',')
+  const queryClient = useQueryClient()
 
   useEffect(() => {
     if (!enabled || !token) return
@@ -66,6 +69,8 @@ export function useRecapJob(token: string | null, wallets: string[], enabled: bo
         }
         failures = 0
         if (job.status === 'ready' || job.status === 'not_enough_data' || job.status === 'bot') {
+          // The story screens read their data from here.
+          queryClient.setQueryData(STORY_KEY, job.status === 'ready' ? (job.story ?? null) : null)
           patch({ retrying: false, outcome: job.status, botWallet: job.botWallet ?? null })
           return
         }
@@ -89,7 +94,7 @@ export function useRecapJob(token: string | null, wallets: string[], enabled: bo
       clearTimeout(timer)
       clearTimeout(slowTimer)
     }
-  }, [enabled, token, walletsKey])
+  }, [enabled, queryClient, token, walletsKey])
 
   return view
 }

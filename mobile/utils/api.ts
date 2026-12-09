@@ -47,12 +47,34 @@ export interface Challenge {
 
 export type JobStatus = 'queued' | 'running' | 'ready' | 'not_enough_data' | 'bot' | 'failed'
 
+export type Mood = 'extreme_fear' | 'fear' | 'neutral' | 'greed' | 'extreme_greed'
+
+// What the story screens show. Computed on the server (backend/src/story.ts).
+export interface Story {
+  version: number
+  first: {
+    // The ticker without the "$".
+    symbol: string
+    time: number
+    // The moment on the phone's clock. month: 0 is January. weekday: 0 is Sunday.
+    month: number
+    day: number
+    weekday: number
+    hour: number
+    minute: number
+    // The Coingecko Fear & Greed index of that day, 0 to 100.
+    mood: { value: number; mood: Mood } | null
+  } | null
+}
+
 export interface JobState {
   jobId: string
   status: JobStatus
   wallets: number
   // With status bot: the wallet that hit the cap.
   botWallet?: string
+  // With status ready.
+  story?: Story
 }
 
 export function toBase64(bytes: Uint8Array): string {
