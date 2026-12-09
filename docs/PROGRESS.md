@@ -142,16 +142,65 @@ Run it:
 
 Credits used so far: about 900 of 500,000 (most of them in the bot cap check).
 
+## Decisions by Foxy (9 Dec, session 3)
+
+1. Loading shows Mittens for at least one full loop (4.8 s), also when the data is ready earlier.
+2. Bot with several wallets: "One of your wallets trades like a bot.", its short address, "Remove it and continue" (the recap is built from the others) and "Add more wallets". One wallet keeps "This wallet trades like a bot."
+3. Push notifications are cut. The slow state says: "Lots of people are opening their Recap right now. You are in the queue, so you can close the app and come back later. Your Recap will wait for you." The button is hidden, its code stays (`PUSH_ENABLED` in `mobile/app/loading.tsx`).
+4. Mittens frames stay at 360 px for now.
+5. Hosting: no Fly.io. Vercel Functions for the backend (a new project of its own on Foxy's account, from this repo's `backend` folder, Hobby plan) and Supabase for the data (job queue, finished recaps per wallet set, shared token cache, one shared limit of 500 Coingecko calls per minute). Never touch the existing Purrfolio project. The Coingecko key lives only in that Vercel project's environment variables. The app polls every 2 s and stops when the job is done. Nothing is created without Foxy's yes.
+6. App name under the icon: "Purrfolio Recap" was cut on the Seeker ("Purrfolio Rec..."), so the label is "Recap" as Foxy said. Inside the app the name stays "Purrfolio Recap".
+7. Icon: the files Foxy mentioned in `assets/icon/` were not found on this machine. The icon is built from the 1024 px image he sent in the chat (adaptive layers cut from it by script).
+
+## Status (9 Dec, session 3)
+
+New on the Seeker, real data only:
+
+- **Wallet popup** shows "Application: purrfolioapp.com" on a fresh sign in (checked after a disconnect).
+- **Icon and splash** in the app's colours, label "Recap".
+- **Loading**: at least 4.8 s, polls every 2 s. **Slow state** with the new text, no button.
+- **Bot screen for several wallets**, checked with Foxy's wallet plus one very busy wallet: the server found the bot in 62 calls and named it, "Remove it and continue" led to the recap of the wallet that was left. The signed in wallet can be the one removed: it stays signed in and the list says "trades like a bot, not counted".
+- **Intro** with the $SOL line of 2026: one point per month (average of Coingecko daily prices, scaled on the server, no dollar amounts reach the phone), the line draws in 1.4 s, a gold dot rides it, "HIGH" and "LOW" mark the best and the worst month. This year: high in January, low in December. The Start button comes with story screen 1.
+
+New in the pipeline:
+
+- `decisions.ts`: rows become decisions. Rows of one transaction are netted per token (route tokens drop out), SOL with wSOL and staked SOL is one bucket, stable to stable swaps and staking moves are no decisions, under $5 is dust, fills signed by someone else (DCA, limit orders) merge into one plan when they are the same pair and at most 8 days apart.
+- `tokens.ts`: token facts from tokens/multi (50 per call: symbol, name, Coingecko id, price, liquidity, 24 h volume, age of the biggest pool), kept 12 h in the shared cache. Which tokens count as SOL or as stablecoins comes from four Coingecko category lists (liquid-staked-sol, liquid-restaked-sol, stablecoins, yield-bearing-stablecoins), read once a day (5 calls). Token Info does not say this: its tags are empty for $USDC and $JITOSOL.
+- `store.ts`: the shared cache behind one small interface, in memory today, a Supabase table later.
+- `market.ts`: the $SOL line, kept 12 h.
+- The gate now counts decisions (not raw transactions), so dust and stable swaps do not get a wallet past it.
+- Foxy's wallet: 40 rows, 12 decisions, 12 tokens, 18 calls on a cold cache.
+- `npm run check:decisions` prints counts for real wallets. Seen: recent $JUP traders are nearly all bots (5 of 6 hit the cap). One wallet with about 29,500 trades this year in 7 tokens stays under the cap (it never fills 15,000 rows in one window) and would get a recap for 115 calls.
+- Checks: backend 47 tests, type check and lint clean on both sides.
+
+Credits used so far: about 1,600 of 500,000.
+
+## Hosting plan (Vercel + Supabase), not built yet
+
+Limits read from the official docs on 9 Dec:
+
+- Vercel Hobby: a function runs 300 s at most. Memory is 2 GB with 1 vCPU and cannot be made smaller on Hobby. Per month: 1,000,000 function calls, 4 hours of active CPU, 360 GB hours of memory (that is 180 hours of function time), 100 GB transfer. Over a limit Vercel can pause the team, in most cases for 30 days, and it does not come back by itself. Scheduled jobs: once a day at most. Logs are kept for 1 hour only.
+- Supabase Free: 500 MB database, 2 free projects per account, a free project is paused after 1 week with no activity, no limit on API requests.
+
+What it means:
+
+- A serverless function does not live between requests, so a job cannot sit in memory. The job row in Supabase holds the state and the work done so far (per wallet and window). "POST /recap" creates the row and keeps working after the answer (up to 300 s). Every poll checks the row; when nobody has worked on it for a while, that poll carries on. A heavy wallet is so never lost to the 300 s limit.
+- Shared limit: one counter per minute in Postgres. A function reserves calls in small blocks before it calls Coingecko, so all functions together stay under 500 per minute.
+- Tables: jobs, recaps (per wallet set and year), cache (token facts, category lists, the $SOL line, Fear & Greed), rate (calls per minute), sign in nonces, usage (per day: recaps, Coingecko calls, function seconds).
+- Usage: every job writes its seconds and calls into the usage table, because Vercel keeps logs for an hour only. Rough room on Hobby: about 10,000 to 20,000 recaps a month, the memory hours run out first. A daily scheduled call keeps Supabase awake and warns in the log when a day used more than 5% of a monthly limit.
+- Region: Vercel runs functions in US East (iad1), so the Supabase project should be in US East too.
+- Keys: `COINGECKO_API_KEY`, `SESSION_SECRET`, `SIGN_IN_DOMAIN`, the Supabase URL and the Supabase service key, all only in the Vercel project's environment variables.
+
 ## Waiting on Foxy
 
-1. Backend host (proposal: Fly.io, one small Node service with SQLite). Needed before anyone else can use the APK: today the app talks to the Mac over USB.
-2. Push notifications need Firebase (a cloud account, Foxy must approve). Until then the slow state promises a notification that nothing sends.
-3. A wallet that uses Jupiter DCA or limit orders, to check `tx_from_address` for them.
-4. Wording to confirm: the wallet list ("your wallets", "Count them together.", "Paste a wallet address", the hint under it), the button "Open my Recap" when already signed in, and the short error lines under the sign in button.
-5. Loading is over in under a second for a small wallet. Keep it that short, or show the cat for a minimum time?
-6. The bot screen says "This wallet" also when several wallets were added and only one of them is the bot.
-7. The cat frames are 360 px and are shown at 660 px on the Seeker (220 dp at 3x), so they look a little soft. Frames of 660 px would be sharp.
+1. Hosting, a yes to each: (a) a GitHub repo for this project (private now, public at submission), (b) a new Vercel project connected to it with root folder `backend`, (c) a new Supabase project in US East. Is one of the 2 free Supabase project slots still open?
+2. A wallet that uses Jupiter DCA or limit orders, to check who signs their fills.
+3. Wording to confirm (screenshots in `screenshots/`): the wallet list, "Open my Recap", the error lines under the sign in button, the line "trades like a bot, not counted", and "Mittens only sniffs humans." on the several wallets bot screen.
+4. A wallet with about 29,500 trades a year passes the bot cap. Fine, or should there be a second rule?
+5. Bigger Mittens frames (660 px) when there are some.
 
 ## Next steps
 
-M2: the rest of the pipeline (group rows by tx_hash into decisions with net token amounts, tokens/multi, Token Info, coin categories, holders chart, Fear & Greed, SOL chart), the shared token cache, stored recaps (SQLite), then M3: the story screens with real data, starting with the intro's $SOL line.
+1. Rest of the pipeline: Token Info (onchain tags, holders), coin categories for the DNA, holders chart for "You were early", Fear & Greed chart, the finished recap as one stored result.
+2. Story screens in order, starting with 1 First trade (with the Start button on the intro).
+3. Hosting as planned above, once Foxy said yes: storage in Supabase, the job that can be picked up again, the shared limit, usage numbers.
