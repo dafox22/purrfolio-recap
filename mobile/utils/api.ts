@@ -65,6 +65,25 @@ export interface Story {
     // The Coingecko Fear & Greed index of that day, 0 to 100.
     mood: { value: number; mood: Mood } | null
   } | null
+  activity: {
+    activeDays: number
+    trades: number
+    // Trades on each day of the year, 0 is 1 January.
+    days: number[]
+    busiest: {
+      month: number
+      day: number
+      index: number
+      trades: number
+      // Trades in each hour of that day, 24 numbers.
+      hours: number[]
+      topHour: number
+      topHourTrades: number
+      mood: Mood | null
+    }
+    // Active days per market mood, from extreme fear to extreme greed.
+    moodDays: number[] | null
+  } | null
 }
 
 export interface JobState {

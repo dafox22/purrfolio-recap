@@ -1,4 +1,4 @@
-import { PropsWithChildren, useMemo } from 'react'
+import { ReactNode, useMemo } from 'react'
 import { PanResponder, Pressable, StyleSheet, View } from 'react-native'
 import Animated, { useReducedMotion } from 'react-native-reanimated'
 import { ArrowIcon } from '@/components/recap/buttons'
@@ -14,7 +14,20 @@ export const STORY_STEPS = 9
 const SWIPE = 56
 
 const nudgeFrames = { '0%': { transform: [{ translateY: -2 }] }, '50%': { transform: [{ translateY: 3 }] }, '100%': { transform: [{ translateY: -2 }] } }
-const enterFrames = { from: { opacity: 0, transform: [{ translateY: 28 }] }, to: { opacity: 1, transform: [{ translateY: 0 }] } }
+// The change between parts: the old part fades out and moves 28 px away (0.45 s), the new one
+// fades in from 28 px on the other side (0.5 s). Going back runs the other way.
+const frames = {
+  enterUp: { from: { opacity: 0, transform: [{ translateY: 28 }] }, to: { opacity: 1, transform: [{ translateY: 0 }] } },
+  enterDown: { from: { opacity: 0, transform: [{ translateY: -28 }] }, to: { opacity: 1, transform: [{ translateY: 0 }] } },
+  leaveUp: { from: { opacity: 1, transform: [{ translateY: 0 }] }, to: { opacity: 0, transform: [{ translateY: -28 }] } },
+  leaveDown: { from: { opacity: 1, transform: [{ translateY: 0 }] }, to: { opacity: 0, transform: [{ translateY: 28 }] } },
+}
+export const LEAVE_MS = 450
+
+export interface StoryPart {
+  key: string
+  node: ReactNode
+}
 
 interface StoryFrameProps {
   // 1 is the first story screen.
@@ -25,9 +38,14 @@ interface StoryFrameProps {
   // Left out while there is no next part to go to: the arrow is then not drawn.
   onNext?: () => void
   onBack: () => void
+  // The part that shows, and the one that is on its way out (for LEAVE_MS after a change).
+  current: StoryPart
+  leaving?: StoryPart | null
+  // 1 when the last move went forward, -1 when it went back.
+  direction: 1 | -1
 }
 
-export function StoryFrame({ step, part = 1, parts = 1, onNext, onBack, children }: PropsWithChildren<StoryFrameProps>) {
+export function StoryFrame({ step, part = 1, parts = 1, onNext, onBack, current, leaving, direction }: StoryFrameProps) {
   const still = useReducedMotion()
   const swipe = useMemo(
     () =>
@@ -51,28 +69,39 @@ export function StoryFrame({ step, part = 1, parts = 1, onNext, onBack, children
             </View>
           ))}
         </View>
-        <Animated.View
-          style={[
-            { flex: 1 },
-            !still && { animationName: enterFrames, animationDuration: '500ms', animationTimingFunction: 'ease-out', animationFillMode: 'both' },
-          ]}
-        >
-          {children}
-          <View style={styles.footer}>
-            {onNext ? (
-              <Pressable accessibilityRole="button" accessibilityLabel="Next" hitSlop={8} onPress={onNext} style={({ pressed }) => [styles.arrow, pressed && { opacity: 0.75 }]}>
-                <Animated.View
-                  style={!still && { animationName: nudgeFrames, animationDuration: '1600ms', animationTimingFunction: 'ease-in-out', animationIterationCount: 'infinite' }}
-                >
-                  <ArrowIcon size={22} down />
-                </Animated.View>
-              </Pressable>
-            ) : (
-              <View />
-            )}
-            <Attribution />
-          </View>
-        </Animated.View>
+        <View style={{ flex: 1 }}>
+          {/* Both parts keep their key, so the one leaving is not drawn anew while it fades. */}
+          {[leaving, current].map((item) =>
+            item ? (
+              <Animated.View
+                key={item.key}
+                pointerEvents={item === current ? 'auto' : 'none'}
+                style={[
+                  item === current ? { flex: 1 } : StyleSheet.absoluteFill,
+                  !still &&
+                    (item === current
+                      ? { animationName: direction === 1 ? frames.enterUp : frames.enterDown, animationDuration: '500ms', animationTimingFunction: 'ease-out', animationFillMode: 'both' }
+                      : { animationName: direction === 1 ? frames.leaveUp : frames.leaveDown, animationDuration: `${LEAVE_MS}ms`, animationTimingFunction: 'ease-in', animationFillMode: 'both' }),
+                  still && item !== current && { opacity: 0 },
+                ]}
+              >
+                {item.node}
+              </Animated.View>
+            ) : null,
+          )}
+        </View>
+        <View style={styles.footer}>
+          {onNext ? (
+            <Pressable accessibilityRole="button" accessibilityLabel="Next" hitSlop={8} onPress={onNext} style={({ pressed }) => [styles.arrow, pressed && { opacity: 0.75 }]}>
+              <Animated.View style={!still && { animationName: nudgeFrames, animationDuration: '1600ms', animationTimingFunction: 'ease-in-out', animationIterationCount: 'infinite' }}>
+                <ArrowIcon size={22} down />
+              </Animated.View>
+            </Pressable>
+          ) : (
+            <View />
+          )}
+          <Attribution />
+        </View>
       </View>
     </RecapScreen>
   )
@@ -82,6 +111,6 @@ const styles = StyleSheet.create({
   progress: { flexDirection: 'row', gap: 4 },
   step: { flex: 1, height: 3, borderRadius: 2, backgroundColor: 'rgba(255,248,231,0.22)', overflow: 'hidden' },
   stepDone: { height: '100%', width: '100%', borderRadius: 2, backgroundColor: colors.milk },
-  footer: { marginTop: 'auto', paddingTop: 16, minHeight: 52, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-end' },
+  footer: { paddingTop: 16, minHeight: 52, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-end' },
   arrow: { width: 52, height: 52, borderRadius: 26, backgroundColor: colors.milk, alignItems: 'center', justifyContent: 'center' },
 })
