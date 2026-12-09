@@ -8,6 +8,7 @@
 import { randomBytes } from 'node:crypto'
 import { serve } from '@hono/node-server'
 import { waitUntil } from '@vercel/functions'
+import { Hono } from 'hono'
 import { Auth } from './auth.ts'
 import { Coingecko } from './coingecko.ts'
 import { MemoryJobStore } from './job-store.ts'
@@ -46,13 +47,16 @@ const jobs = coingecko
     })
   : undefined
 
-const app = createApp({
+// Vercel looks for the file that imports hono and exports the app: this one.
+const app = new Hono()
+const routes = createApp({
   auth: new Auth({ domain, secret, store }),
   jobs,
   market: coingecko ? new Market({ coingecko, store }) : undefined,
   daily: supabase?.daily,
   cronSecret: process.env.CRON_SECRET,
 })
+app.route('/', routes)
 
 export default app
 
