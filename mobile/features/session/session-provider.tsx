@@ -1,0 +1,135 @@
+import AsyncStorage from '@react-native-async-storage/async-storage'
+import { isAddress } from '@solana/kit'
+import { createContext, PropsWithChildren, useCallback, useContext, useEffect, useMemo, useState } from 'react'
+import { useSeekerWallet } from '@/components/seeker-wallet-provider'
+import { api } from '@/utils/api'
+
+// Who is signed in and which wallets go into the recap.
+// The signed in wallet proved itself with a signature that our server checked.
+// Extra wallets are pasted addresses: public data, no signature.
+
+export const MAX_WALLETS = 10
+const STORAGE_KEY = 'recap-session-v1'
+
+interface Stored {
+  token: string | null
+  expiresAt: number
+  address: string | null
+  name: string | null
+  extraWallets: string[]
+}
+
+const EMPTY: Stored = { token: null, expiresAt: 0, address: null, name: null, extraWallets: [] }
+
+export type AddResult = 'added' | 'invalid' | 'repeated' | 'full'
+
+interface SessionValue {
+  ready: boolean
+  signedIn: boolean
+  token: string | null
+  address: string | null
+  // The name the wallet sent at authorization, like "alice.skr". Null when it sent none.
+  name: string | null
+  extraWallets: string[]
+  // The signed in wallet first, then the pasted ones.
+  wallets: string[]
+  walletCount: number
+  signIn: () => Promise<void>
+  signOut: () => Promise<void>
+  addWallet: (text: string) => AddResult
+  removeWallet: (address: string) => void
+}
+
+const SessionContext = createContext<SessionValue>({} as SessionValue)
+
+export function useSession() {
+  return useContext(SessionContext)
+}
+
+export function shortAddress(address: string): string {
+  return `${address.slice(0, 4)}…${address.slice(-4)}`
+}
+
+export function SessionProvider({ children }: PropsWithChildren) {
+  const wallet = useSeekerWallet()
+  const [stored, setStored] = useState<Stored>(EMPTY)
+  const [ready, setReady] = useState(false)
+
+  useEffect(() => {
+    AsyncStorage.getItem(STORAGE_KEY)
+      .then((text) => {
+        if (!text) return
+        const saved = { ...EMPTY, ...(JSON.parse(text) as Partial<Stored>) }
+        // An expired session keeps the pasted wallets but asks for a new signature.
+        setStored(saved.expiresAt > Date.now() ? saved : { ...EMPTY, extraWallets: saved.extraWallets })
+      })
+      .catch(() => {})
+      .finally(() => setReady(true))
+  }, [])
+
+  const save = useCallback((next: Stored) => {
+    setStored(next)
+    AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(next)).catch(() => {})
+  }, [])
+
+  const value = useMemo<SessionValue>(() => {
+    const signedIn = Boolean(stored.token && stored.address)
+    return {
+      ready,
+      signedIn,
+      token: stored.token,
+      address: stored.address,
+      name: stored.name,
+      extraWallets: stored.extraWallets,
+      wallets: stored.address ? [stored.address, ...stored.extraWallets] : stored.extraWallets,
+      // The wallet you sign in with always counts as one, also before you signed in.
+      walletCount: 1 + stored.extraWallets.length,
+      async signIn() {
+        const challenge = await api.challenge()
+        // Opens the wallet. The user approves there; we never see a key or a seed phrase.
+        const result = await wallet.signIn({
+          domain: challenge.domain,
+          uri: challenge.uri,
+          statement: challenge.statement,
+          nonce: challenge.nonce,
+          issuedAt: challenge.issuedAt,
+        })
+        const verified = await api.verify(result)
+        const label = (await currentLabel(result.address)) ?? null
+        save({
+          token: verified.token,
+          expiresAt: verified.expiresAt,
+          address: verified.address,
+          name: label,
+          extraWallets: stored.extraWallets.filter((item) => item !== verified.address),
+        })
+      },
+      async signOut() {
+        await wallet.disconnect().catch(() => {})
+        save({ ...EMPTY, extraWallets: stored.extraWallets })
+      },
+      addWallet(text) {
+        const address = text.trim()
+        if (!isAddress(address)) return 'invalid'
+        if (address === stored.address || stored.extraWallets.includes(address)) return 'repeated'
+        if (1 + stored.extraWallets.length >= MAX_WALLETS) return 'full'
+        save({ ...stored, extraWallets: [...stored.extraWallets, address] })
+        return 'added'
+      },
+      removeWallet(address) {
+        save({ ...stored, extraWallets: stored.extraWallets.filter((item) => item !== address) })
+      },
+    }
+  }, [ready, save, stored, wallet])
+
+  return <SessionContext.Provider value={value}>{children}</SessionContext.Provider>
+}
+
+// The account label from the wallet's authorization. Only a .skr name counts as a name:
+// labels like "Wallet 1" or the bare address are not something to greet with.
+async function currentLabel(address: string): Promise<string | undefined> {
+  const { SeekerConnect } = await import('@solana-mobile/seeker-connect-react-native')
+  const authorization = await SeekerConnect.restore().catch(() => null)
+  const label = authorization?.accounts.find((account) => account.address === address)?.label?.trim()
+  return label && /^[a-z0-9_-]+\.skr$/i.test(label) ? label : undefined
+}

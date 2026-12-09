@@ -1,0 +1,74 @@
+// Talks to our own backend. The app never calls Coingecko itself and holds no API key.
+
+// In development the phone reaches the Mac through `adb reverse tcp:8787 tcp:8787`.
+export const BACKEND_URL = process.env.EXPO_PUBLIC_BACKEND_URL ?? 'http://localhost:8787'
+
+export class ApiError extends Error {
+  status: number
+  constructor(status: number, message: string) {
+    super(message)
+    this.status = status
+  }
+}
+
+async function request<T>(path: string, options: { method?: string; token?: string; body?: unknown } = {}): Promise<T> {
+  const controller = new AbortController()
+  const timer = setTimeout(() => controller.abort(), 15_000)
+  try {
+    const response = await fetch(BACKEND_URL + path, {
+      method: options.method ?? 'GET',
+      headers: {
+        'content-type': 'application/json',
+        ...(options.token ? { authorization: `Bearer ${options.token}` } : {}),
+      },
+      body: options.body === undefined ? undefined : JSON.stringify(options.body),
+      signal: controller.signal,
+    })
+    const data = await response.json().catch(() => null)
+    if (!response.ok) throw new ApiError(response.status, data?.error ?? `HTTP ${response.status}`)
+    return data as T
+  } catch (error) {
+    if (error instanceof ApiError) throw error
+    throw new ApiError(0, 'network error')
+  } finally {
+    clearTimeout(timer)
+  }
+}
+
+export interface Challenge {
+  domain: string
+  uri: string
+  statement: string
+  nonce: string
+  issuedAt: string
+}
+
+export type JobStatus = 'queued' | 'running' | 'ready' | 'not_enough_data' | 'bot' | 'failed'
+
+export interface JobState {
+  jobId: string
+  status: JobStatus
+  wallets: number
+}
+
+export function toBase64(bytes: Uint8Array): string {
+  let text = ''
+  for (const byte of bytes) text += String.fromCharCode(byte)
+  return btoa(text)
+}
+
+export const api = {
+  challenge: () => request<Challenge>('/auth/challenge', { method: 'POST' }),
+  verify: (input: { address: string; signedMessage: Uint8Array; signature: Uint8Array }) =>
+    request<{ address: string; token: string; expiresAt: number }>('/auth/verify', {
+      method: 'POST',
+      body: {
+        address: input.address,
+        signedMessage: toBase64(input.signedMessage),
+        signature: toBase64(input.signature),
+      },
+    }),
+  startRecap: (token: string, wallets: string[], timeZone: string) =>
+    request<JobState>('/recap', { method: 'POST', token, body: { wallets, timeZone } }),
+  recap: (token: string, jobId: string) => request<JobState>(`/recap/${jobId}`, { token }),
+}

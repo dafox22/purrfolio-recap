@@ -1,0 +1,147 @@
+import { useLocalSearchParams, useRouter } from 'expo-router'
+import { useEffect, useState } from 'react'
+import { PermissionsAndroid, Platform, Pressable, StyleSheet, Text, View } from 'react-native'
+import Animated, { useAnimatedStyle, useReducedMotion, withTiming } from 'react-native-reanimated'
+import { MittensSniff } from '@/components/recap/mittens-sniff'
+import { Fade } from '@/components/recap/motion'
+import { Attribution, RecapScreen } from '@/components/recap/screen'
+import { colors, fonts } from '@/constants/theme'
+import { useRecapJob } from '@/features/recap/use-recap-job'
+import { useSession } from '@/features/session/session-provider'
+
+// Loading after sign in (board F02_Load) and its slow state (board V02_LoadSlow).
+
+const LINES = [
+  'Sniffing through your bags…',
+  'Checking your picks…',
+  'Licking the red candles clean…',
+  'Knocking your bags off the table…',
+  'Reading your trades…',
+  'Almost there.',
+]
+const LINE_MS = 2000
+const NOTIFICATIONS = 'android.permission.POST_NOTIFICATIONS'
+
+export default function Loading() {
+  const router = useRouter()
+  const session = useSession()
+  // In development the states can be looked at alone: /loading?preview=normal or slow.
+  const { preview } = useLocalSearchParams<{ preview?: string }>()
+  const previewing = __DEV__ && Boolean(preview)
+  const job = useRecapJob(session.token, session.wallets, session.ready && session.signedIn && !previewing)
+  const slow = previewing ? preview === 'slow' : job.slow
+
+  useEffect(() => {
+    if (previewing || !session.ready) return
+    if (!session.signedIn || job.signedOut) {
+      if (job.signedOut) session.signOut()
+      router.replace('/')
+    } else if (job.outcome === 'ready') router.replace('/recap')
+    else if (job.outcome === 'not_enough_data') router.replace('/no-data')
+    else if (job.outcome === 'bot') router.replace('/bot')
+  }, [job.outcome, job.signedOut, previewing, router, session])
+
+  return (
+    <RecapScreen>
+      <View style={styles.middle}>
+        <MittensSniff />
+        {slow ? <Slow /> : <Normal retrying={job.retrying} />}
+      </View>
+      <Attribution />
+    </RecapScreen>
+  )
+}
+
+function Normal({ retrying }: { retrying: boolean }) {
+  const [index, setIndex] = useState(0)
+  useEffect(() => {
+    const timer = setInterval(() => setIndex((current) => (current + 1) % LINES.length), LINE_MS)
+    return () => clearInterval(timer)
+  }, [])
+  return (
+    <>
+      <View style={styles.lines}>
+        {LINES.map((line, position) => (
+          <Line key={line} text={line} shown={position === index} />
+        ))}
+      </View>
+      <View style={styles.dots}>
+        {LINES.map((line, position) => (
+          <View key={line} style={[styles.dot, { backgroundColor: position <= index ? colors.milk : 'rgba(255,248,231,0.25)' }]} />
+        ))}
+      </View>
+      <Fade delay={1200}>
+        <Text style={styles.hint}>
+          {retrying ? 'Something went wrong on our side.\nTrying again…' : 'Big wallets take a little longer.\nThanks for waiting.'}
+        </Text>
+      </Fade>
+    </>
+  )
+}
+
+function Line({ text, shown }: { text: string; shown: boolean }) {
+  const still = useReducedMotion()
+  const style = useAnimatedStyle(() => ({
+    opacity: withTiming(shown ? 1 : 0, { duration: still ? 0 : 450 }),
+    transform: [{ translateY: withTiming(shown || still ? 0 : 10, { duration: still ? 0 : 450 }) }],
+  }))
+  return (
+    <Animated.Text accessibilityElementsHidden={!shown} style={[styles.line, styles.lineStacked, style]}>
+      {text}
+    </Animated.Text>
+  )
+}
+
+function Slow() {
+  const [granted, setGranted] = useState(true)
+  useEffect(() => {
+    if (Platform.OS !== 'android' || Platform.Version < 33) return
+    PermissionsAndroid.check(NOTIFICATIONS).then(setGranted).catch(() => {})
+  }, [])
+  async function ask() {
+    const answer = await PermissionsAndroid.request(NOTIFICATIONS).catch(() => null)
+    if (answer === PermissionsAndroid.RESULTS.GRANTED) setGranted(true)
+  }
+  return (
+    <>
+      <Fade>
+        <Text style={[styles.line, { marginTop: 40 }]}>This is taking longer than we expected.</Text>
+      </Fade>
+      <Fade delay={300}>
+        <Text style={styles.slowText}>
+          Lots of people are opening their Recap right now. You are in the queue, so you can close the app. We will send you a notification
+          when your Recap is ready.
+        </Text>
+      </Fade>
+      {granted ? null : (
+        <Fade delay={500}>
+          <Pressable accessibilityRole="button" onPress={ask} style={({ pressed }) => [styles.notify, pressed && { opacity: 0.6 }]}>
+            <Text style={styles.notifyText}>Turn on notifications</Text>
+          </Pressable>
+        </Fade>
+      )}
+    </>
+  )
+}
+
+const styles = StyleSheet.create({
+  middle: { flex: 1, alignItems: 'center', justifyContent: 'center' },
+  lines: { alignSelf: 'stretch', height: 92, marginTop: 40 },
+  line: { fontFamily: fonts.serif, fontSize: 34, lineHeight: 36, color: colors.gold, textAlign: 'center' },
+  lineStacked: { position: 'absolute', left: 0, right: 0, top: 0 },
+  dots: { flexDirection: 'row', gap: 8, marginTop: 6 },
+  dot: { width: 8, height: 8, borderRadius: 4 },
+  hint: { marginTop: 22, maxWidth: 250, textAlign: 'center', fontFamily: fonts.regular, fontSize: 13, lineHeight: 19, color: colors.quiet },
+  slowText: { marginTop: 18, maxWidth: 290, textAlign: 'center', fontFamily: fonts.regular, fontSize: 15, lineHeight: 22, color: colors.muted },
+  notify: {
+    marginTop: 24,
+    height: 48,
+    paddingHorizontal: 22,
+    borderRadius: 24,
+    borderWidth: 1,
+    borderColor: colors.line,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  notifyText: { fontFamily: fonts.bold, fontSize: 14, color: colors.milk },
+})

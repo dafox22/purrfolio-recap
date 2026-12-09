@@ -1,0 +1,92 @@
+import { useEffect, useState } from 'react'
+import { api, ApiError, JobStatus } from '@/utils/api'
+
+// Follows the recap job on the server (build notes, section 16).
+// - a failed request shows the error hint and is tried again after 2 s, 5 s and 15 s
+// - after 30 s, or after the three retries failed, the screen turns to the slow state
+// - the job keeps running on the server either way
+
+const POLL_MS = 1500
+const RETRY_MS = [2000, 5000, 15000]
+const SLOW_AFTER_MS = 30_000
+
+export type Outcome = Extract<JobStatus, 'ready' | 'not_enough_data' | 'bot'>
+
+export interface RecapJobView {
+  slow: boolean
+  retrying: boolean
+  outcome: Outcome | null
+  // True when the session was refused: the user has to sign in again.
+  signedOut: boolean
+}
+
+export function useRecapJob(token: string | null, wallets: string[], enabled: boolean): RecapJobView {
+  const [view, setView] = useState<RecapJobView>({ slow: false, retrying: false, outcome: null, signedOut: false })
+  // The wallet list as one string, so the effect below restarts only when the set really changes.
+  const walletsKey = wallets.join(',')
+
+  useEffect(() => {
+    if (!enabled || !token) return
+    let alive = true
+    let timer: ReturnType<typeof setTimeout> | undefined
+    let jobId: string | null = null
+    let failures = 0
+    const patch = (next: Partial<RecapJobView>) => alive && setView((current) => ({ ...current, ...next }))
+    const later = (ms: number) => {
+      timer = setTimeout(step, ms)
+    }
+    const slowTimer = setTimeout(() => patch({ slow: true }), SLOW_AFTER_MS)
+
+    function failed() {
+      if (failures < RETRY_MS.length) {
+        patch({ retrying: true })
+        later(RETRY_MS[failures])
+        failures++
+        return
+      }
+      // The three retries are used up: slow state, and keep asking every 15 s.
+      patch({ retrying: false, slow: true })
+      later(15_000)
+    }
+
+    async function step() {
+      if (!alive || !token) return
+      try {
+        const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone ?? 'UTC'
+        const job = jobId ? await api.recap(token, jobId) : await api.startRecap(token, walletsKey.split(','), timeZone)
+        if (!alive) return
+        jobId = job.jobId
+        if (job.status === 'failed') {
+          jobId = null
+          failed()
+          return
+        }
+        failures = 0
+        if (job.status === 'ready' || job.status === 'not_enough_data' || job.status === 'bot') {
+          patch({ retrying: false, outcome: job.status })
+          return
+        }
+        patch({ retrying: false })
+        later(POLL_MS)
+      } catch (error) {
+        if (!alive) return
+        if (error instanceof ApiError && error.status === 401) {
+          patch({ signedOut: true })
+          return
+        }
+        // The server forgot the job (restart): ask for it again.
+        if (error instanceof ApiError && error.status === 404) jobId = null
+        failed()
+      }
+    }
+
+    step()
+    return () => {
+      alive = false
+      clearTimeout(timer)
+      clearTimeout(slowTimer)
+    }
+  }, [enabled, token, walletsKey])
+
+  return view
+}
