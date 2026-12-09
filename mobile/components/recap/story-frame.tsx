@@ -1,9 +1,9 @@
 import { ReactNode, useMemo } from 'react'
-import { PanResponder, Pressable, StyleSheet, View } from 'react-native'
+import { PanResponder, Pressable, StyleSheet, Text, View } from 'react-native'
 import Animated, { useReducedMotion } from 'react-native-reanimated'
 import { ArrowIcon } from '@/components/recap/buttons'
 import { Attribution, RecapScreen } from '@/components/recap/screen'
-import { colors } from '@/constants/theme'
+import { colors, fonts } from '@/constants/theme'
 
 // The frame of every story part (build notes, sections 2 and 3): the thin progress line on top,
 // the part itself, and the footer with the round arrow on the left and the data source on the
@@ -45,9 +45,11 @@ interface StoryFrameProps {
   direction: 1 | -1
   // False on a part that shows no data: no data source line.
   source?: boolean
+  // A short line over the data source, like "Counted by trades, not by money".
+  note?: string
 }
 
-export function StoryFrame({ step, part = 1, parts = 1, onNext, onBack, current, leaving, direction, source = true }: StoryFrameProps) {
+export function StoryFrame({ step, part = 1, parts = 1, onNext, onBack, current, leaving, direction, source = true, note }: StoryFrameProps) {
   const still = useReducedMotion()
   const swipe = useMemo(
     () =>
@@ -102,7 +104,12 @@ export function StoryFrame({ step, part = 1, parts = 1, onNext, onBack, current,
           ) : (
             <View />
           )}
-          {source ? <Attribution /> : null}
+          {source ? (
+            <View style={styles.source}>
+              {note ? <Text style={styles.note}>{note}</Text> : null}
+              <Attribution />
+            </View>
+          ) : null}
         </View>
       </View>
     </RecapScreen>
@@ -113,6 +120,8 @@ const styles = StyleSheet.create({
   progress: { flexDirection: 'row', gap: 4 },
   step: { flex: 1, height: 3, borderRadius: 2, backgroundColor: 'rgba(255,248,231,0.22)', overflow: 'hidden' },
   stepDone: { height: '100%', width: '100%', borderRadius: 2, backgroundColor: colors.milk },
+  source: { alignItems: 'flex-end' },
+  note: { fontFamily: fonts.regular, fontSize: 12, lineHeight: 16, color: colors.quiet, marginBottom: -12 },
   footer: { paddingTop: 16, minHeight: 52, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-end' },
   arrow: { width: 52, height: 52, borderRadius: 26, backgroundColor: colors.milk, alignItems: 'center', justifyContent: 'center' },
 })

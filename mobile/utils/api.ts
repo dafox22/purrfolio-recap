@@ -88,7 +88,21 @@ export interface Story {
   age: { year: number; tokens: number; oldest: { symbol: string; year: number }; youngest: { symbol: string; year: number } } | null
   // The tokens bought this year, and how many of them still trade.
   standing: { picks: number; alive: number } | null
+  // The groups of tokens the trades went to: the three biggest, the trades of everything else,
+  // the same per month (the groups in order, then the rest), and the eras of the year.
+  dna: {
+    groups: { group: DnaGroup; trades: number }[]
+    other: number
+    total: number
+    mixed: boolean
+    months: number[][]
+    eras: { group: DnaGroup; quarter: number }[]
+  } | null
+  // A token bought this year whose holders grew three times or more since the buy.
+  early: { symbol: string; month: number; times: number; from: number; to: number; line: number[]; you: number } | null
 }
+
+export type DnaGroup = 'cats' | 'memes' | 'depin' | 'ai' | 'rwa' | 'gaming' | 'infra' | 'defi' | 'majors'
 
 export interface JobState {
   jobId: string
