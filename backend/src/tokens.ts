@@ -32,7 +32,8 @@ export interface TokenFacts {
   // Money in all its pools, and what traded in the last 24 hours. Both say if it "still trades".
   liquidityUsd: number | null
   volume24hUsd: number | null
-  // UNIX seconds: when its biggest pool was created.
+  // UNIX seconds: when the oldest of its top pools was created. The nearest thing Coingecko has to
+  // a launch date (the genesis date of a coin is empty for nearly every Solana token).
   poolCreatedAt: number | null
 }
 
@@ -76,7 +77,11 @@ export class Tokens {
     const byAddress = new Map<string, TokenFacts>()
     for (const row of body?.data ?? []) {
       const a = row?.attributes ?? {}
-      const topPool = row?.relationships?.top_pools?.data?.[0]?.id
+      const created: number[] = []
+      for (const pool of row?.relationships?.top_pools?.data ?? []) {
+        const at = pools.get(String(pool?.id))
+        if (at !== undefined) created.push(at)
+      }
       byAddress.set(String(a.address), {
         address: String(a.address),
         known: true,
@@ -86,7 +91,7 @@ export class Tokens {
         priceUsd: number(a.price_usd),
         liquidityUsd: number(a.total_reserve_in_usd),
         volume24hUsd: number(a.volume_usd?.h24),
-        poolCreatedAt: (topPool && pools.get(String(topPool))) ?? null,
+        poolCreatedAt: created.length > 0 ? Math.min(...created) : null,
       })
     }
     // A token Coingecko does not know is remembered too, so it is not asked for again and again.
@@ -115,6 +120,13 @@ export class Tokens {
     }
     return [...ids]
   }
+}
+
+// A token "still trades" when there is money in its pools and somebody traded it in the last day.
+export const ALIVE_LIQUIDITY_USD = 1000
+
+export function stillTrades(facts: TokenFacts | undefined): boolean {
+  return !!facts && facts.known && (facts.liquidityUsd ?? 0) >= ALIVE_LIQUIDITY_USD && (facts.volume24hUsd ?? 0) > 0
 }
 
 // Tells a decision what each token is: SOL (also wrapped and staked), a stablecoin, or a token.

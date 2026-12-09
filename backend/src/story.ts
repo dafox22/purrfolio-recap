@@ -1,7 +1,8 @@
 // What the story screens show, computed once from the decisions of the year and stored with the
 // job. The phone gets this and nothing else: no raw trades, no amounts, no addresses.
 // Built so far: screen 1 (the first trade of the year), screen 2 (days, busiest day, mood) and
-// screen 3 (the most traded tokens).
+// screen 3 (the most traded tokens), screen 4 (the longest hold), screen 5 (crypto age) and
+// screen 8 (still standing).
 // A screen that has too little behind it is left out by the rules of build notes section 12.
 
 import type { Decision, Leg, TokenKind } from './decisions.ts'
@@ -10,7 +11,7 @@ import { SOL_MINTS } from './tokens.ts'
 
 // Raised whenever the story gains or changes a field, so a stored recap of an older shape is
 // computed again instead of being shown with holes.
-export const STORY_VERSION = 3
+export const STORY_VERSION = 4
 
 export interface FirstTrade {
   // The ticker without the "$". The app adds it.
@@ -80,11 +81,51 @@ export interface TopTokens {
   days: number[]
 }
 
+// Screen 4: the token that was held the longest, as far as the trades of this year show it.
+export interface Hold {
+  symbol: string
+  days: number
+  // Month of the first buy and month of the last day, on the phone's calendar.
+  month: number
+  endMonth: number
+  // True when the trades show no full sale: the token is still held.
+  held: boolean
+}
+
+export interface AgeToken {
+  symbol: string
+  year: number
+}
+
+// Screen 5: how old the traded tokens are.
+export interface Age {
+  // The average launch year of the traded tokens, rounded.
+  year: number
+  tokens: number
+  oldest: AgeToken
+  youngest: AgeToken
+}
+
+// Screen 8: how many of the tokens bought this year still trade today.
+export interface Standing {
+  picks: number
+  alive: number
+}
+
+export const MIN_HOLD_DAYS = 1
+export const MIN_AGE_TOKENS = 3
+export const MIN_PICKS = 5
+// A position that shrank to this share of its peak counts as sold.
+const SOLD_OUT_SHARE = 0.02
+
 export interface Story {
   version: number
   first: FirstTrade | null
   activity: Activity | null
   top: TopTokens | null
+  hold: Hold | null
+  age: Age | null
+  standing: Standing | null
 }
 
 export interface StoryInput {
@@ -95,6 +136,12 @@ export interface StoryInput {
   symbolOf: (token: string) => string | null
   kindOf: (token: string) => TokenKind
   moods: Moods
+  // UNIX seconds: the moment the recap is made.
+  now: number
+  // True when the token still trades today.
+  aliveOf: (token: string) => boolean
+  // UNIX seconds: when the token was launched, as far as Coingecko knows.
+  launchOf: (token: string) => number | null
 }
 
 const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
@@ -274,6 +321,103 @@ function topTokens(input: StoryInput): TopTokens | null {
   return { tokens: ranked.slice(0, TOP_LIST).map(({ symbol, trades }) => ({ symbol, trades })), days: ranked[0].days }
 }
 
+// Screen 4: the longest stretch between a first buy and the sale of everything, per token over all
+// connected wallets. Only what the trades of this year show: a buy before this year, a transfer
+// or a sale under the dust limit is not seen.
+function longestHold(input: StoryInput): Hold | null {
+  const yearEnd = Date.UTC(input.year + 1, 0, 1) / 1000
+  const end = Math.min(input.now, yearEnd)
+  const open = new Map<string, { start: number; amount: number; peak: number }>()
+  let best: { token: string; start: number; end: number; held: boolean } | null = null
+  const consider = (token: string, start: number, until: number, held: boolean) => {
+    if (!cleanSymbol(input.symbolOf(token))) return
+    if (!best || until - start > best.end - best.start) best = { token, start, end: until, held }
+  }
+  for (const decision of input.decisions) {
+    for (const leg of decision.bought) {
+      if (input.kindOf(leg.token) !== 'token' || !(leg.amount > 0)) continue
+      const position = open.get(leg.token)
+      if (!position) open.set(leg.token, { start: decision.time, amount: leg.amount, peak: leg.amount })
+      else {
+        position.amount += leg.amount
+        position.peak = Math.max(position.peak, position.amount)
+      }
+    }
+    for (const leg of decision.sold) {
+      const position = open.get(leg.token)
+      if (!position) continue
+      position.amount -= leg.amount
+      if (position.amount <= position.peak * SOLD_OUT_SHARE) {
+        consider(leg.token, position.start, decision.time, false)
+        open.delete(leg.token)
+      }
+    }
+  }
+  // Still held. A token that no longer trades is left out: nobody can tell when that hold ended.
+  for (const [token, position] of open) if (input.aliveOf(token)) consider(token, position.start, end, true)
+
+  const found = best as { token: string; start: number; end: number; held: boolean } | null
+  if (!found) return null
+  const days = Math.floor((found.end - found.start) / (DAY_MS / 1000))
+  if (days < MIN_HOLD_DAYS) return null
+  return {
+    symbol: cleanSymbol(input.symbolOf(found.token))!,
+    days,
+    month: localTime(found.start, input.timeZone).month,
+    // The last second of the year is still December.
+    endMonth: localTime(Math.min(found.end, yearEnd - 1), input.timeZone).month,
+    held: found.held,
+  }
+}
+
+// The tokens of this year: everything but SOL, liquid staking tokens and stablecoins.
+function tradedTokens(input: StoryInput, side: 'any' | 'bought'): string[] {
+  const tokens = new Set<string>()
+  for (const decision of input.decisions) {
+    if (localTime(decision.time, input.timeZone).year !== input.year) continue
+    const legs = side === 'bought' ? decision.bought : [...decision.sold, ...decision.bought]
+    for (const leg of legs) if (input.kindOf(leg.token) === 'token') tokens.add(leg.token)
+  }
+  return [...tokens]
+}
+
+// Screen 5: the launch years of the traded tokens. A token without a launch date or a ticker is
+// left out.
+function age(input: StoryInput): Age | null {
+  const dated: { symbol: string; launch: number; year: number }[] = []
+  for (const token of tradedTokens(input, 'any')) {
+    const launch = input.launchOf(token)
+    const symbol = cleanSymbol(input.symbolOf(token))
+    if (launch === null || !symbol) continue
+    dated.push({ symbol, launch, year: new Date(launch * 1000).getUTCFullYear() })
+  }
+  if (dated.length < MIN_AGE_TOKENS) return null
+  dated.sort((a, b) => a.launch - b.launch)
+  const oldest = dated[0]
+  const youngest = dated[dated.length - 1]
+  return {
+    year: Math.round(dated.reduce((sum, token) => sum + token.year, 0) / dated.length),
+    tokens: dated.length,
+    oldest: { symbol: oldest.symbol, year: oldest.year },
+    youngest: { symbol: youngest.symbol, year: youngest.year },
+  }
+}
+
+// Screen 8: the picks are the tokens bought this year. A token Coingecko does not know is gone.
+function standing(input: StoryInput): Standing | null {
+  const picks = tradedTokens(input, 'bought')
+  if (picks.length < MIN_PICKS) return null
+  return { picks: picks.length, alive: picks.filter((token) => input.aliveOf(token)).length }
+}
+
 export function buildStory(input: StoryInput): Story {
-  return { version: STORY_VERSION, first: firstTrade(input), activity: activity(input), top: topTokens(input) }
+  return {
+    version: STORY_VERSION,
+    first: firstTrade(input),
+    activity: activity(input),
+    top: topTokens(input),
+    hold: longestHold(input),
+    age: age(input),
+    standing: standing(input),
+  }
 }

@@ -11,7 +11,7 @@ import { toDecisions, type Decision } from './decisions.ts'
 import type { Job, JobStore } from './job-store.ts'
 import type { Market, Moods } from './market.ts'
 import { buildStory, STORY_VERSION, type Story } from './story.ts'
-import { kindFinder, type Tokens } from './tokens.ts'
+import { kindFinder, stillTrades, type Tokens } from './tokens.ts'
 import { BotCapError, fetchWalletYear } from './trades.ts'
 
 export type { Job, JobStatus } from './job-store.ts'
@@ -182,6 +182,9 @@ export class RecapJobs {
       symbolOf: (token) => facts.get(token)?.symbol ?? null,
       kindOf: kindFinder(facts, kinds),
       moods,
+      now: Math.floor(this.now() / 1000),
+      aliveOf: (token) => stillTrades(facts.get(token)),
+      launchOf: (token) => facts.get(token)?.poolCreatedAt ?? null,
     })
   }
 

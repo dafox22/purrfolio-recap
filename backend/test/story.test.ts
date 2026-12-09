@@ -15,7 +15,16 @@ function decision(type: DecisionType, time: number, sold: [string, number][], bo
 }
 
 const at = (month: number, day: number, hour = 12, minute = 0) => Date.UTC(2026, month, day, hour, minute) / 1000
-const story = (decisions: Decision[], timeZone = 'UTC', moods = {}) => buildStory({ year: 2026, decisions, timeZone, symbolOf, kindOf, moods })
+const dead = new Set<string>()
+const launches: Record<string, number> = {}
+const NOW = Date.UTC(2026, 11, 9, 12) / 1000
+const story = (decisions: Decision[], timeZone = 'UTC', moods = {}) =>
+  buildStory({ year: 2026, decisions, timeZone, symbolOf, kindOf, moods, now: NOW, aliveOf: (token) => !dead.has(token), launchOf: (token) => launches[token] ?? null })
+// A trade with token amounts, for the holds.
+const amounts = (type: DecisionType, time: number, sold: [string, number][], bought: [string, number][]): Decision => {
+  const legs = (items: [string, number][]) => items.map(([token, amount]) => ({ token, amount, usd: 50 }))
+  return { wallet: 'me', time, type, sold: legs(sold), bought: legs(bought), usd: 50, plan: false, fills: 1, anomalous: false }
+}
 
 test('the clock and the calendar follow the time zone', () => {
   // 3 January 2026 was a Saturday.
@@ -153,4 +162,51 @@ test('the most traded tokens: SOL and dollars are not ranked, a swap counts for 
   // Two different tokens, or a winner with two trades: no screen.
   assert.equal(story(decisions.slice(0, 4)).top, null)
   assert.equal(story([decisions[0], decisions[1], decisions[4]]).top, null)
+})
+
+test('the longest hold: from the first buy to the sale of everything', () => {
+  const decisions = [
+    amounts('buy', at(0, 10), [[WSOL, 1]], [['jup', 100]]),
+    amounts('buy', at(1, 1), [[WSOL, 1]], [['wif', 100]]),
+    // Half of it sold: the hold goes on.
+    amounts('sell', at(1, 10), [['jup', 50]], [[WSOL, 1]]),
+    amounts('sell', at(1, 21), [['wif', 100]], [[WSOL, 1]]),
+    amounts('sell', at(2, 11), [['jup', 49.5]], [[WSOL, 1]]),
+    // A sale without a buy this year says nothing.
+    amounts('sell', at(3, 1), [['bonk', 10]], [[WSOL, 1]]),
+  ]
+  assert.deepEqual(story(decisions).hold, { symbol: 'JUP', days: 60, month: 0, endMonth: 2, held: false })
+})
+
+test('a token that was never sold is still held, unless it no longer trades', () => {
+  const decisions = [amounts('buy', at(2, 1), [[WSOL, 1]], [['jup', 100]]), amounts('buy', at(0, 5), [[WSOL, 1]], [['rug', 100]])]
+  symbols.rug = 'RUG'
+  dead.add('rug')
+  assert.deepEqual(story(decisions).hold, { symbol: 'JUP', days: 283, month: 2, endMonth: 11, held: true })
+  dead.delete('rug')
+  assert.equal(story(decisions).hold?.symbol, 'RUG')
+  // Under one day, a token without a ticker, SOL: no hold.
+  assert.equal(story([amounts('buy', at(0, 5, 10), [[WSOL, 1]], [['jup', 100]]), amounts('sell', at(0, 5, 20), [['jup', 100]], [[WSOL, 1]])]).hold, null)
+  assert.equal(story([amounts('buy', at(0, 5), [[WSOL, 1]], [['nameless', 100]])]).hold, null)
+  assert.equal(story([amounts('base', at(0, 5), [['usdc', 100]], [[WSOL, 1]])]).hold, null)
+})
+
+test('crypto age: the average launch year with the oldest and the youngest token', () => {
+  const year = (value: number, month = 5) => Date.UTC(value, month, 1) / 1000
+  Object.assign(launches, { jup: year(2024), wif: year(2023), bonk: year(2022), rug: year(2026), [WSOL]: year(2020), nameless: year(2021) })
+  const buy = (token: string, day: number) => decision('buy', at(0, day), [[WSOL, 50]], [[token, 50]])
+  const result = story([buy('jup', 1), buy('wif', 2), buy('bonk', 3), buy('rug', 4), buy('nameless', 5), buy('unknown', 6)])
+  // SOL, a token without a ticker and one without a launch date are left out.
+  assert.deepEqual(result.age, { year: 2024, tokens: 4, oldest: { symbol: 'Bonk', year: 2022 }, youngest: { symbol: 'RUG', year: 2026 } })
+  assert.equal(story([buy('jup', 1), buy('wif', 2)]).age, null)
+})
+
+test('still standing: the tokens bought this year that still trade', () => {
+  const buy = (token: string, day: number) => decision('buy', at(0, day), [[WSOL, 50]], [[token, 50]])
+  const decisions = [buy('jup', 1), buy('wif', 2), buy('bonk', 3), buy('rug', 4), buy('nameless', 5), buy('jup', 6), decision('sell', at(0, 7), [['old', 50]], [[WSOL, 50]])]
+  dead.add('rug')
+  dead.add('nameless')
+  assert.deepEqual(story(decisions).standing, { picks: 5, alive: 3 })
+  assert.equal(story(decisions.slice(0, 4)).standing, null)
+  dead.clear()
 })
