@@ -8,6 +8,17 @@
   },
   "scripts": {
     "check:trades": "node --env-file=.env.local scripts/check-wallet-trades.ts",
-    "test": "node --test \"test/**/*.test.ts\""
+    "test": "node --test \"test/**/*.test.ts\"",
+    "dev": "node --env-file=.env.local --watch src/server.ts",
+    "start": "node --env-file-if-exists=.env.local src/server.ts",
+    "check:bot": "node --env-file=.env.local scripts/check-bot-cap.ts"
+  },
+  "dependencies": {
+    "@hono/node-server": "^2.1.11",
+    "hono": "^5.0.0"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.11",
+    "typescript": "^7.0.2"
   }
 }
