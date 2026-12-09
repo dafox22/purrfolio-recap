@@ -95,29 +95,22 @@ Leftovers in build-notes (I follow the newer rule, listed here so nobody is surp
 - So the DNA needs both: coin categories for listed tokens, onchain tags (Cat, Dog, Animal, launchpad) for unlisted ones.
 - `genesis_date` was empty for $JUP, $HNT, $PYTH and $RENDER. Crypto age will mostly run on the oldest pool date.
 
-## Proposed plan
+## Status (9 Dec, end of session 1)
 
-Repo layout: `app/` (Expo app from the template), `backend/` (TypeScript service), `docs/`.
-
-Backend host proposal: one small Node service (Hono + SQLite file for the job queue, token cache and finished recaps) on Fly.io or Railway, about $5 a month. One process, no extra queue or Redis. Alternative: Cloudflare Workers + D1 + Queues (cheaper, more moving parts).
-
-- M0 (day 1): scaffold from the template at `~/purrfolio-recap`, rename the package to a real id, run on the Seeker, backend skeleton, `.env.example`.
-- M1 (day 1 to 2): connect + sign in message with MWA, backend checks the signature, wallet list. Endpoint tests with the real key on a few wallets, report to Foxy.
-- M2 (day 2 to 3): pipeline, cache, job queue, the screen rules as pure functions with tests.
-- M3 (day 3 to 5): screens in flow order with real data, gate and skipped screens, loading and error states.
-- M6 (day 5 to 6): README, release APK, screenshots, demo video plan.
-- If time is left: M4 share sheet and cards, card tilt, pack rip polish.
-
-Cut line proposal for 15 Dec: no push notifications, no music, no 500 wallet test run, no credits screen. Share sheet only if M3 is done by day 5. Screens that cannot be verified with real data (Crypto age, maybe DNA) are skipped by their own rules instead of shipping guesses.
+- M0 done: the template app builds (Gradle, JDK 17 from `~/jdks`) and runs on the Seeker as `app.purrfolio.recap`, connected to mainnet. "Sign in and connect" opens the Seeker wallet sign in sheet (not approved yet, Foxy must approve on the phone).
+- First commit is local only. No GitHub repo yet (ask Foxy before creating or pushing).
+- Run the app: start Metro with `cd mobile && npx expo start --dev-client`, then `adb reverse tcp:8081 tcp:8081` and open the app on the phone.
+- Category research is in `docs/research/dna-categories.md`.
 
 ## Waiting on Foxy
 
-1. Tap Allow on the phone's USB debugging prompt.
-2. Claim the Analyst key (form above) and, when it arrives, paste it into `backend/.env.local` himself (file will be created in M0).
-3. OK for: template `expo-kit-minimal`, repo at `~/purrfolio-recap`, the attribution wording change, the cut line.
-4. Decide: .skr greeting with one RPC (yes or no), how extra wallets are added, backend host.
-5. Confirm the exact submission closing time.
+1. Paste the Coingecko key into `backend/.env.local` (line `COINGECKO_API_KEY=`). Then run `cd backend && npm run check:trades` (about 8 credits). If Solana wallet trades do not work: stop and tell Foxy.
+2. Approve the sign in sheet on the Seeker once, to confirm connect and sign work end to end.
+3. Corner text: the designs say "Data: Coingecko". The approval Foxy got is for "Powered by Coingecko". Keep "Data: Coingecko" in the corner or change it to "Powered by Coingecko"?
+4. DNA order: should Infrastructure sit above DeFi (see `docs/research/dna-categories.md`)? And is an untagged pump.fun coin a memecoin or "Other"?
+5. Website address for the wallet sign in sheet (now `https://mobile.example.com`).
+6. Backend host (proposal: Fly.io, one small Node service with SQLite).
 
-## Next step for a new session
+## Next steps
 
-Read this file and CLAUDE_CODE_PROMPT.md. If Foxy has answered the points above, start M0.
+M1: opener screen with sign in (backend checks the signature), pasted extra wallets up to 10, .skr greeting lookup on the backend. Then M2 (pipeline) once wallet trades are confirmed for Solana.
