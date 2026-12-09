@@ -191,13 +191,26 @@ What it means:
 - Region: Vercel runs functions in US East (iad1), so the Supabase project should be in US East too.
 - Keys: `COINGECKO_API_KEY`, `SESSION_SECRET`, `SIGN_IN_DOMAIN`, the Supabase URL and the Supabase service key, all only in the Vercel project's environment variables.
 
+## Status (9 Dec, session 4)
+
+Decisions by Foxy: short reports only (what is needed from him, nothing else); do not spend Coingecko credits on tests; bot rule a little stricter; the bot screens say how to reach us; the GitHub repo is public from now on; hosting is set up by Claude in a browser where Foxy signs in.
+
+- **Bot rules** (numbers by Claude, `backend/src/trades.ts`): 40 pages (12,000 rows) in one 30 day window, or 25,000 rows in the year. Both bot screens end with "Think this is a mistake? Tell us on X: @purrfolioapp" (opens x.com/purrfolioapp).
+- **Public repo**: https://github.com/dafox22/purrfolio-recap with a README. Before the first push the whole history was searched for keys (none) and Foxy's own .skr name in two comments and this file was replaced by an example name. The old history is kept only on this Mac as the branch `backup-before-publish`. Never push that branch.
+- **Backend ready for Vercel and Supabase** (not deployed yet):
+  - `src/server.ts` exports the app (Vercel finds it there) and still listens on a port for local runs. Routes moved to `src/routes.ts`.
+  - With `SUPABASE_URL` and `SUPABASE_SECRET_KEY` set, everything shared lives in Supabase (`src/supabase.ts`, tables and functions in `backend/supabase/schema.sql`): jobs, the cache (token facts, category lists, the $SOL line, sign in nonces), the Coingecko limit and usage per day. Without them it all lives in memory, as before.
+  - A job is worked on wallet by wallet and every finished wallet is saved. A worker starts no new wallet after 200 s. A running job nobody touched for 30 s is picked up by the next poll. After 8 pick ups it fails.
+  - The shared limit: each function reserves Coingecko calls in blocks of 20 from one counter per minute (450 a minute for all together).
+  - `GET /cron/daily` (Vercel calls it once a day with `CRON_SECRET`): clears old rows, keeps the free Supabase project awake and warns in the log when the month's usage gets high. The usage table is where to look: Vercel keeps logs for one hour only.
+- Checks: backend 50 tests (all with fake data, no credits used), type check clean.
+
 ## Waiting on Foxy
 
-1. Hosting, a yes to each: (a) a GitHub repo for this project (private now, public at submission), (b) a new Vercel project connected to it with root folder `backend`, (c) a new Supabase project in US East. Is one of the 2 free Supabase project slots still open?
+1. Hosting: sign in to Supabase and Vercel in the app's browser pane, then paste three values into the Vercel project's environment variables (Coingecko key, Supabase secret key, session secret). Claude does the rest.
 2. A wallet that uses Jupiter DCA or limit orders, to check who signs their fills.
 3. Wording to confirm (screenshots in `screenshots/`): the wallet list, "Open my Recap", the error lines under the sign in button, the line "trades like a bot, not counted", and "Mittens only sniffs humans." on the several wallets bot screen.
-4. A wallet with about 29,500 trades a year passes the bot cap. Fine, or should there be a second rule?
-5. Bigger Mittens frames (660 px) when there are some.
+4. Bigger Mittens frames (660 px) when there are some.
 
 ## Next steps
 
