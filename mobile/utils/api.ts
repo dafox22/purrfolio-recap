@@ -100,6 +100,17 @@ export interface Story {
   } | null
   // A token bought this year whose holders grew three times or more since the buy.
   early: { symbol: string; month: number; times: number; from: number; to: number; line: number[]; you: number } | null
+  // The type of the wallets and what the year card shows.
+  card: StoryCard | null
+}
+
+export type StoryCard = {
+  type: 'diamond' | 'scout' | 'survivor' | 'hopper' | 'night' | 'zoomies' | 'loaf'
+  // What the line under the card needs, by type.
+  why: { symbol?: string | null; days?: number; from?: number; to?: number; alive?: number; picks?: number; eras?: { group: DnaGroup; quarter: number }[] }
+  tokens: number
+  mostTraded: string | null
+  busiestMonth: number
 }
 
 export type DnaGroup = 'cats' | 'memes' | 'depin' | 'ai' | 'rwa' | 'gaming' | 'infra' | 'defi' | 'majors'

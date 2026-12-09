@@ -1,0 +1,259 @@
+import { DeviceMotion } from 'expo-sensors'
+import { useEffect } from 'react'
+import { StyleSheet, Text, View } from 'react-native'
+import Animated, { useAnimatedStyle, useReducedMotion, useSharedValue, withSpring, withTiming } from 'react-native-reanimated'
+import { DNA_COLORS, DNA_WORDS } from '@/components/recap/dna'
+import { MOODS, topMood } from '@/components/recap/mood-gauge'
+import { Fade, Voice } from '@/components/recap/motion'
+import { useScale } from '@/components/recap/screen'
+import { SoftLight } from '@/components/recap/story-bits'
+import { colors, easeOut, fonts } from '@/constants/theme'
+import type { Story } from '@/utils/api'
+
+// Story screen 9, part 2 (boards F02_TypeA and V02_Type_*, build notes sections 7 and 15): the
+// year card with the type of the wallets as its title. The card tilts with the phone and toward
+// the finger that holds it.
+
+type CardData = NonNullable<Story['card']>
+
+const MONTHS_SHORT = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
+const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December']
+const SEASONS = ['winter', 'spring', 'summer', 'autumn']
+const MAX_TILT = 14
+// The light spot is wider than the card, so its soft edge never shows as a line.
+const LIGHT = 460
+
+// The title in lines: the last line is gold.
+export const TYPE_LINES: Record<CardData['type'], string[]> = {
+  diamond: ['Diamond', 'Paw'],
+  scout: ['Scout'],
+  survivor: ['Survivor', 'Picker'],
+  hopper: ['Narrative', 'Hopper'],
+  night: ['Night', 'Shift Cat'],
+  zoomies: ['Zoomies'],
+  loaf: ['Loaf'],
+}
+
+const number = (value: number) => value.toLocaleString('en-US')
+
+// The line under the card: why this type. Small first letter, no full stop.
+export function whyLine(card: CardData): string {
+  const why = card.why
+  switch (card.type) {
+    case 'diamond':
+      return `you held ${why.symbol ? `$${why.symbol}` : 'one token'} for ${why.days} days and never let go`
+    case 'scout':
+      return `you found $${why.symbol} at ${number(why.from ?? 0)} holders, now it has ${number(why.to ?? 0)}`
+    case 'survivor':
+      return `${why.alive} of your ${why.picks} picks still trade`
+    case 'hopper':
+      return (why.eras ?? []).map((era) => `${DNA_WORDS[era.group].era} in ${SEASONS[era.quarter]}`).join(', ')
+    case 'night':
+      return 'most of your trades happened after 10 PM'
+    case 'zoomies':
+      return 'half of your holds lasted less than 2 days'
+    default:
+      return 'a calm year, loaves know how to wait'
+  }
+}
+
+// The six stats. A stat without data is left out.
+export function cardStats(story: Story): { label: string; value: string; gold?: boolean }[] {
+  const card = story.card
+  if (!card) return []
+  const stats: { label: string; value: string; gold?: boolean }[] = []
+  if (story.activity) stats.push({ label: 'Trades', value: number(story.activity.trades) })
+  stats.push({ label: 'Tokens traded', value: number(card.tokens) })
+  if (card.mostTraded) stats.push({ label: 'Most traded', value: `$${card.mostTraded}`, gold: true })
+  // The mood of the most active days, the same as on screen 2. Without that screen: the hold.
+  if (story.activity?.moodDays) {
+    const word = MOODS[topMood(story.activity.moodDays)].word
+    stats.push({ label: 'Most active on', value: `${word.slice(0, 1)}${word.slice(1).toLowerCase()} days` })
+  } else if (story.hold) stats.push({ label: 'Longest hold', value: `${story.hold.days} ${story.hold.days === 1 ? 'day' : 'days'}` })
+  else if (story.activity) stats.push({ label: 'Active days', value: number(story.activity.activeDays) })
+  if (story.first) stats.push({ label: 'First trade', value: `${MONTHS_SHORT[story.first.month]} ${story.first.day}` })
+  stats.push({ label: 'Busiest month', value: MONTHS[card.busiestMonth] })
+  return stats
+}
+
+// The card itself, also drawn for the share image.
+export function CardFace({ story, scale }: { story: Story; scale: number }) {
+  const card = story.card
+  if (!card) return null
+  const lines = TYPE_LINES[card.type]
+  const dna = story.dna
+  const pieces = dna
+    ? [
+        ...dna.groups.map((share, index) => ({ word: DNA_WORDS[share.group].disc, trades: share.trades, color: DNA_COLORS[index], ink: index === 2 ? colors.milk : colors.ink })),
+        ...(dna.other > 0 ? [{ word: 'Other', trades: dna.other, color: 'rgba(255,248,231,0.16)', ink: colors.muted }] : []),
+      ]
+    : []
+  return (
+    <View style={[styles.card, { borderRadius: 28 * scale, paddingVertical: 22 * scale, paddingHorizontal: 20 * scale }]}>
+      <View accessible accessibilityRole="header" accessibilityLabel={lines.join(' ')}>
+        {lines.map((line, index) => (
+          <Text
+            key={line}
+            numberOfLines={1}
+            adjustsFontSizeToFit
+            style={[styles.title, { fontSize: 52 * scale, lineHeight: 56 * scale, marginVertical: -5.5 * scale, letterSpacing: -2.6 * scale, color: index === lines.length - 1 ? colors.gold : colors.milk }]}
+          >
+            {line}
+          </Text>
+        ))}
+      </View>
+      {dna ? (
+        <>
+          <Text style={[styles.label, { color: colors.muted, marginTop: 18 * scale, marginBottom: 8 * scale }]}>2026 DNA</Text>
+          <View accessible accessibilityRole="image" accessibilityLabel={`2026 DNA: mostly ${pieces.map((piece) => piece.word).join(', then ')}`} style={[styles.pill, { height: 34 * scale, borderRadius: 17 * scale }]}>
+            {pieces.map((piece) => (
+              // The width follows the share, but the word always fits.
+              <View key={piece.word} style={[styles.piece, { flexGrow: piece.trades, backgroundColor: piece.color }]}>
+                <Text numberOfLines={1} style={[styles.pieceText, { fontSize: 13 * scale, color: piece.ink }]}>
+                  {piece.word}
+                </Text>
+              </View>
+            ))}
+          </View>
+        </>
+      ) : null}
+      <View style={[styles.rule, { marginVertical: 18 * scale }]} />
+      <View style={[styles.stats, { rowGap: 16 * scale }]}>
+        {cardStats(story).map((stat) => (
+          <View key={stat.label} style={styles.stat}>
+            <Text style={[styles.label, { color: colors.quiet, marginBottom: 4 * scale }]}>{stat.label}</Text>
+            <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.6} style={[styles.value, { fontSize: 25 * scale, lineHeight: 30 * scale, color: stat.gold ? colors.gold : colors.milk }]}>
+              {stat.value}
+            </Text>
+          </View>
+        ))}
+      </View>
+    </View>
+  )
+}
+
+const clamp = (value: number) => Math.max(-MAX_TILT, Math.min(MAX_TILT, value))
+const toDegrees = (radians: number) => (radians * 180) / Math.PI
+const popFrames = { from: { opacity: 0, transform: [{ scale: 0.6 }] }, to: { opacity: 1, transform: [{ scale: 1 }] } }
+// The slow sway when no sensor moves the card.
+const idleFrames = {
+  '0%': { transform: [{ perspective: 900 }, { rotateX: '0deg' }, { rotateY: '0deg' }] },
+  '25%': { transform: [{ perspective: 900 }, { rotateX: '4deg' }, { rotateY: '-6deg' }] },
+  '50%': { transform: [{ perspective: 900 }, { rotateX: '-1deg' }, { rotateY: '2deg' }] },
+  '75%': { transform: [{ perspective: 900 }, { rotateX: '-3deg' }, { rotateY: '6deg' }] },
+  '100%': { transform: [{ perspective: 900 }, { rotateX: '0deg' }, { rotateY: '0deg' }] },
+}
+
+export function YearCard({ story }: { story: Story }) {
+  const scale = useScale()
+  const still = useReducedMotion()
+  const rx = useSharedValue(0)
+  const ry = useSharedValue(0)
+  const live = useSharedValue(0)
+  const held = useSharedValue(false)
+
+  // The card follows the phone: about half a degree of card per degree of phone, from the angle
+  // the phone had when the card appeared.
+  useEffect(() => {
+    if (still) return
+    let base: { beta: number; gamma: number } | null = null
+    let subscription: { remove: () => void } | null = null
+    let gone = false
+    DeviceMotion.isAvailableAsync()
+      .then((available) => {
+        if (!available || gone) return
+        DeviceMotion.setUpdateInterval(50)
+        subscription = DeviceMotion.addListener((motion) => {
+          const rotation = motion.rotation
+          if (!rotation || held.get()) return
+          const beta = toDegrees(rotation.beta)
+          const gamma = toDegrees(rotation.gamma)
+          if (!base) base = { beta, gamma }
+          live.set(1)
+          rx.set(withTiming(clamp(-(beta - base.beta) * 0.45), { duration: 120 }))
+          ry.set(withTiming(clamp((gamma - base.gamma) * 0.55), { duration: 120 }))
+        })
+      })
+      .catch(() => {})
+    return () => {
+      gone = true
+      subscription?.remove()
+    }
+  }, [held, live, rx, ry, still])
+
+  const tilt = useAnimatedStyle(() => ({ transform: [{ perspective: 900 }, { rotateX: `${rx.value}deg` }, { rotateY: `${ry.value}deg` }] }))
+  // A soft light moves over the card with the tilt.
+  const light = useAnimatedStyle(() => ({ opacity: 0.1 + live.value * 0.08, transform: [{ translateX: ry.value * 9 }, { translateY: -rx.value * 9 }] }))
+
+  // The finger: the card tilts toward the touch point and springs back on release.
+  const size = useSharedValue({ width: 1, height: 1 })
+  const lean = (x: number, y: number) => {
+    rx.set(withTiming(-(y / size.get().height - 0.5) * 18, { duration: 80 }))
+    ry.set(withTiming((x / size.get().width - 0.5) * 22, { duration: 80 }))
+  }
+  const release = () => {
+    held.set(false)
+    rx.set(withSpring(0))
+    ry.set(withSpring(0))
+  }
+
+  if (!story.card) return null
+  return (
+    <>
+      <Voice text="my 2026 on Solana" size={36} delay={100} style={{ marginTop: 34 }} />
+      <Animated.View style={[{ marginTop: 18 }, !still && { animationName: popFrames, animationDuration: '550ms', animationTimingFunction: easeOut, animationFillMode: 'both' }]}>
+        {/* Without a sensor the card sways slowly by itself. */}
+        <Animated.View style={!still && { animationName: idleFrames, animationDuration: '7000ms', animationDelay: '1200ms', animationTimingFunction: 'ease-in-out', animationIterationCount: 'infinite' }}>
+          <Animated.View
+            style={tilt}
+            onLayout={(event) => {
+              size.set({ width: event.nativeEvent.layout.width, height: event.nativeEvent.layout.height })
+            }}
+            // A drag on the card tilts it and is not a swipe to the next screen.
+            onStartShouldSetResponder={() => true}
+            onResponderTerminationRequest={() => false}
+            onResponderGrant={(event) => {
+              held.set(true)
+              lean(event.nativeEvent.locationX, event.nativeEvent.locationY)
+            }}
+            onResponderMove={(event) => lean(event.nativeEvent.locationX, event.nativeEvent.locationY)}
+            onResponderRelease={release}
+            onResponderTerminate={release}
+          >
+            <CardFace story={story} scale={scale} />
+            <View pointerEvents="none" style={[StyleSheet.absoluteFill, { borderRadius: 28 * scale, overflow: 'hidden' }]}>
+              <Animated.View style={[styles.light, light]}>
+                <SoftLight
+                  id="cardLight"
+                  size={LIGHT * scale}
+                  stops={[
+                    { at: 0, color: colors.milk, opacity: 1 },
+                    { at: 0.58, color: colors.milk, opacity: 0 },
+                  ]}
+                />
+              </Animated.View>
+            </View>
+          </Animated.View>
+        </Animated.View>
+      </Animated.View>
+      <Fade delay={900} style={{ marginTop: 20, marginHorizontal: 12 }}>
+        <Text style={styles.why}>{whyLine(story.card)}</Text>
+      </Fade>
+    </>
+  )
+}
+
+const styles = StyleSheet.create({
+  card: { backgroundColor: '#241E30', borderWidth: 1.5, borderColor: 'rgba(255,200,87,0.55)', boxShadow: '0 30px 60px rgba(0,0,0,0.45)' },
+  title: { fontFamily: fonts.black, textTransform: 'uppercase', includeFontPadding: false },
+  label: { fontFamily: fonts.bold, fontSize: 11, letterSpacing: 1.1, textTransform: 'uppercase' },
+  pill: { flexDirection: 'row', overflow: 'hidden', gap: 2 },
+  piece: { flexShrink: 0, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 10 },
+  pieceText: { fontFamily: fonts.bold },
+  rule: { height: 1, backgroundColor: 'rgba(255,248,231,0.16)' },
+  stats: { flexDirection: 'row', flexWrap: 'wrap' },
+  stat: { width: '50%', paddingRight: 12 },
+  value: { fontFamily: fonts.black, letterSpacing: -0.9, includeFontPadding: false },
+  light: { position: 'absolute', left: -60, top: -80 },
+  why: { fontFamily: fonts.serif, fontSize: 23, lineHeight: 26.5, textAlign: 'center', color: colors.milk },
+})

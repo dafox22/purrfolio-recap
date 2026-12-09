@@ -2,6 +2,7 @@ import { PropsWithChildren, useEffect, useState } from 'react'
 import { StyleProp, StyleSheet, Text, TextStyle, View, ViewStyle } from 'react-native'
 import Animated, { useReducedMotion } from 'react-native-reanimated'
 import { Fade } from '@/components/recap/motion'
+import Svg, { Circle, Defs, RadialGradient, Stop } from 'react-native-svg'
 import { colors, easeOut, fonts } from '@/constants/theme'
 
 // Small pieces the story screens share.
@@ -110,6 +111,23 @@ export function Disc({ size, label, children }: PropsWithChildren<{ size: number
 // The small capital words on a disc and over a chart.
 export function DiscLabel({ text, style }: { text: string; style?: StyleProp<TextStyle> }) {
   return <Text style={[styles.discLabel, style]}>{text}</Text>
+}
+
+// A round patch of light that fades out to nothing at its edge. `stops` are the colour and its
+// strength from the middle outwards.
+export function SoftLight({ size, stops, id }: { size: number; stops: { at: number; color: string; opacity: number }[]; id: string }) {
+  return (
+    <Svg width={size} height={size} viewBox="0 0 100 100">
+      <Defs>
+        <RadialGradient id={id} cx="50" cy="50" r="50" gradientUnits="userSpaceOnUse">
+          {stops.map((stop) => (
+            <Stop key={stop.at} offset={stop.at} stopColor={stop.color} stopOpacity={stop.opacity} />
+          ))}
+        </RadialGradient>
+      </Defs>
+      <Circle cx={50} cy={50} r={50} fill={`url(#${id})`} />
+    </Svg>
+  )
 }
 
 // The milk serif words next to the giant number, like "days" or "of your active days".
