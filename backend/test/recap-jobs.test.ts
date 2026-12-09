@@ -306,7 +306,7 @@ test('without the mood chart the recap is still ready, and too little data has n
 test('a recap stored with an older story is computed again', async () => {
   const trades = Array.from({ length: 12 }, (_, i) => ({ wallet: WALLET, time: jan(1 + (i % 6)), tx: `tx${i}`, from: 'usdc', to: 'jup' }))
   const { job, jobs, store } = await run(trades)
-  await store.update(job.id, { story: { version: STORY_VERSION - 1, first: null, activity: null, top: null, hold: null, age: null, dna: null, early: null, standing: null } })
+  await store.update(job.id, { story: { version: STORY_VERSION - 1, first: null, activity: null, top: null, hold: null, age: null, dna: null, early: null, standing: null, card: null } })
   const again = await jobs.start(WALLET, [WALLET], 'UTC')
   assert.notEqual(again.id, job.id)
   await jobs.idle()

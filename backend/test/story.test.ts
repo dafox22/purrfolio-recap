@@ -18,8 +18,8 @@ const at = (month: number, day: number, hour = 12, minute = 0) => Date.UTC(2026,
 const dead = new Set<string>()
 const launches: Record<string, number> = {}
 const NOW = Date.UTC(2026, 11, 9, 12) / 1000
-const story = (decisions: Decision[], timeZone = 'UTC', moods = {}) =>
-  buildStory({ year: 2026, decisions, timeZone, symbolOf, kindOf, moods, now: NOW, aliveOf: (token) => !dead.has(token), launchOf: (token) => launches[token] ?? null })
+const base = (decisions: Decision[], timeZone = 'UTC', moods = {}) => ({ year: 2026, decisions, timeZone, symbolOf, kindOf, moods, now: NOW, aliveOf: (token: string) => !dead.has(token), launchOf: (token: string) => launches[token] ?? null })
+const story = (decisions: Decision[], timeZone = 'UTC', moods = {}) => buildStory(base(decisions, timeZone, moods))
 // A trade with token amounts, for the holds.
 const amounts = (type: DecisionType, time: number, sold: [string, number][], bought: [string, number][]): Decision => {
   const legs = (items: [string, number][]) => items.map(([token, amount]) => ({ token, amount, usd: 50 }))
@@ -209,4 +209,74 @@ test('still standing: the tokens bought this year that still trade', () => {
   assert.deepEqual(story(decisions).standing, { picks: 5, alive: 3 })
   assert.equal(story(decisions.slice(0, 4)).standing, null)
   dead.clear()
+})
+
+test('the card: tokens traded, the most traded token, the busiest month; no rule met is a Loaf', () => {
+  const buy = (token: string, month: number, day: number) => decision('buy', at(month, day), [[WSOL, 50]], [[token, 50]])
+  // A token that no longer trades has no open hold, so nothing here is a long hold.
+  dead.add('jup')
+  const card = story([buy('jup', 0, 1), buy('wif', 2, 2), buy('jup', 2, 3), buy('nameless', 2, 4), buy('jup', 5, 5)]).card!
+  dead.clear()
+  assert.equal(card.type, 'loaf')
+  assert.deepEqual(card.why, {})
+  assert.equal(card.tokens, 3)
+  assert.equal(card.mostTraded, 'JUP')
+  assert.equal(card.busiestMonth, 2)
+  assert.equal(story([]).card, null)
+})
+
+test('Diamond Paw: a long hold of a living token the wallet kept working with', () => {
+  const held = [amounts('buy', at(0, 5), [[WSOL, 1]], [['jup', 100]]), amounts('buy', at(3, 5), [[WSOL, 1]], [['jup', 50]])]
+  const card = story(held).card!
+  assert.equal(card.type, 'diamond')
+  assert.deepEqual(card.why, { symbol: 'JUP', days: 338 })
+  // A forgotten bag (one buy, nothing since) is not a real hold.
+  assert.equal(story(held.slice(0, 1)).card!.type, 'loaf')
+  // Under 1,000 holders the token is not named.
+  const quiet = buildStory({ ...base(held), holdersOf: () => ({ today: 300, chart: [] }) }).card!
+  assert.deepEqual(quiet.why, { symbol: null, days: 338 })
+  assert.equal(quiet.mostTraded, null)
+})
+
+test('Night Shift Cat and Zoomies: late trades, and holds under two days', () => {
+  const night = Array.from({ length: 6 }, (_, i) => decision('buy', at(0, 1 + i, i < 4 ? 23 : 12), [[WSOL, 50]], [['jup', 50]]))
+  dead.add('jup')
+  assert.equal(story(night).card!.type, 'night')
+  // The same trades are afternoon trades on a phone in New York.
+  assert.equal(story(night, 'America/New_York').card!.type, 'loaf')
+  dead.clear()
+
+  const flips = ['jup', 'wif', 'bonk', 'rug'].flatMap((token, i) => [amounts('buy', at(1, 1 + 3 * i, 12), [[WSOL, 1]], [[token, 100]]), amounts('sell', at(1, 1 + 3 * i, 18), [[token, 100]], [[WSOL, 1]])])
+  assert.equal(story(flips).card!.type, 'zoomies')
+  // Three holds are too few to call it.
+  assert.equal(story(flips.slice(0, 6)).card!.type, 'loaf')
+})
+
+test('Survivor Picker and Scout come from the standing and early data; the strongest fit wins', () => {
+  const tokens = ['jup', 'wif', 'bonk', 'rug', 't5', 't6', 't7', 't8']
+  const picks = tokens.map((token, i) => decision('buy', at(4, 1 + i), [[WSOL, 50]], [[token, 50]]))
+  dead.add('t8')
+  const survivor = story(picks).card!
+  assert.equal(survivor.type, 'survivor')
+  assert.deepEqual(survivor.why, { alive: 7, picks: 8 })
+  dead.clear()
+
+  // The holders of every token grew 20 times since the buy: a score of 2 beats the survivors.
+  const chart: [number, number][] = [[at(4, 1) - 86400, 500], [at(4, 20), 4000]]
+  const scout = buildStory({ ...base(picks), holdersOf: () => ({ today: 10_000, chart }) }).card!
+  assert.equal(scout.type, 'scout')
+  assert.deepEqual(scout.why, { symbol: 'JUP', from: 500, to: 10_000 })
+})
+
+test('Narrative Hopper: three eras in one year', () => {
+  const groups: Record<string, 'memes' | 'ai' | 'depin' | 'defi'> = { wif: 'memes', bonk: 'memes', rug: 'ai', t5: 'depin', jup: 'defi' }
+  const run = (token: string, month: number) => Array.from({ length: 4 }, (_, i) => decision('buy', at(month, 1 + i), [[WSOL, 50]], [[token, 50]]))
+  const decisions = [...run('wif', 0), ...run('bonk', 1), ...run('rug', 4), ...run('t5', 7), decision('buy', at(7, 20), [[WSOL, 50]], [['jup', 50]])]
+  symbols.t5 = 'T5'
+  // Without long holds in the way: none of these tokens still trades.
+  for (const token of Object.keys(groups)) dead.add(token)
+  const card = buildStory({ ...base(decisions), groupOf: (token) => groups[token] ?? 'other' }).card!
+  dead.clear()
+  assert.equal(card.type, 'hopper')
+  assert.deepEqual(card.why.eras, [{ group: 'memes', quarter: 0 }, { group: 'ai', quarter: 1 }, { group: 'depin', quarter: 2 }])
 })

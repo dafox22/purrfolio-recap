@@ -3,11 +3,11 @@
 // Built so far: screen 1 (the first trade of the year), screen 2 (days, busiest day, mood) and
 // screen 3 (the most traded tokens), screen 4 (the longest hold), screen 5 (crypto age) and
 // screen 8 (still standing), with screen 6 (the DNA, src/story-dna.ts) and screen 7 (you were
-// early, src/story-early.ts).
+// early, src/story-early.ts) and screen 9 (the type and the year card).
 // A screen that has too little behind it is left out by the rules of build notes section 12.
 
 import type { DnaResult } from './dna.ts'
-import { buildDna, type Dna, type DnaTrade } from './story-dna.ts'
+import { buildDna, type Dna, type DnaEra, type DnaTrade } from './story-dna.ts'
 import { buildEarly, type Early } from './story-early.ts'
 import type { HolderPoint } from './token-info.ts'
 import type { Decision, Leg, TokenKind } from './decisions.ts'
@@ -16,7 +16,7 @@ import { SOL_MINTS } from './tokens.ts'
 
 // Raised whenever the story gains or changes a field, so a stored recap of an older shape is
 // computed again instead of being shown with holes.
-export const STORY_VERSION = 5
+export const STORY_VERSION = 6
 
 export interface FirstTrade {
   // The ticker without the "$". The app adds it.
@@ -117,6 +117,42 @@ export interface Standing {
   alive: number
 }
 
+// Screen 9: the type of the wallets, the title of the year card (build notes, section 15).
+export type TypeName = 'diamond' | 'scout' | 'survivor' | 'hopper' | 'night' | 'zoomies' | 'loaf'
+
+export interface Card {
+  type: TypeName
+  // What the line under the card says, by type. A token is named only when 1,000 or more wallets
+  // hold it (the share card rule).
+  why: {
+    symbol?: string | null
+    days?: number
+    from?: number
+    to?: number
+    alive?: number
+    picks?: number
+    eras?: DnaEra[]
+  }
+  // Different tokens traded this year, SOL and dollars left out.
+  tokens: number
+  mostTraded: string | null
+  // The month with the most trades, 0 is January.
+  busiestMonth: number
+}
+
+// The lines of the six type rules. A score is the wallet's value divided by its line.
+const DIAMOND_DAYS = 180
+const SCOUT_GROWTH = 10
+const SURVIVOR_SHARE = 0.5
+const SURVIVOR_MIN_PICKS = 8
+const HOPPER_ERAS = 3
+const NIGHT_SHARE = 0.5
+const ZOOMIES_SHARE = 0.5
+const ZOOMIES_MIN_HOLDS = 4
+const SHORT_HOLD_SECONDS = 2 * 24 * 60 * 60
+const SCORE_CAP = 2.5
+const NAMEABLE_HOLDERS = 1000
+
 export const MIN_HOLD_DAYS = 1
 export const MIN_AGE_TOKENS = 3
 export const MIN_PICKS = 5
@@ -133,6 +169,7 @@ export interface Story {
   dna: Dna | null
   early: Early | null
   standing: Standing | null
+  card: Card | null
 }
 
 export interface StoryInput {
@@ -307,10 +344,18 @@ function dayIndex(seconds: number, year: number, timeZone: string): number {
   return Math.round((Date.UTC(year, local.month, local.day) - Date.UTC(year, 0, 1)) / DAY_MS)
 }
 
-// Screen 3: which tokens the wallets traded most. A trade counts once for every token in it.
-function topTokens(input: StoryInput): TopTokens | null {
+interface Ranked {
+  token: string
+  symbol: string
+  trades: number
+  first: number
+  days: number[]
+}
+
+// The tokens of the year by trades. A trade counts once for every token in it.
+function rankTokens(input: StoryInput): Ranked[] {
   const length = Math.round((Date.UTC(input.year + 1, 0, 1) - Date.UTC(input.year, 0, 1)) / DAY_MS)
-  const seen = new Map<string, { symbol: string; trades: number; first: number; days: number[] }>()
+  const seen = new Map<string, Ranked>()
   for (const decision of input.decisions) {
     const index = dayIndex(decision.time, input.year, input.timeZone)
     if (index < 0) continue
@@ -321,37 +366,47 @@ function topTokens(input: StoryInput): TopTokens | null {
       const symbol = cleanSymbol(input.symbolOf(token))
       if (!symbol) continue
       let entry = seen.get(token)
-      if (!entry) seen.set(token, (entry = { symbol, trades: 0, first: decision.time, days: new Array(length).fill(0) }))
+      if (!entry) seen.set(token, (entry = { token, symbol, trades: 0, first: decision.time, days: new Array(length).fill(0) }))
       entry.trades++
       entry.days[index]++
     }
   }
   // Most trades first; with equal trades the token that was traded first.
-  const ranked = [...seen.values()].sort((a, b) => b.trades - a.trades || a.first - b.first)
+  return [...seen.values()].sort((a, b) => b.trades - a.trades || a.first - b.first)
+}
+
+// Screen 3: which tokens the wallets traded most.
+function topTokens(ranked: Ranked[]): TopTokens | null {
   if (ranked.length < MIN_TOP_TOKENS || ranked[0].trades < MIN_TOP_TRADES) return null
   return { tokens: ranked.slice(0, TOP_LIST).map(({ symbol, trades }) => ({ symbol, trades })), days: ranked[0].days }
 }
 
-// Screen 4: the longest stretch between a first buy and the sale of everything, per token over all
-// connected wallets. Only what the trades of this year show: a buy before this year, a transfer
-// or a sale under the dust limit is not seen.
-function longestHold(input: StoryInput): Hold | null {
-  const yearEnd = Date.UTC(input.year + 1, 0, 1) / 1000
-  const end = Math.min(input.now, yearEnd)
-  const open = new Map<string, { start: number; amount: number; peak: number }>()
-  let best: { token: string; start: number; end: number; held: boolean } | null = null
-  const consider = (token: string, start: number, until: number, held: boolean) => {
-    if (!cleanSymbol(input.symbolOf(token))) return
-    if (!best || until - start > best.end - best.start) best = { token, start, end: until, held }
-  }
+interface Span {
+  token: string
+  start: number
+  end: number
+  // True when the trades show no full sale.
+  held: boolean
+  // How often the wallets bought more or sold a part while holding.
+  moves: number
+}
+
+// Every stretch between a first buy and the sale of everything, per token over all connected
+// wallets. Only what the trades of this year show: a buy before this year, a transfer or a sale
+// under the dust limit is not seen.
+function holdSpans(input: StoryInput): Span[] {
+  const end = Math.min(input.now, Date.UTC(input.year + 1, 0, 1) / 1000)
+  const open = new Map<string, { start: number; amount: number; peak: number; moves: number }>()
+  const spans: Span[] = []
   for (const decision of input.decisions) {
     for (const leg of decision.bought) {
       if (input.kindOf(leg.token) !== 'token' || !(leg.amount > 0)) continue
       const position = open.get(leg.token)
-      if (!position) open.set(leg.token, { start: decision.time, amount: leg.amount, peak: leg.amount })
+      if (!position) open.set(leg.token, { start: decision.time, amount: leg.amount, peak: leg.amount, moves: 0 })
       else {
         position.amount += leg.amount
         position.peak = Math.max(position.peak, position.amount)
+        position.moves++
       }
     }
     for (const leg of decision.sold) {
@@ -359,21 +414,27 @@ function longestHold(input: StoryInput): Hold | null {
       if (!position) continue
       position.amount -= leg.amount
       if (position.amount <= position.peak * SOLD_OUT_SHARE) {
-        consider(leg.token, position.start, decision.time, false)
+        spans.push({ token: leg.token, start: position.start, end: decision.time, held: false, moves: position.moves })
         open.delete(leg.token)
-      }
+      } else position.moves++
     }
   }
   // Still held. A token that no longer trades is left out: nobody can tell when that hold ended.
-  for (const [token, position] of open) if (input.aliveOf(token)) consider(token, position.start, end, true)
+  for (const [token, position] of open) if (input.aliveOf(token)) spans.push({ token, start: position.start, end, held: true, moves: position.moves })
+  return spans
+}
 
-  const found = best as { token: string; start: number; end: number; held: boolean } | null
-  if (!found) return null
-  const days = Math.floor((found.end - found.start) / (DAY_MS / 1000))
-  if (days < MIN_HOLD_DAYS) return null
+const longest = (spans: Span[]): Span | null => spans.reduce<Span | null>((best, span) => (!best || span.end - span.start > best.end - best.start ? span : best), null)
+const daysOf = (span: Span) => Math.floor((span.end - span.start) / (DAY_MS / 1000))
+
+// Screen 4: the longest hold of a token that has a ticker.
+function longestHold(input: StoryInput, spans: Span[]): Hold | null {
+  const found = longest(spans.filter((span) => cleanSymbol(input.symbolOf(span.token))))
+  if (!found || daysOf(found) < MIN_HOLD_DAYS) return null
+  const yearEnd = Date.UTC(input.year + 1, 0, 1) / 1000
   return {
     symbol: cleanSymbol(input.symbolOf(found.token))!,
-    days,
+    days: daysOf(found),
     month: localTime(found.start, input.timeZone).month,
     // The last second of the year is still December.
     endMonth: localTime(Math.min(found.end, yearEnd - 1), input.timeZone).month,
@@ -460,16 +521,91 @@ function early(input: StoryInput): Early | null {
   return buildEarly(candidates, input.now)
 }
 
+// Screen 9: the strongest fit of the six rules wins, Loaf catches everyone else.
+function card(input: StoryInput, parts: { ranked: Ranked[]; spans: Span[]; dna: Dna | null; early: Early | null; standing: Standing | null }): Card | null {
+  const months: number[] = new Array(12).fill(0)
+  let trades = 0
+  let night = 0
+  for (const decision of input.decisions) {
+    const local = localTime(decision.time, input.timeZone)
+    if (local.year !== input.year) continue
+    trades++
+    months[local.month]++
+    if (local.hour >= 22 || local.hour < 4) night++
+  }
+  if (trades === 0) return null
+
+  // A token is named only when enough wallets hold it. Without holder numbers every ticker passes.
+  const nameable = (token: string) => !input.holdersOf || (input.holdersOf(token).today ?? 0) >= NAMEABLE_HOLDERS
+
+  // 1 Diamond Paw: a real hold. No wrapped majors, the token still trades, and the wallets did
+  // something with it on the way, so a forgotten bag does not count.
+  const real = longest(parts.spans.filter((span) => input.aliveOf(span.token) && span.moves > 0 && input.groupOf?.(span.token) !== 'majors'))
+  // 6 Zoomies: a hold that is still open and younger than two days says nothing yet.
+  const judged = parts.spans.filter((span) => !span.held || span.end - span.start >= SHORT_HOLD_SECONDS)
+  const short = judged.filter((span) => span.end - span.start < SHORT_HOLD_SECONDS).length
+  const eras = parts.dna?.eras ?? []
+  const standing = parts.standing
+
+  const scores: [TypeName, number][] = [
+    ['diamond', real ? daysOf(real) / DIAMOND_DAYS : 0],
+    ['scout', parts.early ? parts.early.times / SCOUT_GROWTH : 0],
+    ['survivor', standing && standing.picks >= SURVIVOR_MIN_PICKS ? standing.alive / standing.picks / SURVIVOR_SHARE : 0],
+    ['hopper', eras.length / HOPPER_ERAS],
+    ['night', night / trades / NIGHT_SHARE],
+    ['zoomies', judged.length >= ZOOMIES_MIN_HOLDS ? short / judged.length / ZOOMIES_SHARE : 0],
+  ]
+  let type: TypeName = 'loaf'
+  let best = 0
+  // A tie goes to the rule that comes first.
+  for (const [name, score] of scores) {
+    const capped = Math.min(SCORE_CAP, score)
+    if (capped >= 1 && capped > best) {
+      type = name
+      best = capped
+    }
+  }
+
+  const why: Card['why'] = {}
+  if (type === 'diamond' && real) {
+    why.symbol = nameable(real.token) ? cleanSymbol(input.symbolOf(real.token)) : null
+    why.days = daysOf(real)
+  } else if (type === 'scout' && parts.early) {
+    why.symbol = parts.early.symbol
+    why.from = parts.early.from
+    why.to = parts.early.to
+  } else if (type === 'survivor' && standing) {
+    why.alive = standing.alive
+    why.picks = standing.picks
+  } else if (type === 'hopper') {
+    why.eras = eras.slice(0, 3)
+  }
+
+  let busiestMonth = 0
+  for (let month = 1; month < 12; month++) if (months[month] > months[busiestMonth]) busiestMonth = month
+  return {
+    type,
+    why,
+    tokens: tradedTokens(input, 'any').length,
+    mostTraded: parts.ranked.find((entry) => nameable(entry.token))?.symbol ?? null,
+    busiestMonth,
+  }
+}
+
 export function buildStory(input: StoryInput): Story {
+  const ranked = rankTokens(input)
+  const spans = holdSpans(input)
+  const parts = { ranked, spans, dna: dna(input), early: early(input), standing: standing(input) }
   return {
     version: STORY_VERSION,
     first: firstTrade(input),
     activity: activity(input),
-    top: topTokens(input),
-    hold: longestHold(input),
+    top: topTokens(ranked),
+    hold: longestHold(input, spans),
     age: age(input),
-    dna: dna(input),
-    early: early(input),
-    standing: standing(input),
+    dna: parts.dna,
+    early: parts.early,
+    standing: parts.standing,
+    card: card(input, parts),
   }
 }
