@@ -1,9 +1,11 @@
 // The recap is computed on the server as a job in a queue. The phone only shows the job's state.
-// Built so far: read the trades of every wallet, the bot cap and the "Not much data" gate.
-// Jobs live in memory for now; the shared cache and stored recaps come with the full pipeline.
+// Built so far: read the trades of every wallet, the bot cap, token facts, decisions and the
+// "Not much data" gate. Jobs live in memory for now; stored recaps come with the hosted version.
 
 import { randomBytes } from 'node:crypto'
 import type { Coingecko } from './coingecko.ts'
+import { toDecisions, type Decision } from './decisions.ts'
+import { kindFinder, type TokenFacts, type Tokens } from './tokens.ts'
 import { BotCapError, fetchWalletYear, type Trade } from './trades.ts'
 
 export const RECAP_YEAR = 2026
@@ -24,14 +26,19 @@ export interface Job {
   createdAt: number
   calls: number
   // Filled when the status is ready or not_enough_data.
+  // trades: decisions of the year (dust, staking moves and stable swaps left out, a DCA is one).
+  // activeDays: days with a decision, in the phone's time zone.
   summary?: { trades: number; activeDays: number }
   // Filled when the status is bot: the wallet that hit the cap.
   botWallet?: string
-  trades?: Trade[]
+  rows?: number
+  decisions?: Decision[]
+  tokens?: Map<string, TokenFacts>
 }
 
 export interface RecapJobsOptions {
   coingecko: Coingecko
+  tokens: Tokens
   now?: () => number
   maxRunning?: number
   log?: (line: string) => void
@@ -39,6 +46,7 @@ export interface RecapJobsOptions {
 
 export class RecapJobs {
   private coingecko: Coingecko
+  private tokens: Tokens
   private now: () => number
   private maxRunning: number
   private log: (line: string) => void
@@ -51,6 +59,7 @@ export class RecapJobs {
 
   constructor(options: RecapJobsOptions) {
     this.coingecko = options.coingecko
+    this.tokens = options.tokens
     this.now = options.now ?? Date.now
     this.maxRunning = options.maxRunning ?? 2
     this.log = options.log ?? ((line) => console.log(line))
@@ -112,11 +121,21 @@ export class RecapJobs {
           throw error
         }
       }
-      all.sort((a, b) => a.time - b.time)
-      const summary = { trades: new Set(all.map((trade) => trade.txHash)).size, activeDays: countDays(all, job.timeZone) }
-      job.summary = summary
-      job.trades = all
-      job.status = summary.trades < MIN_TRADES || summary.activeDays < MIN_ACTIVE_DAYS ? 'not_enough_data' : 'ready'
+      job.rows = all.length
+      // Too few transactions can never pass the gate: stop before spending calls on tokens.
+      const transactions = new Set(all.map((trade) => `${trade.wallet}|${trade.txHash}`)).size
+      if (transactions < MIN_TRADES) {
+        job.summary = { trades: transactions, activeDays: countDays(all, job.timeZone) }
+        job.status = 'not_enough_data'
+      } else {
+        const addresses = [...new Set(all.flatMap((trade) => [trade.fromToken, trade.toToken]))]
+        const [facts, kinds] = await Promise.all([this.tokens.facts(addresses, job), this.tokens.kinds(job)])
+        const decisions = toDecisions(all, kindFinder(facts, kinds))
+        job.summary = { trades: decisions.length, activeDays: countDays(decisions, job.timeZone) }
+        job.decisions = decisions
+        job.tokens = facts
+        job.status = job.summary.trades < MIN_TRADES || job.summary.activeDays < MIN_ACTIVE_DAYS ? 'not_enough_data' : 'ready'
+      }
     } catch (error) {
       job.status = error instanceof BotCapError ? 'bot' : 'failed'
       if (job.status === 'failed') this.log(`recap failed: ${error instanceof Error ? error.message : 'unknown error'}`)
@@ -126,7 +145,7 @@ export class RecapJobs {
       this.stats.botCapHits++
       this.log(`bot cap hit: ${this.stats.botCapHits} of ${this.stats.finished} recaps so far`)
     }
-    this.log(`recap ${job.status}: wallets=${job.wallets.length} calls=${job.calls} rows=${job.trades?.length ?? 0} ms=${this.now() - started}`)
+    this.log(`recap ${job.status}: wallets=${job.wallets.length} calls=${job.calls} rows=${job.rows ?? 0} decisions=${job.decisions?.length ?? 0} plans=${job.decisions?.filter((decision) => decision.plan).length ?? 0} tokens=${job.tokens?.size ?? 0} ms=${this.now() - started}`)
   }
 
   private forgetOld() {
@@ -139,8 +158,8 @@ export class RecapJobs {
   }
 }
 
-// Days with at least one trade, counted in the phone's time zone.
-function countDays(trades: Trade[], timeZone: string): number {
+// Days with at least one decision, counted in the phone's time zone.
+function countDays(trades: { time: number }[], timeZone: string): number {
   const format = new Intl.DateTimeFormat('en-CA', { timeZone, year: 'numeric', month: '2-digit', day: '2-digit' })
   return new Set(trades.map((trade) => format.format(trade.time * 1000))).size
 }

@@ -2,6 +2,8 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { Coingecko } from '../src/coingecko.ts'
 import { RecapJobs } from '../src/recap-jobs.ts'
+import { MemoryStore } from '../src/store.ts'
+import { Tokens } from '../src/tokens.ts'
 import { MAX_PAGES_PER_WINDOW, PAGE_SIZE, yearWindows } from '../src/trades.ts'
 
 const NOW = Date.UTC(2026, 11, 9, 18, 0, 0)
@@ -13,7 +15,14 @@ interface FakeTrade {
   wallet: string
   time: number
   tx: string
+  from?: string
+  to?: string
+  usd?: number
 }
+
+// One tokens/multi call for the two tokens, and one page for each of the four category lists.
+const TOKEN_CALLS = 5
+const COIN_IDS: Record<string, string> = { usdc: 'usd-coin', usdt: 'tether' }
 
 // A stand in for Coingecko wallet trades: filters by wallet and window, pages by cursor.
 function fakeCoingecko(trades: FakeTrade[], options: { endless?: boolean; failFirst?: number } = {}) {
@@ -27,6 +36,14 @@ function fakeCoingecko(trades: FakeTrade[], options: { endless?: boolean; failFi
       return new Response('busy', { status: 429 })
     }
     const url = new URL(String(input))
+    if (url.pathname.includes('/tokens/multi/')) {
+      const addresses = url.pathname.split('/').at(-1)!.split(',')
+      const data = addresses.filter((address) => COIN_IDS[address]).map((address) => ({ attributes: { address, symbol: address.toUpperCase(), coingecko_coin_id: COIN_IDS[address] } }))
+      return Response.json({ data })
+    }
+    if (url.pathname.endsWith('/coins/markets')) {
+      return Response.json(url.searchParams.get('category') === 'stablecoins' ? Object.values(COIN_IDS).map((id) => ({ id })) : [])
+    }
     const wallet = url.pathname.split('/')[7]
     const from = Number(url.searchParams.get('from'))
     const to = Number(url.searchParams.get('to'))
@@ -59,11 +76,13 @@ function row(trade: FakeTrade, index: number) {
       tx_from_address: trade.wallet,
       block_timestamp: new Date(trade.time * 1000).toISOString(),
       pool_dex: 'orca',
-      from_token_address: 'a',
-      to_token_address: 'b',
+      from_token_address: trade.from ?? 'a',
+      to_token_address: trade.to ?? 'b',
       from_token_amount: '1',
       to_token_amount: '2',
-      volume_in_usd: '3',
+      price_from_in_usd: String(trade.usd ?? 10),
+      price_to_in_usd: String((trade.usd ?? 10) / 2),
+      volume_in_usd: String(trade.usd ?? 10),
       is_anomalous: false,
     },
   }
@@ -74,7 +93,8 @@ const jan = (day: number, hour = 12) => Date.UTC(2026, 0, day, hour) / 1000
 async function run(trades: FakeTrade[], wallets = [WALLET], options: Parameters<typeof fakeCoingecko>[1] = {}) {
   const fake = fakeCoingecko(trades, options)
   const lines: string[] = []
-  const jobs = new RecapJobs({ coingecko: fake.coingecko, now: () => NOW, log: (line) => lines.push(line) })
+  const tokens = new Tokens({ coingecko: fake.coingecko, store: new MemoryStore(() => NOW) })
+  const jobs = new RecapJobs({ coingecko: fake.coingecko, tokens, now: () => NOW, log: (line) => lines.push(line) })
   const job = jobs.start(wallets[0], wallets, 'UTC')
   await jobs.idle()
   return { job, jobs, lines, ...fake }
@@ -94,7 +114,8 @@ test('enough trades on enough days is ready', async () => {
   const { job, lines } = await run(trades)
   assert.equal(job.status, 'ready')
   assert.deepEqual(job.summary, { trades: 12, activeDays: 6 })
-  assert.equal(job.calls, yearWindows(2026, NOW).length)
+  assert.equal(job.calls, yearWindows(2026, NOW).length + TOKEN_CALLS)
+  assert.equal(job.decisions?.length, 12)
   assert.ok(lines.some((line) => line.startsWith('recap ready: wallets=1 calls=')))
 })
 
@@ -111,6 +132,17 @@ test('under 10 trades or under 5 active days is not enough data', async () => {
   const oneDay = Array.from({ length: 40 }, (_, i) => ({ wallet: WALLET, time: jan(3, i % 24), tx: `tx${i}` }))
   assert.equal((await run(oneDay)).job.status, 'not_enough_data')
   assert.equal((await run([])).job.status, 'not_enough_data')
+})
+
+test('dust and stablecoin swaps do not count as trades', async () => {
+  const real = Array.from({ length: 9 }, (_, i) => ({ wallet: WALLET, time: jan(1 + i), tx: `real${i}` }))
+  const dust = Array.from({ length: 5 }, (_, i) => ({ wallet: WALLET, time: jan(10 + i), tx: `dust${i}`, usd: 2 }))
+  const stable = Array.from({ length: 5 }, (_, i) => ({ wallet: WALLET, time: jan(15 + i), tx: `stable${i}`, from: 'usdc', to: 'usdt' }))
+  const { job } = await run([...real, ...dust, ...stable])
+  assert.deepEqual(job.summary, { trades: 9, activeDays: 9 })
+  assert.equal(job.status, 'not_enough_data')
+  const enough = await run([...real, ...dust, ...stable, { wallet: WALLET, time: jan(25), tx: 'one-more' }])
+  assert.equal(enough.job.status, 'ready')
 })
 
 test('wallets are counted together', async () => {
@@ -145,12 +177,13 @@ test('a busy answer is retried, and the key goes in the header only', async () =
   const { job, state } = await run(trades, [WALLET], { failFirst: 3 })
   assert.equal(job.status, 'ready')
   assert.equal(state.keySeen, 'test-key')
-  assert.equal(job.calls, yearWindows(2026, NOW).length + 3)
+  assert.equal(job.calls, yearWindows(2026, NOW).length + 3 + TOKEN_CALLS)
 })
 
 test('the same wallet set reuses its job', async () => {
   const fake = fakeCoingecko([])
-  const jobs = new RecapJobs({ coingecko: fake.coingecko, now: () => NOW, log: () => {} })
+  const tokens = new Tokens({ coingecko: fake.coingecko, store: new MemoryStore(() => NOW) })
+  const jobs = new RecapJobs({ coingecko: fake.coingecko, tokens, now: () => NOW, log: () => {} })
   const first = jobs.start(WALLET, [WALLET, OTHER], 'UTC')
   assert.equal(jobs.start(WALLET, [WALLET, OTHER], 'UTC').id, first.id)
   assert.notEqual(jobs.start(WALLET, [WALLET], 'UTC').id, first.id)

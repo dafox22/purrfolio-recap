@@ -1,0 +1,36 @@
+// The shared cache: token facts, category lists, the SOL line. Popular tokens are fetched once for
+// all users. In memory for now; the hosted version keeps the same shape in a database table.
+
+export interface Store {
+  getMany<T>(keys: string[]): Promise<Map<string, T>>
+  setMany<T>(entries: [string, T][], keepMs: number): Promise<void>
+}
+
+export class MemoryStore implements Store {
+  private now: () => number
+  private kept = new Map<string, { until: number; value: unknown }>()
+
+  constructor(now: () => number = Date.now) {
+    this.now = now
+  }
+
+  async getMany<T>(keys: string[]): Promise<Map<string, T>> {
+    const found = new Map<string, T>()
+    for (const key of keys) {
+      const entry = this.kept.get(key)
+      if (!entry) continue
+      if (entry.until <= this.now()) this.kept.delete(key)
+      else found.set(key, entry.value as T)
+    }
+    return found
+  }
+
+  async setMany<T>(entries: [string, T][], keepMs: number): Promise<void> {
+    const until = this.now() + keepMs
+    for (const [key, value] of entries) this.kept.set(key, { until, value })
+  }
+}
+
+export async function getOne<T>(store: Store, key: string): Promise<T | null> {
+  return (await store.getMany<T>([key])).get(key) ?? null
+}

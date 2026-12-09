@@ -8,6 +8,8 @@ import { Auth } from './auth.ts'
 import { isSolanaAddress } from './base58.ts'
 import { Coingecko } from './coingecko.ts'
 import { Market } from './market.ts'
+import { MemoryStore } from './store.ts'
+import { Tokens } from './tokens.ts'
 import { isTimeZone, RECAP_YEAR, RecapJobs, type Job } from './recap-jobs.ts'
 
 export const MAX_WALLETS = 10
@@ -112,7 +114,8 @@ if (import.meta.url === `file://${process.argv[1]}`) {
   const apiKey = process.env.COINGECKO_API_KEY
   if (!apiKey) console.warn('COINGECKO_API_KEY is not set: recaps are off.')
   const coingecko = apiKey ? new Coingecko({ apiKey }) : undefined
-  const jobs = coingecko ? new RecapJobs({ coingecko }) : undefined
+  const store = new MemoryStore()
+  const jobs = coingecko ? new RecapJobs({ coingecko, tokens: new Tokens({ coingecko, store }) }) : undefined
   const market = coingecko ? new Market({ coingecko }) : undefined
   const app = createApp({ auth: new Auth({ domain, secret }), jobs, market })
   serve({ fetch: app.fetch, port }, () => console.log(`backend listening on http://localhost:${port}`))
