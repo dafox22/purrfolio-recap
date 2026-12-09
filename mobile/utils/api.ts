@@ -1,7 +1,9 @@
 // Talks to our own backend. The app never calls Coingecko itself and holds no API key.
 
-// In development the phone reaches the Mac through `adb reverse tcp:8787 tcp:8787`.
-export const BACKEND_URL = process.env.EXPO_PUBLIC_BACKEND_URL ?? 'http://localhost:8787'
+// The hosted backend. To work against a backend on the Mac instead, put
+// EXPO_PUBLIC_BACKEND_URL=http://localhost:8787 into mobile/.env.local and run
+// `adb reverse tcp:8787 tcp:8787`.
+export const BACKEND_URL = process.env.EXPO_PUBLIC_BACKEND_URL ?? 'https://purrfolio-recap.vercel.app'
 
 export class ApiError extends Error {
   status: number

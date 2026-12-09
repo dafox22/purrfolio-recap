@@ -175,7 +175,7 @@ New in the pipeline:
 
 Credits used so far: about 1,600 of 500,000.
 
-## Hosting plan (Vercel + Supabase), not built yet
+## Hosting plan (Vercel + Supabase), built in sessions 4 and 5
 
 Limits read from the official docs on 9 Dec:
 
@@ -205,9 +205,18 @@ Decisions by Foxy: short reports only (what is needed from him, nothing else); d
   - `GET /cron/daily` (Vercel calls it once a day with `CRON_SECRET`): clears old rows, keeps the free Supabase project awake and warns in the log when the month's usage gets high. The usage table is where to look: Vercel keeps logs for one hour only.
 - Checks: backend 50 tests (all with fake data, no credits used), type check clean.
 
+## Status (9 Dec, session 5): backend is live
+
+- **Supabase**: project `purrfolio-recap` (org purrfolio, London, Free). Tables and functions from `backend/supabase/schema.sql` are in. The backend role needed explicit rights on the tables (now in the schema file). The storage code was run against the real project from the Mac: cache, nonces, the shared limit, jobs, parts and usage all work.
+- **Vercel**: new project `purrfolio-recap` on Foxy's Hobby account, from this repo, root `backend`, functions in London (`lhr1`). Address: https://purrfolio-recap.vercel.app. Every push to `main` deploys. Six environment variables, pasted by Foxy: `COINGECKO_API_KEY`, `SUPABASE_URL`, `SUPABASE_SECRET_KEY`, `SESSION_SECRET`, `CRON_SECRET`, `SIGN_IN_DOMAIN`. The session and cron secrets were made for the host and exist only there.
+- Vercel only takes an entry file that imports hono itself, so `src/server.ts` builds the Hono app and mounts the routes.
+- Checked on the host: `/health`, the sign in challenge (nonce stored in Supabase), `/cron/daily` without the secret gives 404, `/recap` without a session gives 401.
+- **The app talks to the hosted backend by default** (`mobile/utils/api.ts`). For a backend on the Mac set `EXPO_PUBLIC_BACKEND_URL` in `mobile/.env.local`. Sessions from the local backend do not work on the host, so the phone signs in once more.
+- `backend/.env.local` on the Mac also holds the Supabase address and secret key, so a local backend shares the same data.
+
 ## Waiting on Foxy
 
-1. Hosting: sign in to Supabase and Vercel in the app's browser pane, then paste three values into the Vercel project's environment variables (Coingecko key, Supabase secret key, session secret). Claude does the rest.
+1. Sign in once more on the phone, so one real recap can run through the hosted backend.
 2. A wallet that uses Jupiter DCA or limit orders, to check who signs their fills.
 3. Wording to confirm (screenshots in `screenshots/`): the wallet list, "Open my Recap", the error lines under the sign in button, the line "trades like a bot, not counted", and "Mittens only sniffs humans." on the several wallets bot screen.
 4. Bigger Mittens frames (660 px) when there are some.
@@ -216,4 +225,4 @@ Decisions by Foxy: short reports only (what is needed from him, nothing else); d
 
 1. Rest of the pipeline: Token Info (onchain tags, holders), coin categories for the DNA, holders chart for "You were early", Fear & Greed chart, the finished recap as one stored result.
 2. Story screens in order, starting with 1 First trade (with the Start button on the intro).
-3. Hosting as planned above, once Foxy said yes: storage in Supabase, the job that can be picked up again, the shared limit, usage numbers.
+3. Hosting: one real recap from the phone through Vercel, then watch the usage table and the Vercel usage page.

@@ -55,10 +55,15 @@ npm install
 npx expo run:android
 ```
 
-On a phone connected by USB, forward the ports so the app reaches the bundler and the backend:
+The app talks to the hosted backend (Vercel Functions with Supabase for jobs, the cache and the shared Coingecko limit). On a phone connected by USB, forward the bundler port:
 
 ```bash
 adb reverse tcp:8081 tcp:8081
+```
+
+To use a backend on your own machine, put `EXPO_PUBLIC_BACKEND_URL=http://localhost:8787` into `mobile/.env.local` and also run:
+
+```bash
 adb reverse tcp:8787 tcp:8787
 ```
 
