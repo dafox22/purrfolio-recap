@@ -15,6 +15,8 @@ const WINDOW_SECONDS = 30 * 24 * 60 * 60
 
 export interface Trade {
   id: string
+  // The wallet whose trades were asked for. Not always the signer: a DCA fill is signed by a keeper.
+  wallet: string
   txHash: string
   // UNIX seconds
   time: number
@@ -24,6 +26,9 @@ export interface Trade {
   toToken: string
   fromAmount: number
   toAmount: number
+  // USD price of one unit of the from token and of the to token at the trade.
+  fromPrice: number
+  toPrice: number
   usd: number
   anomalous: boolean
 }
@@ -64,7 +69,7 @@ export async function fetchWindow(
     if (stopped?.()) return trades
     const query = `from=${window.from}&to=${window.to}&per_page=${PAGE_SIZE}` + (cursor ? `&cursor=${encodeURIComponent(cursor)}` : '')
     const body = await coingecko.get(`/onchain/networks/solana/wallets/${wallet}/trades?${query}`, counter)
-    for (const row of body?.data ?? []) trades.push(toTrade(row))
+    for (const row of body?.data ?? []) trades.push(toTrade(row, wallet))
     cursor = body?.meta?.next_cursor ?? null
     if (!cursor) return trades
     if (page >= MAX_PAGES_PER_WINDOW) throw new BotCapError()
@@ -105,10 +110,11 @@ export async function fetchWalletYear(
   return trades.sort((a, b) => a.time - b.time)
 }
 
-function toTrade(row: { id?: string; attributes?: Record<string, unknown> }): Trade {
+function toTrade(row: { id?: string; attributes?: Record<string, unknown> }, wallet: string): Trade {
   const a = row.attributes ?? {}
   return {
     id: String(row.id),
+    wallet,
     txHash: String(a.tx_hash),
     time: Math.floor(Date.parse(String(a.block_timestamp)) / 1000),
     signer: String(a.tx_from_address),
@@ -117,6 +123,8 @@ function toTrade(row: { id?: string; attributes?: Record<string, unknown> }): Tr
     toToken: String(a.to_token_address),
     fromAmount: Number(a.from_token_amount),
     toAmount: Number(a.to_token_amount),
+    fromPrice: Number(a.price_from_in_usd),
+    toPrice: Number(a.price_to_in_usd),
     usd: Number(a.volume_in_usd),
     anomalous: a.is_anomalous === true,
   }
