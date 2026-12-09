@@ -216,7 +216,7 @@ Decisions by Foxy: short reports only (what is needed from him, nothing else); d
 
 ## Waiting on Foxy
 
-1. Sign in once more on the phone, so one real recap can run through the hosted backend.
+1. Nothing for hosting. One real recap ran from the Seeker through Vercel and Supabase: ready in 2.3 s, 18 Coingecko calls, the usage table counted it.
 2. A wallet that uses Jupiter DCA or limit orders, to check who signs their fills.
 3. Wording to confirm (screenshots in `screenshots/`): the wallet list, "Open my Recap", the error lines under the sign in button, the line "trades like a bot, not counted", and "Mittens only sniffs humans." on the several wallets bot screen.
 4. Bigger Mittens frames (660 px) when there are some.
@@ -225,4 +225,4 @@ Decisions by Foxy: short reports only (what is needed from him, nothing else); d
 
 1. Rest of the pipeline: Token Info (onchain tags, holders), coin categories for the DNA, holders chart for "You were early", Fear & Greed chart, the finished recap as one stored result.
 2. Story screens in order, starting with 1 First trade (with the Start button on the intro).
-3. Hosting: one real recap from the phone through Vercel, then watch the usage table and the Vercel usage page.
+3. Hosting: watch the usage table and the Vercel usage page as real use starts.
