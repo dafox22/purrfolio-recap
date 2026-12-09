@@ -44,19 +44,17 @@ test('tickers lose a "$" of their own', () => {
 test('the first trade of the year with its day, time and market mood', () => {
   const moods = { '2026-01-03': { value: 64, mood: 'greed' as const } }
   const result = story([decision('buy', at(0, 3, 14, 20), [[WSOL, 50]], [['jup', 50]]), decision('sell', at(1, 1), [['jup', 60]], [[WSOL, 60]])], 'UTC', moods)
-  assert.deepEqual(result, {
-    version: STORY_VERSION,
-    first: { symbol: 'JUP', time: at(0, 3, 14, 20), month: 0, day: 3, weekday: 6, hour: 14, minute: 20, mood: { value: 64, mood: 'greed' } },
-  })
+  assert.equal(result.version, STORY_VERSION)
+  assert.deepEqual(result.first, { symbol: 'JUP', time: at(0, 3, 14, 20), month: 0, day: 3, weekday: 6, hour: 14, minute: 20, mood: { value: 64, mood: 'greed' } })
 })
 
-test('the mood is the one of the UTC day, the clock is the phone clock', () => {
+test('the day, the clock and the mood all follow the phone calendar', () => {
   const moods = { '2026-01-03': { value: 20, mood: 'extreme_fear' as const }, '2026-01-04': { value: 80, mood: 'extreme_greed' as const } }
   const first = story([decision('buy', at(0, 3, 23, 30), [[WSOL, 50]], [['wif', 50]])], 'Europe/Prague', moods).first!
   assert.equal(first.symbol, 'WIF')
   assert.equal(first.day, 4)
   assert.equal(first.weekday, 0)
-  assert.deepEqual(first.mood, { value: 20, mood: 'extreme_fear' })
+  assert.deepEqual(first.mood, { value: 80, mood: 'extreme_greed' })
 })
 
 test('wrapped SOL is $SOL, a day without an index has no mood', () => {
@@ -75,4 +73,49 @@ test('a token without a ticker is passed over, and so is a trade that is still l
   assert.equal(story(decisions, 'America/New_York').first!.symbol, 'JUP')
   assert.equal(story(decisions, 'UTC').first!.symbol, 'WIF')
   assert.equal(story([decisions[1]]).first, null)
+})
+
+test('the days of the year, the busiest day by the hour and the mood of the active days', () => {
+  const buy = (time: number) => decision('buy', time, [[WSOL, 50]], [['jup', 50]])
+  const decisions = [
+    buy(at(0, 1, 9)),
+    buy(at(2, 11, 9)),
+    buy(at(2, 11, 14, 5)),
+    buy(at(2, 11, 14, 40)),
+    buy(at(2, 11, 20)),
+    buy(at(2, 12, 8)),
+    // Three on 5 June too: the earlier day stays the busiest only when it has more.
+    buy(at(5, 5, 1)),
+    buy(at(5, 5, 2)),
+    buy(at(5, 5, 3)),
+  ]
+  const moods = {
+    '2026-01-01': { value: 20, mood: 'extreme_fear' as const },
+    '2026-03-11': { value: 40, mood: 'fear' as const },
+    '2026-03-12': { value: 40, mood: 'fear' as const },
+  }
+  const activity = story(decisions, 'UTC', moods).activity!
+  assert.equal(activity.activeDays, 4)
+  assert.equal(activity.trades, 9)
+  assert.equal(activity.days.length, 365)
+  assert.equal(activity.days[0], 1)
+  // 11 March is day 31 + 28 + 10.
+  assert.equal(activity.days[69], 4)
+  assert.equal(activity.busiest.index, 69)
+  assert.deepEqual([activity.busiest.month, activity.busiest.day, activity.busiest.trades], [2, 11, 4])
+  assert.deepEqual([activity.busiest.topHour, activity.busiest.topHourTrades], [14, 2])
+  assert.equal(activity.busiest.hours[9], 1)
+  assert.equal(activity.busiest.mood, 'fear')
+  // 5 June has no index: three of the four active days count.
+  assert.deepEqual(activity.moodDays, [1, 2, 0, 0, 0])
+})
+
+test('no index at all gives no mood days, and days follow the phone calendar', () => {
+  const buy = (time: number) => decision('buy', time, [[WSOL, 50]], [['jup', 50]])
+  const activity = story([buy(at(0, 3, 23, 30)), buy(at(0, 4, 1))], 'Europe/Prague').activity!
+  assert.equal(activity.moodDays, null)
+  assert.equal(activity.activeDays, 1)
+  assert.equal(activity.days[3], 2)
+  assert.deepEqual([activity.busiest.topHour, activity.busiest.topHourTrades], [0, 1])
+  assert.equal(story([]).activity, null)
 })

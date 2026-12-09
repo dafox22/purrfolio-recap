@@ -1,14 +1,14 @@
 // What the story screens show, computed once from the decisions of the year and stored with the
 // job. The phone gets this and nothing else: no raw trades, no amounts, no addresses.
-// Built so far: screen 1, the first trade of the year.
+// Built so far: screen 1 (the first trade of the year) and screen 2 (days, busiest day, mood).
 
 import type { Decision, Leg, TokenKind } from './decisions.ts'
-import type { MoodDay, Moods } from './market.ts'
+import type { Mood, MoodDay, Moods } from './market.ts'
 import { SOL_MINTS } from './tokens.ts'
 
 // Raised whenever the story gains or changes a field, so a stored recap of an older shape is
 // computed again instead of being shown with holes.
-export const STORY_VERSION = 1
+export const STORY_VERSION = 2
 
 export interface FirstTrade {
   // The ticker without the "$". The app adds it.
@@ -21,13 +21,40 @@ export interface FirstTrade {
   weekday: number
   hour: number
   minute: number
-  // The Coingecko Fear & Greed index of that day (UTC). Null when Coingecko has no value for it.
+  // The Coingecko Fear & Greed index of that calendar day. Null when Coingecko has no value for it.
   mood: MoodDay | null
+}
+
+export interface BusiestDay {
+  month: number
+  day: number
+  // Position in the year, 0 is 1 January.
+  index: number
+  trades: number
+  // Trades in each hour of that day on the phone's clock, 24 numbers.
+  hours: number[]
+  // The hour with the most trades (the earlier one when two are equal) and its trades.
+  topHour: number
+  topHourTrades: number
+  mood: Mood | null
+}
+
+export interface Activity {
+  // Days of the year with at least one trade, and all trades of the year.
+  activeDays: number
+  trades: number
+  // Trades on each day of the year on the phone's calendar, 0 is 1 January.
+  days: number[]
+  busiest: BusiestDay
+  // On how many active days the market was in each mood, from extreme fear to extreme greed.
+  // Null when Coingecko had no index for any of the active days.
+  moodDays: number[] | null
 }
 
 export interface Story {
   version: number
   first: FirstTrade | null
+  activity: Activity | null
 }
 
 export interface StoryInput {
@@ -75,6 +102,16 @@ export function localTime(seconds: number, timeZone: string): LocalTime {
   }
 }
 
+const two = (value: number) => String(value).padStart(2, '0')
+
+// The key of a calendar day in the moods, like "2026-01-03".
+function dayKey(year: number, month: number, day: number): string {
+  return `${year}-${two(month + 1)}-${two(day)}`
+}
+
+const DAY_MS = 24 * 60 * 60 * 1000
+export const MOOD_ORDER: Mood[] = ['extreme_fear', 'fear', 'neutral', 'greed', 'extreme_greed']
+
 function biggest(legs: Leg[]): string | null {
   let best: Leg | null = null
   for (const leg of legs) if (!best || leg.usd > best.usd) best = leg
@@ -108,7 +145,6 @@ function firstTrade(input: StoryInput): FirstTrade | null {
     const symbol = SOL_MINTS.has(token) ? 'SOL' : cleanSymbol(input.symbolOf(token))
     // A token Coingecko has no ticker for cannot be named on the screen: take the next trade.
     if (!symbol) continue
-    const utcDay = new Date(decision.time * 1000).toISOString().slice(0, 10)
     return {
       symbol,
       time: decision.time,
@@ -117,12 +153,69 @@ function firstTrade(input: StoryInput): FirstTrade | null {
       weekday: local.weekday,
       hour: local.hour,
       minute: local.minute,
-      mood: input.moods[utcDay] ?? null,
+      mood: input.moods[dayKey(input.year, local.month, local.day)] ?? null,
     }
   }
   return null
 }
 
+// Screen 2: on which days of the year the wallets traded, the busiest of them hour by hour, and
+// the market mood of the active days.
+function activity(input: StoryInput): Activity | null {
+  const yearStart = Date.UTC(input.year, 0, 1)
+  const length = Math.round((Date.UTC(input.year + 1, 0, 1) - yearStart) / DAY_MS)
+  const days: number[] = new Array(length).fill(0)
+  const hoursOf = new Map<number, number[]>()
+  let trades = 0
+  for (const decision of input.decisions) {
+    const local = localTime(decision.time, input.timeZone)
+    if (local.year !== input.year) continue
+    const index = Math.round((Date.UTC(input.year, local.month, local.day) - yearStart) / DAY_MS)
+    days[index]++
+    trades++
+    let hours = hoursOf.get(index)
+    if (!hours) hoursOf.set(index, (hours = new Array(24).fill(0)))
+    hours[local.hour]++
+  }
+  if (trades === 0) return null
+
+  // The busiest day: the earlier one when two are equal.
+  let top = 0
+  for (let index = 1; index < length; index++) if (days[index] > days[top]) top = index
+  const date = new Date(yearStart + top * DAY_MS)
+  const hours = hoursOf.get(top)!
+  let topHour = 0
+  for (let hour = 1; hour < 24; hour++) if (hours[hour] > hours[topHour]) topHour = hour
+
+  const moodDays: number[] = [0, 0, 0, 0, 0]
+  let known = 0
+  for (let index = 0; index < length; index++) {
+    if (days[index] === 0) continue
+    const day = new Date(yearStart + index * DAY_MS)
+    const mood = input.moods[dayKey(input.year, day.getUTCMonth(), day.getUTCDate())]
+    if (!mood) continue
+    moodDays[MOOD_ORDER.indexOf(mood.mood)]++
+    known++
+  }
+
+  return {
+    activeDays: days.filter((count) => count > 0).length,
+    trades,
+    days,
+    busiest: {
+      month: date.getUTCMonth(),
+      day: date.getUTCDate(),
+      index: top,
+      trades: days[top],
+      hours,
+      topHour,
+      topHourTrades: hours[topHour],
+      mood: input.moods[dayKey(input.year, date.getUTCMonth(), date.getUTCDate())]?.mood ?? null,
+    },
+    moodDays: known > 0 ? moodDays : null,
+  }
+}
+
 export function buildStory(input: StoryInput): Story {
-  return { version: STORY_VERSION, first: firstTrade(input) }
+  return { version: STORY_VERSION, first: firstTrade(input), activity: activity(input) }
 }

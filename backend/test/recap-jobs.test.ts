@@ -272,10 +272,11 @@ test('a ready recap carries its story: the first trade and the mood of that day'
   await jobs.idle()
   const job = (await jobs.get(started.id))!
   assert.equal(job.status, 'ready')
-  assert.deepEqual(job.story, {
-    version: STORY_VERSION,
-    first: { symbol: 'JUP', time: jan(1, 14) + 20 * 60, month: 0, day: 1, weekday: 4, hour: 14, minute: 20, mood: { value: 64, mood: 'greed' } },
-  })
+  assert.equal(job.story?.version, STORY_VERSION)
+  assert.deepEqual(job.story?.first, { symbol: 'JUP', time: jan(1, 14) + 20 * 60, month: 0, day: 1, weekday: 4, hour: 14, minute: 20, mood: { value: 64, mood: 'greed' } })
+  assert.equal(job.story?.activity?.activeDays, 6)
+  assert.equal(job.story?.activity?.trades, 12)
+  assert.deepEqual(job.story?.activity?.moodDays, [0, 0, 0, 1, 0])
   // The story costs one more call (the mood chart); the token facts come from the cache.
   assert.equal(job.calls, yearWindows(2026, NOW).length + TOKEN_CALLS + 1)
 })
@@ -293,7 +294,7 @@ test('without the mood chart the recap is still ready, and too little data has n
 test('a recap stored with an older story is computed again', async () => {
   const trades = Array.from({ length: 12 }, (_, i) => ({ wallet: WALLET, time: jan(1 + (i % 6)), tx: `tx${i}`, from: 'usdc', to: 'jup' }))
   const { job, jobs, store } = await run(trades)
-  await store.update(job.id, { story: { version: STORY_VERSION - 1, first: null } })
+  await store.update(job.id, { story: { version: STORY_VERSION - 1, first: null, activity: null } })
   const again = await jobs.start(WALLET, [WALLET], 'UTC')
   assert.notEqual(again.id, job.id)
   await jobs.idle()
