@@ -3,7 +3,7 @@ import { generateKeyPairSync, sign } from 'node:crypto'
 import { test } from 'node:test'
 import { Auth, parseSignInMessage } from '../src/auth.ts'
 import { base58Decode, isSolanaAddress } from '../src/base58.ts'
-import { createApp } from '../src/server.ts'
+import { createApp } from '../src/routes.ts'
 
 const ALPHABET = '123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz'
 
@@ -43,15 +43,15 @@ function signInMessage(fields: { domain: string; address: string; nonce: string;
   ].join('\n')
 }
 
-function signedIn(auth: Auth, wallet = testWallet(), domain?: string) {
-  const challenge = auth.createChallenge()
+async function signedIn(auth: Auth, wallet = testWallet(), domain?: string) {
+  const challenge = await auth.createChallenge()
   const message = Buffer.from(signInMessage({ ...challenge, domain: domain ?? challenge.domain, address: wallet.address }))
   return { wallet, message, signature: sign(null, message, wallet.privateKey) }
 }
 
 const newAuth = (now?: () => number) => new Auth({ domain: 'purrfolioapp.com', secret: 'test-secret', now })
 
-test('base58 round trip and address check', () => {
+test('base58 round trip and address check', async () => {
   const wallet = testWallet()
   assert.equal(base58Decode(wallet.address).length, 32)
   assert.ok(isSolanaAddress(wallet.address))
@@ -60,7 +60,7 @@ test('base58 round trip and address check', () => {
   assert.ok(!isSolanaAddress('0OIl' + wallet.address.slice(4)))
 })
 
-test('parses a sign in message', () => {
+test('parses a sign in message', async () => {
   const wallet = testWallet()
   const fields = parseSignInMessage(
     signInMessage({ domain: 'purrfolioapp.com', address: wallet.address, nonce: 'abc12345', issuedAt: 'now', statement: 'hi', uri: 'https://purrfolioapp.com' }),
@@ -71,34 +71,34 @@ test('parses a sign in message', () => {
   assert.equal(parseSignInMessage('hello'), null)
 })
 
-test('a correct signature gives a session', () => {
+test('a correct signature gives a session', async () => {
   const auth = newAuth()
-  const { wallet, message, signature } = signedIn(auth)
-  const result = auth.verifySignIn({ address: wallet.address, signedMessage: message, signature })
+  const { wallet, message, signature } = await signedIn(auth)
+  const result = await auth.verifySignIn({ address: wallet.address, signedMessage: message, signature })
   assert.ok(result.ok)
   assert.equal(auth.readSession(result.token), wallet.address)
 })
 
-test('a nonce works only once', () => {
+test('a nonce works only once', async () => {
   const auth = newAuth()
-  const { wallet, message, signature } = signedIn(auth)
-  assert.ok(auth.verifySignIn({ address: wallet.address, signedMessage: message, signature }).ok)
-  assert.ok(!auth.verifySignIn({ address: wallet.address, signedMessage: message, signature }).ok)
+  const { wallet, message, signature } = await signedIn(auth)
+  assert.ok((await auth.verifySignIn({ address: wallet.address, signedMessage: message, signature })).ok)
+  assert.ok(!(await auth.verifySignIn({ address: wallet.address, signedMessage: message, signature })).ok)
 })
 
-test('rejects a signature from another wallet', () => {
+test('rejects a signature from another wallet', async () => {
   const auth = newAuth()
-  const { wallet, message } = signedIn(auth)
+  const { wallet, message } = await signedIn(auth)
   const other = testWallet()
-  const result = auth.verifySignIn({ address: wallet.address, signedMessage: message, signature: sign(null, message, other.privateKey) })
+  const result = await auth.verifySignIn({ address: wallet.address, signedMessage: message, signature: sign(null, message, other.privateKey) })
   assert.deepEqual(result, { ok: false, reason: 'bad signature' })
 })
 
-test('rejects another domain, an unknown nonce and an expired nonce', () => {
+test('rejects another domain, an unknown nonce and an expired nonce', async () => {
   const auth = newAuth()
-  const wrongDomain = signedIn(auth, testWallet(), 'evil.example')
+  const wrongDomain = await signedIn(auth, testWallet(), 'evil.example')
   assert.deepEqual(
-    auth.verifySignIn({ address: wrongDomain.wallet.address, signedMessage: wrongDomain.message, signature: wrongDomain.signature }),
+    await auth.verifySignIn({ address: wrongDomain.wallet.address, signedMessage: wrongDomain.message, signature: wrongDomain.signature }),
     { ok: false, reason: 'wrong domain' },
   )
 
@@ -106,26 +106,26 @@ test('rejects another domain, an unknown nonce and an expired nonce', () => {
   const message = Buffer.from(
     signInMessage({ domain: 'purrfolioapp.com', address: wallet.address, nonce: 'madeupnonce', issuedAt: 'now', statement: 'hi', uri: 'https://purrfolioapp.com' }),
   )
-  assert.deepEqual(auth.verifySignIn({ address: wallet.address, signedMessage: message, signature: sign(null, message, wallet.privateKey) }), {
+  assert.deepEqual(await auth.verifySignIn({ address: wallet.address, signedMessage: message, signature: sign(null, message, wallet.privateKey) }), {
     ok: false,
     reason: 'nonce unknown or expired',
   })
 
   let clock = 1_000_000
   const timed = newAuth(() => clock)
-  const late = signedIn(timed)
+  const late = await signedIn(timed)
   clock += 6 * 60 * 1000
-  assert.deepEqual(timed.verifySignIn({ address: late.wallet.address, signedMessage: late.message, signature: late.signature }), {
+  assert.deepEqual(await timed.verifySignIn({ address: late.wallet.address, signedMessage: late.message, signature: late.signature }), {
     ok: false,
     reason: 'nonce unknown or expired',
   })
 })
 
-test('rejects a forged or expired session token', () => {
+test('rejects a forged or expired session token', async () => {
   let clock = 1_000_000
   const auth = newAuth(() => clock)
-  const { wallet, message, signature } = signedIn(auth)
-  const result = auth.verifySignIn({ address: wallet.address, signedMessage: message, signature })
+  const { wallet, message, signature } = await signedIn(auth)
+  const result = await auth.verifySignIn({ address: wallet.address, signedMessage: message, signature })
   assert.ok(result.ok)
   const other = testWallet()
   assert.equal(auth.readSession(result.token.replace(wallet.address, other.address)), null)

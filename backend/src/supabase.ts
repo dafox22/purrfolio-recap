@@ -1,0 +1,173 @@
+// The hosted storage: jobs, the shared cache, the shared Coingecko limit and usage numbers in
+// Supabase (Postgres). Tables and functions are in supabase/schema.sql.
+// The secret key stays on the server. Errors here never carry a wallet address.
+
+import { createClient, type SupabaseClient } from '@supabase/supabase-js'
+import type { Job, JobPart, JobStore, Usage } from './job-store.ts'
+import type { Store } from './store.ts'
+
+class StorageError extends Error {}
+
+// Supabase answers with { data, error }. This turns an error into a throw, with a short text.
+async function ask<T>(what: string, request: PromiseLike<{ data: T; error: { message: string; code?: string } | null }>): Promise<T> {
+  const { data, error } = await request
+  if (error) throw new StorageError(`storage: ${what} failed (${error.code ?? 'no code'})`)
+  return data
+}
+
+type Row = Record<string, any>
+
+function toJob(row: Row): Job {
+  return {
+    id: row.id,
+    owner: row.owner,
+    key: row.key,
+    wallets: row.wallets,
+    timeZone: row.time_zone,
+    status: row.status,
+    createdAt: Date.parse(row.created_at),
+    touchedAt: Date.parse(row.touched_at),
+    claims: row.claims,
+    done: row.done,
+    calls: row.calls,
+    rows: row.rows,
+    summary: row.summary ?? undefined,
+    botWallet: row.bot_wallet ?? undefined,
+  }
+}
+
+function toRow(patch: Partial<Job>): Row {
+  const row: Row = {}
+  if (patch.id !== undefined) row.id = patch.id
+  if (patch.owner !== undefined) row.owner = patch.owner
+  if (patch.key !== undefined) row.key = patch.key
+  if (patch.wallets !== undefined) row.wallets = patch.wallets
+  if (patch.timeZone !== undefined) row.time_zone = patch.timeZone
+  if (patch.status !== undefined) row.status = patch.status
+  if (patch.createdAt !== undefined) row.created_at = new Date(patch.createdAt).toISOString()
+  if (patch.touchedAt !== undefined) row.touched_at = new Date(patch.touchedAt).toISOString()
+  if (patch.claims !== undefined) row.claims = patch.claims
+  if (patch.done !== undefined) row.done = patch.done
+  if (patch.calls !== undefined) row.calls = patch.calls
+  if (patch.rows !== undefined) row.rows = patch.rows
+  if (patch.summary !== undefined) row.summary = patch.summary
+  if (patch.botWallet !== undefined) row.bot_wallet = patch.botWallet
+  return row
+}
+
+function toUsage(rows: Row[] | null): Usage {
+  const row = rows?.[0] ?? {}
+  return { recaps: Number(row.recaps ?? 0), botHits: Number(row.bot_hits ?? 0), calls: Number(row.calls ?? 0), ms: Number(row.ms ?? 0) }
+}
+
+class SupabaseStore implements Store {
+  private db: SupabaseClient
+  constructor(db: SupabaseClient) {
+    this.db = db
+  }
+
+  async getMany<T>(keys: string[]): Promise<Map<string, T>> {
+    const found = new Map<string, T>()
+    if (keys.length === 0) return found
+    const rows = await ask<Row[] | null>('cache read', this.db.rpc('cache_get', { keys }))
+    for (const row of rows ?? []) found.set(row.key, row.value as T)
+    return found
+  }
+
+  async setMany<T>(entries: [string, T][], keepMs: number): Promise<void> {
+    if (entries.length === 0) return
+    await ask('cache write', this.db.rpc('cache_set', { entries, keep_seconds: keepMs / 1000 }))
+  }
+
+  async take<T>(key: string): Promise<T | null> {
+    return ((await ask<unknown>('cache take', this.db.rpc('cache_take', { wanted: key }))) as T | null) ?? null
+  }
+}
+
+class SupabaseJobStore implements JobStore {
+  private db: SupabaseClient
+  constructor(db: SupabaseClient) {
+    this.db = db
+  }
+
+  async create(job: Job) {
+    await ask('job create', this.db.from('jobs').insert(toRow(job)))
+  }
+
+  async get(id: string) {
+    const row = await ask<Row | null>('job read', this.db.from('jobs').select('*').eq('id', id).maybeSingle())
+    return row ? toJob(row) : null
+  }
+
+  async findFresh(owner: string, key: string, since: number) {
+    const rows = await ask<Row[] | null>(
+      'job find',
+      this.db
+        .from('jobs')
+        .select('*')
+        .eq('owner', owner)
+        .eq('key', key)
+        .neq('status', 'failed')
+        .gte('created_at', new Date(since).toISOString())
+        .order('created_at', { ascending: false })
+        .limit(1),
+    )
+    return rows?.[0] ? toJob(rows[0]) : null
+  }
+
+  // The database's own clock decides what is stale, so the callers' clocks do not have to agree.
+  async claim(id: string, staleBefore: number) {
+    const staleSeconds = Math.max(0, (Date.now() - staleBefore) / 1000)
+    const rows = await ask<Row[] | null>('job claim', this.db.rpc('job_claim', { job_id: id, stale_seconds: staleSeconds }))
+    return rows?.[0] ? toJob(rows[0]) : null
+  }
+
+  async update(id: string, patch: Partial<Job>) {
+    await ask('job update', this.db.from('jobs').update({ touched_at: new Date().toISOString(), ...toRow(patch) }).eq('id', id))
+  }
+
+  async savePart(id: string, part: JobPart) {
+    await ask('job part write', this.db.from('job_parts').upsert({ job_id: id, index: part.index, rows: part.rows, decisions: part.decisions }))
+  }
+
+  async parts(id: string) {
+    const rows = await ask<Row[] | null>('job part read', this.db.from('job_parts').select('index, rows, decisions').eq('job_id', id).order('index'))
+    return (rows ?? []).map((row) => ({ index: row.index, rows: row.rows, decisions: row.decisions }))
+  }
+
+  async dropParts(id: string) {
+    await ask('job part drop', this.db.from('job_parts').delete().eq('job_id', id))
+  }
+
+  async addUsage(usage: Usage) {
+    const rows = await ask<Row[] | null>(
+      'usage write',
+      this.db.rpc('usage_add', { add_recaps: usage.recaps, add_bot_hits: usage.botHits, add_calls: usage.calls, add_ms: Math.round(usage.ms) }),
+    )
+    return toUsage(rows)
+  }
+}
+
+// What Vercel's Hobby plan gives per month. The daily check warns when a month gets close.
+const MONTH_FUNCTION_HOURS = 180
+const MONTH_COINGECKO_CREDITS = 500_000
+
+export function connectSupabase(url: string, secretKey: string) {
+  const db = createClient(url, secretKey, { auth: { persistSession: false, autoRefreshToken: false } })
+  return {
+    store: new SupabaseStore(db) as Store,
+    jobs: new SupabaseJobStore(db) as JobStore,
+    // The shared Coingecko limit: all function instances count in one place.
+    reserve: async (maxPerMinute: number, wanted: number): Promise<number> =>
+      Number((await ask<unknown>('rate reserve', db.rpc('rate_reserve', { max_per_minute: maxPerMinute, wanted }))) ?? 0),
+    // Clears old rows and looks at the month's usage. Recap work is only a part of all function
+    // time (polls add to it), so the warning comes early.
+    daily: async () => {
+      const month = toUsage(await ask<Row[] | null>('daily cleanup', db.rpc('daily_cleanup')))
+      const hours = month.ms / 3_600_000
+      if (hours > MONTH_FUNCTION_HOURS * 0.5) console.warn(`usage warning: recap work took ${hours.toFixed(1)} function hours this month`)
+      if (month.calls > MONTH_COINGECKO_CREDITS * 0.7) console.warn(`usage warning: ${month.calls} Coingecko calls this month`)
+      return { month: { recaps: month.recaps, botHits: month.botHits, calls: month.calls, functionHours: Math.round(hours * 100) / 100 } }
+    },
+  }
+}

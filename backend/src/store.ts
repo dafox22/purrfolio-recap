@@ -4,6 +4,8 @@
 export interface Store {
   getMany<T>(keys: string[]): Promise<Map<string, T>>
   setMany<T>(entries: [string, T][], keepMs: number): Promise<void>
+  // Reads a value and removes it in one step: only one caller ever gets it.
+  take<T>(key: string): Promise<T | null>
 }
 
 export class MemoryStore implements Store {
@@ -28,6 +30,12 @@ export class MemoryStore implements Store {
   async setMany<T>(entries: [string, T][], keepMs: number): Promise<void> {
     const until = this.now() + keepMs
     for (const [key, value] of entries) this.kept.set(key, { until, value })
+  }
+
+  async take<T>(key: string): Promise<T | null> {
+    const entry = this.kept.get(key)
+    this.kept.delete(key)
+    return entry && entry.until > this.now() ? (entry.value as T) : null
   }
 }
 

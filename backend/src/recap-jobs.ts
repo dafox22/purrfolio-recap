@@ -1,76 +1,69 @@
-// The recap is computed on the server as a job in a queue. The phone only shows the job's state.
-// Built so far: read the trades of every wallet, the bot cap, token facts, decisions and the
-// "Not much data" gate. Jobs live in memory for now; stored recaps come with the hosted version.
+// The recap is computed on the server as a job. The phone only shows the job's state.
+// Built so far: read the trades of every wallet, the bot rules, token facts, decisions and the
+// "Not much data" gate.
+//
+// A job is worked on one wallet at a time and every finished wallet is saved. So when a hosted
+// function runs out of time, the next poll from the phone carries on where it stopped.
 
 import { randomBytes } from 'node:crypto'
 import type { Coingecko } from './coingecko.ts'
 import { toDecisions, type Decision } from './decisions.ts'
-import { kindFinder, type TokenFacts, type Tokens } from './tokens.ts'
-import { BotCapError, fetchWalletYear, type Trade } from './trades.ts'
+import type { Job, JobStore } from './job-store.ts'
+import { kindFinder, type Tokens } from './tokens.ts'
+import { BotCapError, fetchWalletYear } from './trades.ts'
+
+export type { Job, JobStatus } from './job-store.ts'
 
 export const RECAP_YEAR = 2026
 // Foxy, 8 Dec: under 10 trades or under 5 active days over all wallets together means no recap.
 export const MIN_TRADES = 10
 export const MIN_ACTIVE_DAYS = 5
+// A finished recap of the same wallet set is reused for this long.
 const JOB_TTL_MS = 12 * 60 * 60 * 1000
-
-export type JobStatus = 'queued' | 'running' | 'ready' | 'not_enough_data' | 'bot' | 'failed'
-
-export interface Job {
-  id: string
-  owner: string
-  key: string
-  wallets: string[]
-  timeZone: string
-  status: JobStatus
-  createdAt: number
-  calls: number
-  // Filled when the status is ready or not_enough_data.
-  // trades: decisions of the year (dust, staking moves and stable swaps left out, a DCA is one).
-  // activeDays: days with a decision, in the phone's time zone.
-  summary?: { trades: number; activeDays: number }
-  // Filled when the status is bot: the wallet that hit the cap.
-  botWallet?: string
-  rows?: number
-  decisions?: Decision[]
-  tokens?: Map<string, TokenFacts>
-}
+// A running job that nobody touched for this long has lost its worker.
+const STALE_MS = 30_000
+const TOUCH_EVERY_MS = 10_000
+// A worker starts no new wallet after this long. Hosted functions end at 300 s.
+const WORK_BUDGET_MS = 200_000
+// A job that was picked up this often keeps failing somewhere: give up.
+const MAX_CLAIMS = 8
 
 export interface RecapJobsOptions {
   coingecko: Coingecko
   tokens: Tokens
+  store: JobStore
   now?: () => number
-  maxRunning?: number
   log?: (line: string) => void
+  // Hands background work to the host, so it may go on after the answer is sent.
+  background?: (work: Promise<void>) => void
+  workBudgetMs?: number
 }
 
 export class RecapJobs {
   private coingecko: Coingecko
   private tokens: Tokens
+  private store: JobStore
   private now: () => number
-  private maxRunning: number
   private log: (line: string) => void
-  private jobs = new Map<string, Job>()
-  private byKey = new Map<string, string>()
-  private queue: Job[] = []
-  private running = 0
-  // How often the bot cap is hit, against all finished recaps. No addresses.
-  stats = { finished: 0, botCapHits: 0 }
+  private background: (work: Promise<void>) => void
+  private workBudgetMs: number
+  private working = new Set<Promise<void>>()
 
   constructor(options: RecapJobsOptions) {
     this.coingecko = options.coingecko
     this.tokens = options.tokens
+    this.store = options.store
     this.now = options.now ?? Date.now
-    this.maxRunning = options.maxRunning ?? 2
     this.log = options.log ?? ((line) => console.log(line))
+    this.background = options.background ?? (() => {})
+    this.workBudgetMs = options.workBudgetMs ?? WORK_BUDGET_MS
   }
 
   // The same wallet set gets the same job while it is fresh, so a second tap costs no calls.
-  start(owner: string, wallets: string[], timeZone: string): Job {
-    this.forgetOld()
+  async start(owner: string, wallets: string[], timeZone: string): Promise<Job> {
     const key = `${[...wallets].sort().join(',')}|${timeZone}`
-    const known = this.jobs.get(this.byKey.get(key) ?? '')
-    if (known && known.status !== 'failed' && known.owner === owner) return known
+    const known = await this.store.findFresh(owner, key, this.now() - JOB_TTL_MS)
+    if (known) return this.wake(known)
     const job: Job = {
       id: randomBytes(12).toString('hex'),
       owner,
@@ -79,89 +72,118 @@ export class RecapJobs {
       timeZone,
       status: 'queued',
       createdAt: this.now(),
+      touchedAt: 0,
+      claims: 0,
+      done: 0,
       calls: 0,
+      rows: 0,
     }
-    this.jobs.set(job.id, job)
-    this.byKey.set(key, job.id)
-    this.queue.push(job)
-    this.pump()
+    await this.store.create(job)
+    this.spawn(job.id)
     return job
   }
 
-  get(id: string): Job | undefined {
-    return this.jobs.get(id)
+  // The job as it is now. Asking also wakes a job that lost its worker.
+  async get(id: string): Promise<Job | null> {
+    const job = await this.store.get(id)
+    return job ? this.wake(job) : null
   }
 
-  // Resolves when no job is queued or running. For tests.
+  // Resolves when no work is running in this process. For tests.
   async idle(): Promise<void> {
-    while (this.running > 0 || this.queue.length > 0) await new Promise((resolve) => setTimeout(resolve, 1))
+    while (this.working.size > 0) await Promise.all(this.working)
   }
 
-  private pump() {
-    while (this.running < this.maxRunning && this.queue.length > 0) {
-      const job = this.queue.shift()!
-      this.running++
-      this.run(job).finally(() => {
-        this.running--
-        this.pump()
-      })
-    }
+  private wake(job: Job): Job {
+    const unfinished = job.status === 'queued' || job.status === 'running'
+    if (unfinished && job.touchedAt <= this.now() - STALE_MS) this.spawn(job.id)
+    return job
   }
 
-  private async run(job: Job) {
+  private spawn(id: string) {
+    const work = this.work(id).catch((error) => this.log(`recap worker stopped: ${error instanceof Error ? error.message : 'unknown error'}`))
+    this.working.add(work)
+    work.finally(() => this.working.delete(work))
+    this.background(work)
+  }
+
+  private async work(id: string) {
+    const job = await this.store.claim(id, this.now() - STALE_MS)
+    // Somebody else is on it, or it is finished.
+    if (!job) return
     const started = this.now()
-    job.status = 'running'
+    const counter = { calls: 0 }
+    const spent = () => ({ calls: job.calls + counter.calls })
+    if (job.claims > MAX_CLAIMS) {
+      await this.finish(job, { status: 'failed' }, started, counter.calls, 0)
+      return
+    }
+    // Shows other requests that this worker is alive.
+    const touch = setInterval(() => void this.store.update(id, spent()).catch(() => {}), TOUCH_EVERY_MS)
+    touch.unref?.()
     try {
-      const all: Trade[] = []
-      for (const wallet of job.wallets) {
-        try {
-          all.push(...(await fetchWalletYear(this.coingecko, wallet, RECAP_YEAR, this.now(), job)))
-        } catch (error) {
-          if (error instanceof BotCapError) job.botWallet = wallet
-          throw error
+      let rows = job.rows
+      for (let index = job.done; index < job.wallets.length; index++) {
+        // Every worker finishes at least one wallet, so a job always moves on.
+        if (index > job.done && this.now() - started > this.workBudgetMs) {
+          // Out of time: mark the job as free, the next poll carries on with this wallet.
+          await this.store.update(id, { ...spent(), touchedAt: 0 })
+          return
         }
+        const wallet = job.wallets[index]
+        let decisions: Decision[] = []
+        let walletRows = 0
+        try {
+          const trades = await fetchWalletYear(this.coingecko, wallet, RECAP_YEAR, this.now(), counter)
+          walletRows = trades.length
+          if (trades.length > 0) {
+            const addresses = [...new Set(trades.flatMap((trade) => [trade.fromToken, trade.toToken]))]
+            const [facts, kinds] = await Promise.all([this.tokens.facts(addresses, counter), this.tokens.kinds(counter)])
+            decisions = toDecisions(trades, kindFinder(facts, kinds))
+          }
+        } catch (error) {
+          if (!(error instanceof BotCapError)) throw error
+          await this.finish(job, { status: 'bot', botWallet: wallet }, started, counter.calls, 0)
+          return
+        }
+        rows += walletRows
+        await this.store.savePart(id, { index, rows: walletRows, decisions })
+        await this.store.update(id, { ...spent(), rows, done: index + 1 })
       }
-      job.rows = all.length
-      // Too few transactions can never pass the gate: stop before spending calls on tokens.
-      const transactions = new Set(all.map((trade) => `${trade.wallet}|${trade.txHash}`)).size
-      if (transactions < MIN_TRADES) {
-        job.summary = { trades: transactions, activeDays: countDays(all, job.timeZone) }
-        job.status = 'not_enough_data'
-      } else {
-        const addresses = [...new Set(all.flatMap((trade) => [trade.fromToken, trade.toToken]))]
-        const [facts, kinds] = await Promise.all([this.tokens.facts(addresses, job), this.tokens.kinds(job)])
-        const decisions = toDecisions(all, kindFinder(facts, kinds))
-        job.summary = { trades: decisions.length, activeDays: countDays(decisions, job.timeZone) }
-        job.decisions = decisions
-        job.tokens = facts
-        job.status = job.summary.trades < MIN_TRADES || job.summary.activeDays < MIN_ACTIVE_DAYS ? 'not_enough_data' : 'ready'
-      }
+      const decisions = (await this.store.parts(id)).flatMap((part) => part.decisions).sort((a, b) => a.time - b.time)
+      const summary = { trades: decisions.length, activeDays: countDays(decisions, job.timeZone) }
+      // The story screens will be computed here, from the decisions, and stored with the job.
+      const status = summary.trades < MIN_TRADES || summary.activeDays < MIN_ACTIVE_DAYS ? 'not_enough_data' : 'ready'
+      await this.finish(job, { status, summary, rows }, started, counter.calls, decisions.length)
     } catch (error) {
-      job.status = error instanceof BotCapError ? 'bot' : 'failed'
-      if (job.status === 'failed') this.log(`recap failed: ${error instanceof Error ? error.message : 'unknown error'}`)
+      this.log(`recap failed: ${error instanceof Error ? error.message : 'unknown error'}`)
+      await this.finish(job, { status: 'failed' }, started, counter.calls, 0)
+    } finally {
+      clearInterval(touch)
     }
-    if (job.status !== 'failed') this.stats.finished++
-    if (job.status === 'bot') {
-      this.stats.botCapHits++
-      this.log(`bot cap hit: ${this.stats.botCapHits} of ${this.stats.finished} recaps so far`)
-    }
-    this.log(`recap ${job.status}: wallets=${job.wallets.length} calls=${job.calls} rows=${job.rows ?? 0} decisions=${job.decisions?.length ?? 0} plans=${job.decisions?.filter((decision) => decision.plan).length ?? 0} tokens=${job.tokens?.size ?? 0} ms=${this.now() - started}`)
   }
 
-  private forgetOld() {
-    const limit = this.now() - JOB_TTL_MS
-    for (const [id, job] of this.jobs) {
-      if (job.createdAt >= limit) continue
-      this.jobs.delete(id)
-      if (this.byKey.get(job.key) === id) this.byKey.delete(job.key)
+  private async finish(job: Job, patch: Partial<Job>, started: number, calls: number, decisions: number) {
+    const ms = this.now() - started
+    await this.store.update(job.id, { ...patch, calls: job.calls + calls })
+    await this.store.dropParts(job.id)
+    const failed = patch.status === 'failed'
+    const bot = patch.status === 'bot'
+    // Log lines carry counts only, never an address.
+    try {
+      const month = await this.store.addUsage({ recaps: failed ? 0 : 1, botHits: bot ? 1 : 0, calls, ms })
+      if (bot) this.log(`bot cap hit: ${month.botHits} of ${month.recaps} recaps this month`)
+    } catch {
+      this.log('usage was not saved')
     }
+    this.log(`recap ${patch.status}: wallets=${job.wallets.length} calls=${job.calls + calls} rows=${patch.rows ?? job.rows} decisions=${decisions} ms=${ms}`)
   }
 }
 
 // Days with at least one decision, counted in the phone's time zone.
-function countDays(trades: { time: number }[], timeZone: string): number {
+function countDays(decisions: { time: number }[], timeZone: string): number {
   const format = new Intl.DateTimeFormat('en-CA', { timeZone, year: 'numeric', month: '2-digit', day: '2-digit' })
-  return new Set(trades.map((trade) => format.format(trade.time * 1000))).size
+  return new Set(decisions.map((decision) => format.format(decision.time * 1000))).size
 }
 
 export function isTimeZone(value: unknown): value is string {

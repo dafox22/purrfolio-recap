@@ -1,0 +1,169 @@
+-- Purrfolio Recap: the tables and functions the backend uses in Supabase.
+-- Run the whole file once in the Supabase SQL editor. It can be run again safely.
+-- Only the backend reads and writes here, with the project's secret key. Row level security is on
+-- and there are no policies, so the public (anon) key can do nothing.
+
+-- The shared cache: token facts, category lists, the $SOL line, sign in nonces.
+create table if not exists public.cache (
+  key text primary key,
+  value jsonb not null,
+  expires_at timestamptz not null
+);
+create index if not exists cache_expires_at on public.cache (expires_at);
+
+-- One row per recap job. The phone polls it.
+create table if not exists public.jobs (
+  id text primary key,
+  owner text not null,
+  key text not null,
+  wallets jsonb not null,
+  time_zone text not null,
+  status text not null,
+  created_at timestamptz not null default now(),
+  touched_at timestamptz not null default 'epoch',
+  claims int not null default 0,
+  done int not null default 0,
+  calls int not null default 0,
+  rows int not null default 0,
+  summary jsonb,
+  bot_wallet text
+);
+create index if not exists jobs_owner_key on public.jobs (owner, key, created_at desc);
+
+-- The finished wallets of a job that is still running.
+create table if not exists public.job_parts (
+  job_id text not null references public.jobs (id) on delete cascade,
+  index int not null,
+  rows int not null,
+  decisions jsonb not null,
+  primary key (job_id, index)
+);
+
+-- Coingecko calls reserved per minute, by all function instances together.
+create table if not exists public.rate (
+  minute bigint primary key,
+  used int not null
+);
+
+-- Usage per day, to see how close we are to the hosting limits.
+create table if not exists public.usage (
+  day date primary key,
+  recaps int not null default 0,
+  bot_hits int not null default 0,
+  calls int not null default 0,
+  ms bigint not null default 0
+);
+
+alter table public.cache enable row level security;
+alter table public.jobs enable row level security;
+alter table public.job_parts enable row level security;
+alter table public.rate enable row level security;
+alter table public.usage enable row level security;
+
+create or replace function public.cache_get(keys text[])
+returns table (key text, value jsonb)
+language sql
+as $$
+  select c.key, c.value from public.cache c where c.key = any (keys) and c.expires_at > now();
+$$;
+
+-- entries: [[key, value], ...]
+create or replace function public.cache_set(entries jsonb, keep_seconds double precision)
+returns void
+language sql
+as $$
+  insert into public.cache (key, value, expires_at)
+  select e ->> 0, e -> 1, now() + make_interval(secs => keep_seconds)
+  from jsonb_array_elements(entries) e
+  on conflict (key) do update set value = excluded.value, expires_at = excluded.expires_at;
+$$;
+
+-- Reads a value and removes it in one step: only one caller ever gets it.
+create or replace function public.cache_take(wanted text)
+returns jsonb
+language sql
+as $$
+  delete from public.cache c where c.key = wanted and c.expires_at > now() returning c.value;
+$$;
+
+-- Asks for up to `wanted` Coingecko calls in the current minute. Returns how many were granted.
+create or replace function public.rate_reserve(max_per_minute int, wanted int)
+returns int
+language plpgsql
+as $$
+declare
+  this_minute bigint := floor(extract(epoch from now()) / 60);
+  used_before int;
+  granted int;
+begin
+  insert into public.rate (minute, used) values (this_minute, 0) on conflict (minute) do nothing;
+  select r.used into used_before from public.rate r where r.minute = this_minute for update;
+  granted := greatest(0, least(wanted, max_per_minute - used_before));
+  if granted > 0 then
+    update public.rate set used = used + granted where minute = this_minute;
+  end if;
+  return granted;
+end;
+$$;
+
+-- Takes a queued or running job that nobody touched for `stale_seconds`. Only one caller gets it.
+create or replace function public.job_claim(job_id text, stale_seconds double precision)
+returns setof public.jobs
+language sql
+as $$
+  update public.jobs j
+  set status = 'running', touched_at = now(), claims = j.claims + 1
+  where j.id = job_id
+    and j.status in ('queued', 'running')
+    and j.touched_at <= now() - make_interval(secs => stale_seconds)
+  returning j.*;
+$$;
+
+-- Adds to today's usage and returns the totals of this month.
+create or replace function public.usage_add(add_recaps int, add_bot_hits int, add_calls int, add_ms bigint)
+returns table (recaps bigint, bot_hits bigint, calls bigint, ms bigint)
+language plpgsql
+as $$
+begin
+  insert into public.usage as u (day, recaps, bot_hits, calls, ms)
+  values (current_date, add_recaps, add_bot_hits, add_calls, add_ms)
+  on conflict (day) do update
+    set recaps = u.recaps + excluded.recaps,
+        bot_hits = u.bot_hits + excluded.bot_hits,
+        calls = u.calls + excluded.calls,
+        ms = u.ms + excluded.ms;
+  return query
+    select coalesce(sum(t.recaps), 0)::bigint, coalesce(sum(t.bot_hits), 0)::bigint, coalesce(sum(t.calls), 0)::bigint, coalesce(sum(t.ms), 0)::bigint
+    from public.usage t
+    where t.day >= date_trunc('month', current_date);
+end;
+$$;
+
+-- Daily housekeeping: drops what is expired or old, returns the totals of this month.
+create or replace function public.daily_cleanup()
+returns table (recaps bigint, bot_hits bigint, calls bigint, ms bigint)
+language plpgsql
+as $$
+begin
+  delete from public.cache c where c.expires_at < now();
+  delete from public.jobs j where j.created_at < now() - interval '2 days';
+  delete from public.rate r where r.minute < floor(extract(epoch from now()) / 60) - 60;
+  return query select * from public.usage_add(0, 0, 0, 0);
+end;
+$$;
+
+-- The functions are for the backend only.
+revoke execute on function public.cache_get(text[]) from public, anon, authenticated;
+revoke execute on function public.cache_set(jsonb, double precision) from public, anon, authenticated;
+revoke execute on function public.cache_take(text) from public, anon, authenticated;
+revoke execute on function public.rate_reserve(int, int) from public, anon, authenticated;
+revoke execute on function public.job_claim(text, double precision) from public, anon, authenticated;
+revoke execute on function public.usage_add(int, int, int, bigint) from public, anon, authenticated;
+revoke execute on function public.daily_cleanup() from public, anon, authenticated;
+grant execute on function public.cache_get(text[]) to service_role;
+grant execute on function public.cache_set(jsonb, double precision) to service_role;
+grant execute on function public.cache_take(text) to service_role;
+grant execute on function public.rate_reserve(int, int) to service_role;
+grant execute on function public.job_claim(text, double precision) to service_role;
+grant execute on function public.usage_add(int, int, int, bigint) to service_role;
+grant execute on function public.daily_cleanup() to service_role;

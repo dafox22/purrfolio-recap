@@ -3,6 +3,7 @@
 // 3. The server checks the signature, the domain and the nonce, then hands out a session token.
 // The signature proves the wallet belongs to the person who signs in. Nothing is sent on chain.
 
+import { MemoryStore, type Store } from './store.ts'
 import { createHmac, createPublicKey, randomBytes, timingSafeEqual, verify } from 'node:crypto'
 import { base58Decode, isSolanaAddress } from './base58.ts'
 
@@ -55,23 +56,23 @@ export function verifySignature(address: string, message: Uint8Array, signature:
 }
 
 export class Auth {
-  private nonces = new Map<string, number>()
+  private store: Store
   private secret: Buffer
   private domain: string
   private now: () => number
 
-  constructor(options: { domain: string; secret: string; now?: () => number }) {
+  constructor(options: { domain: string; secret: string; store?: Store; now?: () => number }) {
+    this.store = options.store ?? new MemoryStore(options.now)
     this.domain = options.domain
     this.secret = Buffer.from(options.secret)
     this.now = options.now ?? Date.now
   }
 
   // The values the app passes to the wallet's sign in call.
-  createChallenge() {
+  async createChallenge() {
     const now = this.now()
-    for (const [nonce, expires] of this.nonces) if (expires < now) this.nonces.delete(nonce)
     const nonce = randomBytes(16).toString('hex')
-    this.nonces.set(nonce, now + NONCE_TTL_MS)
+    await this.store.setMany([[`nonce:${nonce}`, true]], NONCE_TTL_MS)
     return {
       domain: this.domain,
       uri: `https://${this.domain}`,
@@ -81,19 +82,17 @@ export class Auth {
     }
   }
 
-  verifySignIn(input: { address: string; signedMessage: Uint8Array; signature: Uint8Array }): VerifyResult {
+  async verifySignIn(input: { address: string; signedMessage: Uint8Array; signature: Uint8Array }): Promise<VerifyResult> {
     const fields = parseSignInMessage(Buffer.from(input.signedMessage).toString('utf8'))
     if (!fields) return { ok: false, reason: 'not a sign in message' }
     if (fields.address !== input.address) return { ok: false, reason: 'address does not match the message' }
     if (fields.domain !== this.domain) return { ok: false, reason: 'wrong domain' }
     if (!fields.nonce) return { ok: false, reason: 'no nonce' }
-    const expires = this.nonces.get(fields.nonce)
-    if (!expires || expires < this.now()) return { ok: false, reason: 'nonce unknown or expired' }
     if (!verifySignature(input.address, input.signedMessage, input.signature)) {
       return { ok: false, reason: 'bad signature' }
     }
-    // A nonce works once.
-    this.nonces.delete(fields.nonce)
+    // A nonce works once: taking it removes it.
+    if (!(await this.store.take(`nonce:${fields.nonce}`))) return { ok: false, reason: 'nonce unknown or expired' }
     const expiresAt = this.now() + SESSION_TTL_MS
     return { ok: true, address: input.address, token: this.sign(input.address, expiresAt), expiresAt }
   }

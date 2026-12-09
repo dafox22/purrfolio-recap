@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { Coingecko } from '../src/coingecko.ts'
 import { Market, toSolYear } from '../src/market.ts'
+import { MemoryStore } from '../src/store.ts'
 
 const day = (month: number, date: number) => Date.UTC(2026, month, date)
 
@@ -27,7 +28,7 @@ test('the year is fetched once and then kept', async () => {
     requests++
     return Response.json({ prices: [[day(0, 1), 100], [day(1, 1), 50]] })
   }) as typeof fetch
-  const market = new Market({ coingecko: new Coingecko({ apiKey: 'k', fetchFn }), now: () => day(1, 2) })
+  const market = new Market({ coingecko: new Coingecko({ apiKey: 'k', fetchFn }), store: new MemoryStore(() => day(1, 2)), now: () => day(1, 2) })
   const [first, second] = await Promise.all([market.solYear(2026), market.solYear(2026)])
   assert.deepEqual(first, second)
   await market.solYear(2026)

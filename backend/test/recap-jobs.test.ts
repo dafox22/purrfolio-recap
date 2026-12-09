@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { Coingecko } from '../src/coingecko.ts'
+import { MemoryJobStore } from '../src/job-store.ts'
 import { RecapJobs } from '../src/recap-jobs.ts'
 import { MemoryStore } from '../src/store.ts'
 import { Tokens } from '../src/tokens.ts'
@@ -90,14 +91,22 @@ function row(trade: FakeTrade, index: number) {
 
 const jan = (day: number, hour = 12) => Date.UTC(2026, 0, day, hour) / 1000
 
+function setup(fake: ReturnType<typeof fakeCoingecko>, options: { workBudgetMs?: number; clock?: () => number } = {}) {
+  const clock = options.clock ?? (() => NOW)
+  const lines: string[] = []
+  const store = new MemoryJobStore(clock)
+  const tokens = new Tokens({ coingecko: fake.coingecko, store: new MemoryStore(clock) })
+  const jobs = new RecapJobs({ coingecko: fake.coingecko, tokens, store, now: clock, log: (line) => lines.push(line), workBudgetMs: options.workBudgetMs })
+  return { jobs, store, lines }
+}
+
 async function run(trades: FakeTrade[], wallets = [WALLET], options: Parameters<typeof fakeCoingecko>[1] = {}) {
   const fake = fakeCoingecko(trades, options)
-  const lines: string[] = []
-  const tokens = new Tokens({ coingecko: fake.coingecko, store: new MemoryStore(() => NOW) })
-  const jobs = new RecapJobs({ coingecko: fake.coingecko, tokens, now: () => NOW, log: (line) => lines.push(line) })
-  const job = jobs.start(wallets[0], wallets, 'UTC')
+  const { jobs, store, lines } = setup(fake)
+  const started = await jobs.start(wallets[0], wallets, 'UTC')
   await jobs.idle()
-  return { job, jobs, lines, ...fake }
+  const job = (await jobs.get(started.id))!
+  return { job, jobs, store, lines, ...fake }
 }
 
 test('windows cover the year up to now, 30 days each', () => {
@@ -115,7 +124,6 @@ test('enough trades on enough days is ready', async () => {
   assert.equal(job.status, 'ready')
   assert.deepEqual(job.summary, { trades: 12, activeDays: 6 })
   assert.equal(job.calls, yearWindows(2026, NOW).length + TOKEN_CALLS)
-  assert.equal(job.decisions?.length, 12)
   assert.ok(lines.some((line) => line.startsWith('recap ready: wallets=1 calls=')))
 })
 
@@ -163,11 +171,10 @@ test('a wallet with more than one page is read to the end', async () => {
 })
 
 test('a wallet that fills 40 pages in one window gets the bot answer', async () => {
-  const { job, jobs, lines, state } = await run([], [WALLET], { endless: true })
+  const { job, lines, state } = await run([], [WALLET], { endless: true })
   assert.equal(job.status, 'bot')
   assert.equal(job.botWallet, WALLET)
-  assert.deepEqual(jobs.stats, { finished: 1, botCapHits: 1 })
-  assert.ok(lines.includes('bot cap hit: 1 of 1 recaps so far'))
+  assert.ok(lines.includes('bot cap hit: 1 of 1 recaps this month'))
   assert.ok(state.requests >= MAX_PAGES_PER_WINDOW)
   assert.ok(lines.every((line) => !line.includes(WALLET)), 'no address in the logs')
 })
@@ -193,11 +200,55 @@ test('a busy answer is retried, and the key goes in the header only', async () =
 })
 
 test('the same wallet set reuses its job', async () => {
-  const fake = fakeCoingecko([])
-  const tokens = new Tokens({ coingecko: fake.coingecko, store: new MemoryStore(() => NOW) })
-  const jobs = new RecapJobs({ coingecko: fake.coingecko, tokens, now: () => NOW, log: () => {} })
-  const first = jobs.start(WALLET, [WALLET, OTHER], 'UTC')
-  assert.equal(jobs.start(WALLET, [WALLET, OTHER], 'UTC').id, first.id)
-  assert.notEqual(jobs.start(WALLET, [WALLET], 'UTC').id, first.id)
+  const { jobs } = setup(fakeCoingecko([]))
+  const first = await jobs.start(WALLET, [WALLET, OTHER], 'UTC')
+  assert.equal((await jobs.start(WALLET, [WALLET, OTHER], 'UTC')).id, first.id)
+  assert.equal((await jobs.start(WALLET, [OTHER, WALLET], 'UTC')).id, first.id)
+  assert.notEqual((await jobs.start(WALLET, [WALLET], 'UTC')).id, first.id)
+  assert.notEqual((await jobs.start(OTHER, [WALLET, OTHER], 'UTC')).id, first.id, 'another owner gets a job of their own')
   await jobs.idle()
+})
+
+test('a job that ran out of time is carried on by the next poll, wallet by wallet', async () => {
+  const trades = [
+    ...Array.from({ length: 6 }, (_, i) => ({ wallet: WALLET, time: jan(1 + (i % 3)), tx: `a${i}` })),
+    ...Array.from({ length: 6 }, (_, i) => ({ wallet: OTHER, time: jan(10 + (i % 3)), tx: `b${i}` })),
+  ]
+  // Every look at the clock moves it on, so each worker is out of time after its first wallet.
+  let clock = NOW - 10 * 60_000
+  const fake = fakeCoingecko(trades)
+  const { jobs, store, lines } = setup(fake, { workBudgetMs: 1, clock: () => (clock += 5) })
+  const started = await jobs.start(WALLET, [WALLET, OTHER], 'UTC')
+  await jobs.idle()
+  const paused = (await store.get(started.id))!
+  assert.equal(paused.status, 'running')
+  assert.equal(paused.done, 1)
+  assert.equal((await store.parts(started.id)).length, 1)
+  const callsSoFar = fake.state.requests
+
+  await jobs.get(started.id)
+  await jobs.idle()
+  const finished = (await store.get(started.id))!
+  assert.equal(finished.status, 'ready')
+  assert.deepEqual(finished.summary, { trades: 12, activeDays: 6 })
+  assert.equal(finished.claims, 2)
+  assert.equal(finished.calls, fake.state.requests)
+  // The second worker read only the second wallet: its windows, nothing of the first wallet again.
+  assert.equal(fake.state.requests - callsSoFar, yearWindows(2026, NOW - 10 * 60_000).length)
+  assert.deepEqual(await store.parts(started.id), [], 'the saved parts are dropped at the end')
+  assert.ok(lines.some((line) => line.startsWith('recap ready: wallets=2 ')))
+})
+
+test('a job with a live worker is left alone, a job that keeps dying fails', async () => {
+  const { jobs, store } = setup(fakeCoingecko([]))
+  const base = { owner: WALLET, key: 'k', wallets: [WALLET], timeZone: 'UTC', createdAt: NOW, done: 0, calls: 0, rows: 0 }
+  await store.create({ ...base, id: 'alive', status: 'running', touchedAt: NOW - 5_000, claims: 1 })
+  await jobs.get('alive')
+  await jobs.idle()
+  assert.equal((await store.get('alive'))!.claims, 1)
+
+  await store.create({ ...base, id: 'dying', status: 'running', touchedAt: NOW - 60_000, claims: 8 })
+  await jobs.get('dying')
+  await jobs.idle()
+  assert.equal((await store.get('dying'))!.status, 'failed')
 })

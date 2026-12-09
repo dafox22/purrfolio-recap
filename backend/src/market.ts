@@ -1,7 +1,8 @@
 // The $SOL line of the year for the intro: one point per month, from Coingecko daily prices.
-// The same for every user, so it is fetched once and kept for 12 hours.
+// The same for every user, so it is fetched once and kept for 12 hours in the shared cache.
 
 import type { Coingecko } from './coingecko.ts'
+import { getOne, type Store } from './store.ts'
 
 const KEEP_MS = 12 * 60 * 60 * 1000
 
@@ -45,18 +46,19 @@ export function toSolYear(year: number, prices: [number, number][]): SolYear | n
 
 export class Market {
   private coingecko: Coingecko
+  private store: Store
   private now: () => number
-  private kept = new Map<number, { at: number; value: SolYear }>()
   private pending = new Map<number, Promise<SolYear | null>>()
 
-  constructor(options: { coingecko: Coingecko; now?: () => number }) {
+  constructor(options: { coingecko: Coingecko; store: Store; now?: () => number }) {
     this.coingecko = options.coingecko
+    this.store = options.store
     this.now = options.now ?? Date.now
   }
 
   async solYear(year: number): Promise<SolYear | null> {
-    const kept = this.kept.get(year)
-    if (kept && this.now() - kept.at < KEEP_MS) return kept.value
+    const kept = await getOne<SolYear>(this.store, `sol:${year}`)
+    if (kept) return kept
     // Many phones may ask at once: they all wait for the same single call.
     let pending = this.pending.get(year)
     if (!pending) {
@@ -71,7 +73,7 @@ export class Market {
     const to = Math.min(Date.UTC(year + 1, 0, 1) / 1000, Math.floor(this.now() / 1000))
     const body = await this.coingecko.get(`/coins/solana/market_chart/range?vs_currency=usd&from=${from}&to=${to}`)
     const value = toSolYear(year, body?.prices ?? [])
-    if (value) this.kept.set(year, { at: this.now(), value })
+    if (value) await this.store.setMany([[`sol:${year}`, value]], KEEP_MS)
     return value
   }
 }

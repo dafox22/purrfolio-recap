@@ -1,0 +1,116 @@
+// The routes of the Purrfolio Recap backend: wallet sign in, the recap job and shared market data.
+// The server itself is put together in server.ts.
+
+import { timingSafeEqual } from 'node:crypto'
+import { Hono, type Context } from 'hono'
+import type { Auth } from './auth.ts'
+import { isSolanaAddress } from './base58.ts'
+import type { Market } from './market.ts'
+import { isTimeZone, RECAP_YEAR, type Job, type RecapJobs } from './recap-jobs.ts'
+
+export const MAX_WALLETS = 10
+
+type Check = { ok: true; wallets: string[] } | { ok: false; status: 400; error: string }
+
+// A wallet set: up to ten addresses, no repeats. Only the signed in wallet proved itself with a
+// signature; the others are pasted public addresses. The signed in wallet may be left out of the
+// set, for example when it trades like a bot and the user removes it.
+function checkWallets(input: unknown): Check {
+  const wallets: unknown[] = Array.isArray(input) ? input : []
+  const clean = [...new Set(wallets.filter((item): item is string => typeof item === 'string' && isSolanaAddress(item)))]
+  if (clean.length !== wallets.length) return { ok: false, status: 400, error: 'invalid or repeated address' }
+  if (clean.length === 0 || clean.length > MAX_WALLETS) return { ok: false, status: 400, error: 'between 1 and 10 wallets' }
+  return { ok: true, wallets: clean }
+}
+
+// What the phone may see of a job. Never the raw trades.
+function publicJob(job: Job) {
+  return { jobId: job.id, status: job.status, wallets: job.wallets.length, ...(job.status === 'bot' ? { botWallet: job.botWallet } : {}) }
+}
+
+export interface AppOptions {
+  auth: Auth
+  jobs?: RecapJobs
+  market?: Market
+  // The daily housekeeping (hosted only) and the secret its caller must send.
+  daily?: () => Promise<unknown>
+  cronSecret?: string
+}
+
+export function createApp(options: AppOptions) {
+  const { auth, jobs, market, daily, cronSecret } = options
+  const app = new Hono()
+  const session = (c: Context) => auth.readSession(c.req.header('authorization')?.replace(/^Bearer /, ''))
+  const json = async (c: Context) => (await c.req.json().catch(() => null)) as Record<string, unknown> | null
+
+  app.get('/health', (c) => c.json({ ok: true }))
+
+  app.post('/auth/challenge', async (c) => c.json(await auth.createChallenge()))
+
+  app.post('/auth/verify', async (c) => {
+    const body = await json(c)
+    const address = typeof body?.address === 'string' ? body.address : ''
+    const signedMessage = typeof body?.signedMessage === 'string' ? Buffer.from(body.signedMessage, 'base64') : null
+    const signature = typeof body?.signature === 'string' ? Buffer.from(body.signature, 'base64') : null
+    if (!isSolanaAddress(address) || !signedMessage || !signature) {
+      return c.json({ error: 'bad request' }, 400)
+    }
+    const result = await auth.verifySignIn({ address, signedMessage, signature })
+    if (!result.ok) {
+      console.log(`sign in rejected: ${result.reason}`)
+      return c.json({ error: result.reason }, 401)
+    }
+    console.log('sign in ok')
+    return c.json({ address: result.address, token: result.token, expiresAt: result.expiresAt })
+  })
+
+  app.post('/wallets/check', async (c) => {
+    const signedIn = session(c)
+    if (!signedIn) return c.json({ error: 'not signed in' }, 401)
+    const check = checkWallets((await json(c))?.wallets)
+    if (!check.ok) return c.json({ error: check.error }, check.status)
+    return c.json({ wallets: check.wallets })
+  })
+
+  // Ask for the recap of a wallet set. Answers at once with the job; the phone then polls it.
+  app.post('/recap', async (c) => {
+    const signedIn = session(c)
+    if (!signedIn) return c.json({ error: 'not signed in' }, 401)
+    if (!jobs) return c.json({ error: 'the server has no Coingecko key' }, 503)
+    const body = await json(c)
+    const check = checkWallets(body?.wallets)
+    if (!check.ok) return c.json({ error: check.error }, check.status)
+    const timeZone = isTimeZone(body?.timeZone) ? body.timeZone : 'UTC'
+    return c.json(publicJob(await jobs.start(signedIn, check.wallets, timeZone)))
+  })
+
+  app.get('/recap/:id', async (c) => {
+    const signedIn = session(c)
+    if (!signedIn) return c.json({ error: 'not signed in' }, 401)
+    const job = await jobs?.get(c.req.param('id'))
+    if (!job || job.owner !== signedIn) return c.json({ error: 'not found' }, 404)
+    return c.json(publicJob(job))
+  })
+
+  // The $SOL line of the year for the intro. The same for everyone.
+  app.get('/market/sol', async (c) => {
+    if (!session(c)) return c.json({ error: 'not signed in' }, 401)
+    if (!market) return c.json({ error: 'the server has no Coingecko key' }, 503)
+    try {
+      const line = await market.solYear(RECAP_YEAR)
+      return line ? c.json(line) : c.json({ error: 'no data' }, 502)
+    } catch {
+      return c.json({ error: 'Coingecko did not answer' }, 502)
+    }
+  })
+
+  // Called once a day by the host's scheduler: clears old rows and checks the month's usage.
+  app.get('/cron/daily', async (c) => {
+    const given = Buffer.from(c.req.header('authorization') ?? '')
+    const wanted = Buffer.from(`Bearer ${cronSecret ?? ''}`)
+    if (!daily || !cronSecret || given.length !== wanted.length || !timingSafeEqual(given, wanted)) return c.json({ error: 'not found' }, 404)
+    return c.json({ ok: true, ...((await daily()) as object) })
+  })
+
+  return app
+}

@@ -4,7 +4,7 @@
   "private": true,
   "type": "module",
   "engines": {
-    "node": ">=22.18"
+    "node": "24.x"
   },
   "scripts": {
     "check:trades": "node --env-file=.env.local scripts/check-wallet-trades.ts",
@@ -16,6 +16,8 @@
   },
   "dependencies": {
     "@hono/node-server": "^2.1.11",
+    "@supabase/supabase-js": "^2.120.0",
+    "@vercel/functions": "^3.12.2",
     "hono": "^5.0.0"
   },
   "devDependencies": {
