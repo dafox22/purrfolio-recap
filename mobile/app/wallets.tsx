@@ -56,11 +56,11 @@ export default function Wallets() {
                 {session.signedIn && session.address ? (session.name ?? shortAddress(session.address)) : 'The wallet you sign in with'}
               </Text>
               <Text style={styles.rowNote}>
-                {session.signedIn && session.address
-                  ? session.name
-                    ? `${shortAddress(session.address)} · signed in`
-                    : 'signed in'
-                  : 'not signed in yet'}
+                {!session.signedIn || !session.address
+                  ? 'not signed in yet'
+                  : [session.name ? shortAddress(session.address) : null, 'signed in', session.mainSkipped ? 'trades like a bot, not counted' : null]
+                      .filter(Boolean)
+                      .join(' · ')}
               </Text>
             </View>
             {session.signedIn ? (

@@ -49,6 +49,8 @@ export interface JobState {
   jobId: string
   status: JobStatus
   wallets: number
+  // With status bot: the wallet that hit the cap.
+  botWallet?: string
 }
 
 export function toBase64(bytes: Uint8Array): string {
@@ -71,4 +73,5 @@ export const api = {
   startRecap: (token: string, wallets: string[], timeZone: string) =>
     request<JobState>('/recap', { method: 'POST', token, body: { wallets, timeZone } }),
   recap: (token: string, jobId: string) => request<JobState>(`/recap/${jobId}`, { token }),
+  solYear: (token: string) => request<{ year: number; points: number[]; highMonth: number; lowMonth: number }>('/market/sol', { token }),
 }

@@ -21,6 +21,11 @@ const LINES = [
 ]
 const LINE_MS = 2000
 const NOTIFICATIONS = 'android.permission.POST_NOTIFICATIONS'
+// One full loop of the 16 frames.
+const MIN_SHOWN_MS = 4800
+// Push is cut for now (Foxy, 9 Dec). Set to true when the server can send one: the slow state then
+// offers "Turn on notifications" again. Its text must then promise the notification again too.
+const PUSH_ENABLED = false
 
 export default function Loading() {
   const router = useRouter()
@@ -31,15 +36,25 @@ export default function Loading() {
   const job = useRecapJob(session.token, session.wallets, session.ready && session.signedIn && !previewing)
   const slow = previewing ? preview === 'slow' : job.slow
 
+  // Foxy, 9 Dec: Mittens gets at least one full loop (4.8 s), also when the data is ready earlier.
+  const [loopDone, setLoopDone] = useState(false)
+  useEffect(() => {
+    const timer = setTimeout(() => setLoopDone(true), MIN_SHOWN_MS)
+    return () => clearTimeout(timer)
+  }, [])
+
   useEffect(() => {
     if (previewing || !session.ready) return
     if (!session.signedIn || job.signedOut) {
       if (job.signedOut) session.signOut()
       router.replace('/')
-    } else if (job.outcome === 'ready') router.replace('/recap')
+      return
+    }
+    if (!loopDone) return
+    if (job.outcome === 'ready') router.replace('/recap')
     else if (job.outcome === 'not_enough_data') router.replace('/no-data')
-    else if (job.outcome === 'bot') router.replace('/bot')
-  }, [job.outcome, job.signedOut, previewing, router, session])
+    else if (job.outcome === 'bot') router.replace({ pathname: '/bot', params: job.botWallet ? { wallet: job.botWallet } : {} })
+  }, [job.botWallet, job.outcome, job.signedOut, loopDone, previewing, router, session])
 
   return (
     <RecapScreen>
@@ -95,7 +110,7 @@ function Line({ text, shown }: { text: string; shown: boolean }) {
 function Slow() {
   const [granted, setGranted] = useState(true)
   useEffect(() => {
-    if (Platform.OS !== 'android' || Platform.Version < 33) return
+    if (!PUSH_ENABLED || Platform.OS !== 'android' || Platform.Version < 33) return
     PermissionsAndroid.check(NOTIFICATIONS).then(setGranted).catch(() => {})
   }, [])
   async function ask() {
@@ -109,11 +124,11 @@ function Slow() {
       </Fade>
       <Fade delay={300}>
         <Text style={styles.slowText}>
-          Lots of people are opening their Recap right now. You are in the queue, so you can close the app. We will send you a notification
-          when your Recap is ready.
+          Lots of people are opening their Recap right now. You are in the queue, so you can close the app and come back later. Your Recap
+          will wait for you.
         </Text>
       </Fade>
-      {granted ? null : (
+      {!PUSH_ENABLED || granted ? null : (
         <Fade delay={500}>
           <Pressable accessibilityRole="button" onPress={ask} style={({ pressed }) => [styles.notify, pressed && { opacity: 0.6 }]}>
             <Text style={styles.notifyText}>Turn on notifications</Text>

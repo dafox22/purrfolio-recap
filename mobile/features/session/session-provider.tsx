@@ -17,9 +17,11 @@ interface Stored {
   address: string | null
   name: string | null
   extraWallets: string[]
+  // True when the signed in wallet is left out of the recap (it trades like a bot).
+  mainSkipped: boolean
 }
 
-const EMPTY: Stored = { token: null, expiresAt: 0, address: null, name: null, extraWallets: [] }
+const EMPTY: Stored = { token: null, expiresAt: 0, address: null, name: null, extraWallets: [], mainSkipped: false }
 
 export type AddResult = 'added' | 'invalid' | 'repeated' | 'full'
 
@@ -31,13 +33,16 @@ interface SessionValue {
   // The name the wallet sent at authorization, like "alice.skr". Null when it sent none.
   name: string | null
   extraWallets: string[]
-  // The signed in wallet first, then the pasted ones.
+  mainSkipped: boolean
+  // The wallets that go into the recap: the signed in wallet first, then the pasted ones.
   wallets: string[]
   walletCount: number
   signIn: () => Promise<void>
   signOut: () => Promise<void>
   addWallet: (text: string) => AddResult
   removeWallet: (address: string) => void
+  // Takes a wallet out of the recap. Works for the signed in wallet too: it stays signed in.
+  skipWallet: (address: string) => void
 }
 
 const SessionContext = createContext<SessionValue>({} as SessionValue)
@@ -81,9 +86,10 @@ export function SessionProvider({ children }: PropsWithChildren) {
       address: stored.address,
       name: stored.name,
       extraWallets: stored.extraWallets,
-      wallets: stored.address ? [stored.address, ...stored.extraWallets] : stored.extraWallets,
-      // The wallet you sign in with always counts as one, also before you signed in.
-      walletCount: 1 + stored.extraWallets.length,
+      mainSkipped: stored.mainSkipped,
+      wallets: stored.address && !stored.mainSkipped ? [stored.address, ...stored.extraWallets] : stored.extraWallets,
+      // The wallet you sign in with counts as one, also before you signed in.
+      walletCount: (stored.mainSkipped ? 0 : 1) + stored.extraWallets.length,
       async signIn() {
         const challenge = await api.challenge()
         // Opens the wallet. The user approves there; we never see a key or a seed phrase.
@@ -102,6 +108,7 @@ export function SessionProvider({ children }: PropsWithChildren) {
           address: verified.address,
           name: label,
           extraWallets: stored.extraWallets.filter((item) => item !== verified.address),
+          mainSkipped: false,
         })
       },
       async signOut() {
@@ -118,6 +125,10 @@ export function SessionProvider({ children }: PropsWithChildren) {
       },
       removeWallet(address) {
         save({ ...stored, extraWallets: stored.extraWallets.filter((item) => item !== address) })
+      },
+      skipWallet(address) {
+        if (address === stored.address) save({ ...stored, mainSkipped: true })
+        else save({ ...stored, extraWallets: stored.extraWallets.filter((item) => item !== address) })
       },
     }
   }, [ready, save, stored, wallet])

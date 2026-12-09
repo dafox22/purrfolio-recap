@@ -6,7 +6,8 @@ import { api, ApiError, JobStatus } from '@/utils/api'
 // - after 30 s, or after the three retries failed, the screen turns to the slow state
 // - the job keeps running on the server either way
 
-const POLL_MS = 1500
+// Foxy, 9 Dec: poll every 2 s while loading and stop when the job is done (keeps server usage low).
+const POLL_MS = 2000
 const RETRY_MS = [2000, 5000, 15000]
 const SLOW_AFTER_MS = 30_000
 
@@ -16,12 +17,14 @@ export interface RecapJobView {
   slow: boolean
   retrying: boolean
   outcome: Outcome | null
+  // With the outcome bot: the wallet that trades like a bot.
+  botWallet: string | null
   // True when the session was refused: the user has to sign in again.
   signedOut: boolean
 }
 
 export function useRecapJob(token: string | null, wallets: string[], enabled: boolean): RecapJobView {
-  const [view, setView] = useState<RecapJobView>({ slow: false, retrying: false, outcome: null, signedOut: false })
+  const [view, setView] = useState<RecapJobView>({ slow: false, retrying: false, outcome: null, botWallet: null, signedOut: false })
   // The wallet list as one string, so the effect below restarts only when the set really changes.
   const walletsKey = wallets.join(',')
 
@@ -63,7 +66,7 @@ export function useRecapJob(token: string | null, wallets: string[], enabled: bo
         }
         failures = 0
         if (job.status === 'ready' || job.status === 'not_enough_data' || job.status === 'bot') {
-          patch({ retrying: false, outcome: job.status })
+          patch({ retrying: false, outcome: job.status, botWallet: job.botWallet ?? null })
           return
         }
         patch({ retrying: false })
