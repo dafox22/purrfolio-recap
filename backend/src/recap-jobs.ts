@@ -10,7 +10,10 @@ import type { Coingecko } from './coingecko.ts'
 import { toDecisions, type Decision } from './decisions.ts'
 import type { Job, JobStore } from './job-store.ts'
 import type { Market, Moods } from './market.ts'
-import { buildStory, STORY_VERSION, type Story } from './story.ts'
+import { classifyToken, type DnaResult } from './dna.ts'
+import { buildStory, firstBuys, STORY_VERSION, type Story } from './story.ts'
+import { MIN_HOLDERS_TODAY } from './story-early.ts'
+import type { HolderPoint, TokenInfos } from './token-info.ts'
 import { kindFinder, stillTrades, type Tokens } from './tokens.ts'
 import { BotCapError, fetchWalletYear } from './trades.ts'
 
@@ -36,6 +39,8 @@ export interface RecapJobsOptions {
   store: JobStore
   // For the Fear & Greed index of a day. Without it the story has no market mood.
   market?: Market
+  // For token categories and holders. Without it the story has no DNA and no "You were early".
+  infos?: TokenInfos
   now?: () => number
   log?: (line: string) => void
   // Hands background work to the host, so it may go on after the answer is sent.
@@ -48,6 +53,7 @@ export class RecapJobs {
   private tokens: Tokens
   private store: JobStore
   private market: Market | undefined
+  private infos: TokenInfos | undefined
   private now: () => number
   private log: (line: string) => void
   private background: (work: Promise<void>) => void
@@ -59,6 +65,7 @@ export class RecapJobs {
     this.tokens = options.tokens
     this.store = options.store
     this.market = options.market
+    this.infos = options.infos
     this.now = options.now ?? Date.now
     this.log = options.log ?? ((line) => console.log(line))
     this.background = options.background ?? (() => {})
@@ -175,17 +182,53 @@ export class RecapJobs {
     const [kinds, moods] = await Promise.all([this.tokens.kinds(counter), this.moods(counter)])
     const traded = [...new Set(decisions.flatMap((decision) => [...decision.sold, ...decision.bought].map((leg) => leg.token)))]
     const facts = await this.tokens.facts(traded, counter)
-    return buildStory({
+    const base = {
       year: RECAP_YEAR,
       decisions,
       timeZone,
-      symbolOf: (token) => facts.get(token)?.symbol ?? null,
+      symbolOf: (token: string) => facts.get(token)?.symbol ?? null,
       kindOf: kindFinder(facts, kinds),
+      aliveOf: (token: string) => stillTrades(facts.get(token)),
+    }
+    const taste = await this.taste(traded, base, facts, counter)
+    return buildStory({
+      ...base,
       moods,
       now: Math.floor(this.now() / 1000),
-      aliveOf: (token) => stillTrades(facts.get(token)),
       launchOf: (token) => facts.get(token)?.poolCreatedAt ?? null,
+      ...taste,
     })
+  }
+
+  // The slow part: categories of every traded token for the DNA, and the holders of the tokens
+  // that could be "You were early". A recap is still a recap without them.
+  private async taste(
+    traded: string[],
+    base: Parameters<typeof firstBuys>[0],
+    facts: Awaited<ReturnType<Tokens['facts']>>,
+    counter: { calls: number },
+  ): Promise<{ groupOf?: (token: string) => DnaResult; holdersOf?: (token: string) => { today: number | null; chart: HolderPoint[] } }> {
+    if (!this.infos) return {}
+    try {
+      const tokens = traded.filter((token) => base.kindOf(token) === 'token')
+      const coinIds = tokens.map((token) => facts.get(token)?.coinId).filter((id): id is string => !!id)
+      const [infos, categories] = await Promise.all([this.infos.infos(tokens, counter), this.infos.categories(coinIds, counter)])
+      const groups = new Map<string, DnaResult>()
+      for (const token of tokens) {
+        const coinId = facts.get(token)?.coinId
+        groups.set(token, classifyToken({ address: token, onchainTags: infos.get(token)?.tags, coinCategories: coinId ? categories.get(coinId) : undefined }))
+      }
+      // Only tokens with enough holders today can be "You were early": the others need no chart.
+      const candidates = [...firstBuys(base).keys()].filter((token) => (infos.get(token)?.holders ?? 0) >= MIN_HOLDERS_TODAY)
+      const charts = await this.infos.holderCharts(candidates, counter)
+      return {
+        groupOf: (token) => groups.get(token) ?? 'other',
+        holdersOf: (token) => ({ today: infos.get(token)?.holders ?? null, chart: charts.get(token) ?? [] }),
+      }
+    } catch {
+      this.log('token categories and holders were not loaded')
+      return {}
+    }
   }
 
   // A recap is still a recap when the market mood cannot be loaded: its place stays empty.

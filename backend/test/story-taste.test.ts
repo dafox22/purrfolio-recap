@@ -1,0 +1,99 @@
+import assert from 'node:assert/strict'
+import { test } from 'node:test'
+import type { DnaResult } from '../src/dna.ts'
+import { buildDna, type DnaTrade } from '../src/story-dna.ts'
+import { buildEarly, roundHolders, type EarlyCandidate } from '../src/story-early.ts'
+import type { HolderPoint } from '../src/token-info.ts'
+
+// `count` trades of one token in one month.
+const trades = (token: string, group: DnaResult, month: number, count: number): DnaTrade[] => Array.from({ length: count }, () => ({ token, month, group }))
+
+test('the DNA: the three biggest groups, the rest as other, month by month', () => {
+  const dna = buildDna([
+    ...trades('wif', 'memes', 0, 4),
+    ...trades('bonk', 'memes', 1, 2),
+    ...trades('jup', 'defi', 1, 3),
+    ...trades('hnt', 'depin', 2, 2),
+    ...trades('render', 'ai', 2, 1),
+    ...trades('nameless', 'other', 2, 2),
+    // SOL and dollars are not counted.
+    ...trades('usdc', 'excluded', 2, 9),
+  ])!
+  assert.deepEqual(dna.groups, [
+    { group: 'memes', trades: 6 },
+    { group: 'defi', trades: 3 },
+    { group: 'depin', trades: 2 },
+  ])
+  assert.equal(dna.total, 14)
+  assert.equal(dna.other, 3)
+  assert.equal(dna.mixed, false)
+  assert.deepEqual(dna.months[0], [4, 0, 0, 0])
+  assert.deepEqual(dna.months[1], [2, 3, 0, 0])
+  assert.deepEqual(dna.months[2], [0, 0, 2, 3])
+  assert.deepEqual(dna.months[11], [0, 0, 0, 0])
+})
+
+test('no DNA under 5 tokens or when under 70% of the trades have a group', () => {
+  assert.equal(buildDna([...trades('a', 'memes', 0, 9), ...trades('b', 'defi', 0, 9), ...trades('c', 'ai', 0, 9), ...trades('d', 'cats', 0, 9)]), null)
+  const base = [...trades('a', 'memes', 0, 2), ...trades('b', 'defi', 0, 2), ...trades('c', 'ai', 0, 2), ...trades('d', 'cats', 0, 1)]
+  assert.equal(buildDna([...base, ...trades('e', 'other', 0, 4)]), null)
+  assert.notEqual(buildDna([...base, ...trades('e', 'other', 0, 3)]), null)
+})
+
+test('mixed: the biggest group has under 35% of the trades; equal groups follow the group order', () => {
+  const dna = buildDna([...trades('a', 'defi', 0, 3), ...trades('b', 'memes', 0, 3), ...trades('c', 'ai', 0, 3), ...trades('d', 'cats', 0, 2), ...trades('e', 'rwa', 0, 1)])!
+  assert.equal(dna.mixed, true)
+  assert.deepEqual(dna.groups.map((share) => share.group), ['memes', 'ai', 'defi'])
+  assert.equal(dna.other, 3)
+})
+
+test('eras: quarters in a row with the same leading group are one era', () => {
+  const dna = buildDna([
+    ...trades('wif', 'memes', 0, 5),
+    ...trades('bonk', 'memes', 4, 4),
+    ...trades('jup', 'defi', 4, 1),
+    ...trades('render', 'ai', 7, 6),
+    ...trades('hnt', 'depin', 7, 2),
+    // Two trades in the last quarter: too few to lead it.
+    ...trades('jup', 'defi', 10, 2),
+  ])!
+  assert.deepEqual(dna.eras, [
+    { group: 'memes', quarter: 0 },
+    { group: 'ai', quarter: 2 },
+  ])
+})
+
+const week = (index: number) => Date.UTC(2026, 0, 5 + 7 * index) / 1000
+const NOW = Date.UTC(2026, 11, 9) / 1000
+const chartOf = (counts: number[]): HolderPoint[] => counts.map((count, index) => [week(index), count])
+const candidate = (patch: Partial<EarlyCandidate>): EarlyCandidate => ({ symbol: 'BONK', boughtAt: week(2) + 3600, month: 0, holdersToday: 41_280, chart: chartOf([2000, 2600, 3142, 5000, 9000, 20_000, 38_000]), ...patch })
+
+test('holders are rounded to two digits that count', () => {
+  assert.equal(roundHolders(3142), 3100)
+  assert.equal(roundHolders(41_280), 41_000)
+  assert.equal(roundHolders(824_803), 820_000)
+  assert.equal(roundHolders(87), 87)
+})
+
+test('you were early: holders at the week of the buy against today', () => {
+  const early = buildEarly([candidate({})], NOW)!
+  assert.equal(early.symbol, 'BONK')
+  assert.equal(early.times, 13)
+  assert.deepEqual([early.from, early.to], [3100, 41_000])
+  // The line starts one point before the buy and ends today.
+  assert.deepEqual(early.line, [2600, 3142, 5000, 9000, 20_000, 38_000, 41_280])
+  assert.ok(early.you > 0 && early.you < 0.1)
+})
+
+test('you were early: the rules that keep a token out, and the biggest growth wins', () => {
+  // Under 1,000 holders today, under 50 at the buy, grew under three times, fell back, no chart near the buy.
+  assert.equal(buildEarly([candidate({ holdersToday: 900 })], NOW), null)
+  assert.equal(buildEarly([candidate({ chart: chartOf([10, 20, 40, 5000, 9000]) })], NOW), null)
+  assert.equal(buildEarly([candidate({ holdersToday: 9000 })], NOW), null)
+  assert.equal(buildEarly([candidate({ holdersToday: 20_000, chart: chartOf([2000, 2600, 3142, 5000, 60_000]) })], NOW), null)
+  assert.equal(buildEarly([candidate({ boughtAt: week(0) - 30 * 86400 })], NOW), null)
+  assert.equal(buildEarly([candidate({ holdersToday: null })], NOW), null)
+  const winner = buildEarly([candidate({}), candidate({ symbol: 'WIF', chart: chartOf([900, 1000, 1100, 5000, 30_000]) })], NOW)!
+  assert.equal(winner.symbol, 'WIF')
+  assert.equal(winner.times, 37)
+})

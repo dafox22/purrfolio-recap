@@ -5,6 +5,7 @@ import { MemoryJobStore } from '../src/job-store.ts'
 import { Market } from '../src/market.ts'
 import { RecapJobs } from '../src/recap-jobs.ts'
 import { MemoryStore } from '../src/store.ts'
+import { TokenInfos } from '../src/token-info.ts'
 import { STORY_VERSION } from '../src/story.ts'
 import { Tokens } from '../src/tokens.ts'
 import { MAX_PAGES_PER_WINDOW, MAX_ROWS_PER_YEAR, PAGE_SIZE, yearWindows } from '../src/trades.ts'
@@ -27,7 +28,9 @@ interface FakeTrade {
 const TOKEN_CALLS = 5
 const COIN_IDS: Record<string, string> = { usdc: 'usd-coin', usdt: 'tether' }
 // Tokens Coingecko knows by ticker only.
-const TICKERS: Record<string, string> = { jup: 'JUP' }
+const TICKERS: Record<string, string> = { jup: 'JUP', wif: 'WIF', bonk: 'BONK', mew: 'MEW', popcat: 'POPCAT' }
+// Onchain tags by token, for the DNA.
+const TAGS: Record<string, string[]> = { jup: ['Perpetuals Platforms'], wif: ['Dog'], bonk: ['Dog'], mew: ['Cat'], popcat: ['Cat'] }
 
 // A stand in for Coingecko wallet trades: filters by wallet and window, pages by cursor.
 function fakeCoingecko(trades: FakeTrade[], options: { endless?: boolean; failFirst?: number } = {}) {
@@ -45,8 +48,15 @@ function fakeCoingecko(trades: FakeTrade[], options: { endless?: boolean; failFi
       const addresses = url.pathname.split('/').at(-1)!.split(',')
       const data = addresses
         .filter((address) => COIN_IDS[address] || TICKERS[address])
-        .map((address) => ({ attributes: { address, symbol: TICKERS[address] ?? address.toUpperCase(), coingecko_coin_id: COIN_IDS[address] ?? null } }))
+        .map((address) => ({ attributes: { address, symbol: TICKERS[address] ?? address.toUpperCase(), coingecko_coin_id: COIN_IDS[address] ?? null, total_reserve_in_usd: '50000', volume_usd: { h24: '900' } } }))
       return Response.json({ data })
+    }
+    if (url.pathname.endsWith('/info')) {
+      const address = url.pathname.split('/').at(-2)!
+      return Response.json({ data: { attributes: { categories: TAGS[address] ?? [], holders: { count: 5000 } } } })
+    }
+    if (url.pathname.endsWith('/holders_chart')) {
+      return Response.json({ data: { attributes: { token_holders_list: [[new Date(Date.UTC(2025, 11, 29)).toISOString(), 400], [new Date(Date.UTC(2026, 0, 5)).toISOString(), 900]] } } })
     }
     if (url.pathname.endsWith('/global/fear_and_greed_chart')) {
       return Response.json({ fear_and_greed: [[Date.UTC(2026, 0, 1), 64, 'greed']] })
@@ -100,14 +110,15 @@ function row(trade: FakeTrade, index: number) {
 
 const jan = (day: number, hour = 12) => Date.UTC(2026, 0, day, hour) / 1000
 
-function setup(fake: ReturnType<typeof fakeCoingecko>, options: { workBudgetMs?: number; clock?: () => number; mood?: boolean } = {}) {
+function setup(fake: ReturnType<typeof fakeCoingecko>, options: { workBudgetMs?: number; clock?: () => number; mood?: boolean; infos?: boolean } = {}) {
   const clock = options.clock ?? (() => NOW)
   const lines: string[] = []
   const store = new MemoryJobStore(clock)
   const cache = new MemoryStore(clock)
   const tokens = new Tokens({ coingecko: fake.coingecko, store: cache })
   const market = options.mood ? new Market({ coingecko: fake.coingecko, store: cache, now: clock }) : undefined
-  const jobs = new RecapJobs({ coingecko: fake.coingecko, tokens, market, store, now: clock, log: (line) => lines.push(line), workBudgetMs: options.workBudgetMs })
+  const infos = options.infos ? new TokenInfos({ coingecko: fake.coingecko, store: cache }) : undefined
+  const jobs = new RecapJobs({ coingecko: fake.coingecko, tokens, market, infos, store, now: clock, log: (line) => lines.push(line), workBudgetMs: options.workBudgetMs })
   return { jobs, store, lines }
 }
 
@@ -295,9 +306,32 @@ test('without the mood chart the recap is still ready, and too little data has n
 test('a recap stored with an older story is computed again', async () => {
   const trades = Array.from({ length: 12 }, (_, i) => ({ wallet: WALLET, time: jan(1 + (i % 6)), tx: `tx${i}`, from: 'usdc', to: 'jup' }))
   const { job, jobs, store } = await run(trades)
-  await store.update(job.id, { story: { version: STORY_VERSION - 1, first: null, activity: null, top: null, hold: null, age: null, standing: null } })
+  await store.update(job.id, { story: { version: STORY_VERSION - 1, first: null, activity: null, top: null, hold: null, age: null, dna: null, early: null, standing: null } })
   const again = await jobs.start(WALLET, [WALLET], 'UTC')
   assert.notEqual(again.id, job.id)
   await jobs.idle()
   assert.equal((await jobs.get(again.id))!.story?.version, STORY_VERSION)
+})
+
+test('with categories and holders the story has a DNA and "You were early"', async () => {
+  const tokens = ['jup', 'wif', 'bonk', 'mew', 'popcat']
+  const trades = Array.from({ length: 15 }, (_, i) => ({ wallet: WALLET, time: jan(1 + (i % 6)) + i, tx: `tx${i}`, from: 'usdc', to: tokens[i % 5] }))
+  const fake = fakeCoingecko(trades)
+  const { jobs, lines } = setup(fake, { infos: true })
+  const started = await jobs.start(WALLET, [WALLET], 'UTC')
+  await jobs.idle()
+  const job = (await jobs.get(started.id))!
+  assert.equal(job.status, 'ready')
+  assert.deepEqual(job.story?.dna?.groups, [
+    { group: 'cats', trades: 6 },
+    { group: 'memes', trades: 6 },
+    { group: 'defi', trades: 3 },
+  ])
+  // Bought in the first days of January at about 400 holders, 5,000 today.
+  assert.equal(job.story?.early?.times, 12)
+  assert.deepEqual([job.story?.early?.from, job.story?.early?.to], [400, 5000])
+  assert.deepEqual(job.story?.standing, { picks: 5, alive: 5 })
+  // Five token infos and five holder charts on top of the trades and the token facts.
+  assert.equal(job.calls, yearWindows(2026, NOW).length + TOKEN_CALLS + 10)
+  assert.equal(lines.some((line) => line.includes('not loaded')), false)
 })

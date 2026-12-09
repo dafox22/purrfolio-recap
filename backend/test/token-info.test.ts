@@ -1,0 +1,50 @@
+import assert from 'node:assert/strict'
+import { test } from 'node:test'
+import { Coingecko } from '../src/coingecko.ts'
+import { MemoryStore } from '../src/store.ts'
+import { TokenInfos } from '../src/token-info.ts'
+
+function setup() {
+  const state = { paths: [] as string[] }
+  const fetchFn = (async (input: string | URL | Request) => {
+    const url = new URL(String(input))
+    state.paths.push(url.pathname)
+    if (url.pathname.endsWith('/gone/info')) return Response.json({ errors: [{ status: '404', title: 'Not Found' }] }, { status: 404 })
+    if (url.pathname.endsWith('/info')) {
+      return Response.json({ data: { attributes: { categories: ['Pump Fun', 'Cat'], holders: { count: 4200 }, coingecko_coin_id: null } } })
+    }
+    if (url.pathname.endsWith('/holders_chart')) {
+      assert.equal(url.searchParams.get('days'), 'max')
+      return Response.json({ data: { attributes: { token_holders_list: [['2026-02-09T00:00:00.000Z', 320], ['2026-02-02T00:00:00.000Z', 150]] } } })
+    }
+    if (url.pathname.startsWith('/api/v3/coins/')) return Response.json({ categories: ['DePIN', 'Solana Ecosystem'] })
+    return Response.json({})
+  }) as typeof fetch
+  const coingecko = new Coingecko({ apiKey: 'test-key', fetchFn, sleep: async () => {}, maxPerMinute: 1_000_000 })
+  return { infos: new TokenInfos({ coingecko, store: new MemoryStore() }), state }
+}
+
+test('token info: tags and holders, one call per token, the second time from the cache', async () => {
+  const { infos, state } = setup()
+  const counter = { calls: 0 }
+  const first = await infos.infos(['mew', 'gone', 'mew'], counter)
+  assert.deepEqual(first.get('mew'), { address: 'mew', tags: ['Pump Fun', 'Cat'], holders: 4200 })
+  // A token Coingecko does not know is an empty answer and is remembered too.
+  assert.deepEqual(first.get('gone'), { address: 'gone', tags: [], holders: null })
+  assert.equal(counter.calls, 2)
+  await infos.infos(['mew', 'gone'], counter)
+  assert.equal(counter.calls, 2)
+  assert.equal(state.paths.length, 2)
+})
+
+test('coin categories and the holders chart, oldest point first', async () => {
+  const { infos } = setup()
+  const counter = { calls: 0 }
+  assert.deepEqual((await infos.categories(['helium'], counter)).get('helium'), ['DePIN', 'Solana Ecosystem'])
+  const chart = (await infos.holderCharts(['mew'], counter)).get('mew')!
+  assert.deepEqual(chart, [
+    [Date.UTC(2026, 1, 2) / 1000, 150],
+    [Date.UTC(2026, 1, 9) / 1000, 320],
+  ])
+  assert.equal(counter.calls, 2)
+})

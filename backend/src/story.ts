@@ -2,16 +2,21 @@
 // job. The phone gets this and nothing else: no raw trades, no amounts, no addresses.
 // Built so far: screen 1 (the first trade of the year), screen 2 (days, busiest day, mood) and
 // screen 3 (the most traded tokens), screen 4 (the longest hold), screen 5 (crypto age) and
-// screen 8 (still standing).
+// screen 8 (still standing), with screen 6 (the DNA, src/story-dna.ts) and screen 7 (you were
+// early, src/story-early.ts).
 // A screen that has too little behind it is left out by the rules of build notes section 12.
 
+import type { DnaResult } from './dna.ts'
+import { buildDna, type Dna, type DnaTrade } from './story-dna.ts'
+import { buildEarly, type Early } from './story-early.ts'
+import type { HolderPoint } from './token-info.ts'
 import type { Decision, Leg, TokenKind } from './decisions.ts'
 import type { Mood, MoodDay, Moods } from './market.ts'
 import { SOL_MINTS } from './tokens.ts'
 
 // Raised whenever the story gains or changes a field, so a stored recap of an older shape is
 // computed again instead of being shown with holes.
-export const STORY_VERSION = 4
+export const STORY_VERSION = 5
 
 export interface FirstTrade {
   // The ticker without the "$". The app adds it.
@@ -125,6 +130,8 @@ export interface Story {
   top: TopTokens | null
   hold: Hold | null
   age: Age | null
+  dna: Dna | null
+  early: Early | null
   standing: Standing | null
 }
 
@@ -142,6 +149,10 @@ export interface StoryInput {
   aliveOf: (token: string) => boolean
   // UNIX seconds: when the token was launched, as far as Coingecko knows.
   launchOf: (token: string) => number | null
+  // The DNA group of a token. Without it the story has no DNA.
+  groupOf?: (token: string) => DnaResult
+  // Holders of a token today and over time. Without it the story has no "You were early".
+  holdersOf?: (token: string) => { today: number | null; chart: HolderPoint[] }
 }
 
 const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
@@ -410,6 +421,45 @@ function standing(input: StoryInput): Standing | null {
   return { picks: picks.length, alive: picks.filter((token) => input.aliveOf(token)).length }
 }
 
+// Screen 6: every trade of a token this year, with the token's group.
+function dna(input: StoryInput): Dna | null {
+  const groupOf = input.groupOf
+  if (!groupOf) return null
+  const trades: DnaTrade[] = []
+  for (const decision of input.decisions) {
+    const local = localTime(decision.time, input.timeZone)
+    if (local.year !== input.year) continue
+    const tokens = new Set([...decision.sold, ...decision.bought].map((leg) => leg.token))
+    for (const token of tokens) if (input.kindOf(token) === 'token') trades.push({ token, month: local.month, group: groupOf(token) })
+  }
+  return buildDna(trades)
+}
+
+// The tokens bought this year with the moment of the first buy. Only tokens that have a ticker
+// and still trade: the others never get "You were early".
+export function firstBuys(input: Pick<StoryInput, 'decisions' | 'year' | 'timeZone' | 'kindOf' | 'symbolOf' | 'aliveOf'>): Map<string, number> {
+  const buys = new Map<string, number>()
+  for (const decision of input.decisions) {
+    if (localTime(decision.time, input.timeZone).year !== input.year) continue
+    for (const leg of decision.bought) {
+      if (buys.has(leg.token) || input.kindOf(leg.token) !== 'token') continue
+      if (!cleanSymbol(input.symbolOf(leg.token)) || !input.aliveOf(leg.token)) continue
+      buys.set(leg.token, decision.time)
+    }
+  }
+  return buys
+}
+
+function early(input: StoryInput): Early | null {
+  const holdersOf = input.holdersOf
+  if (!holdersOf) return null
+  const candidates = [...firstBuys(input)].map(([token, boughtAt]) => {
+    const holders = holdersOf(token)
+    return { symbol: cleanSymbol(input.symbolOf(token))!, boughtAt, month: localTime(boughtAt, input.timeZone).month, holdersToday: holders.today, chart: holders.chart }
+  })
+  return buildEarly(candidates, input.now)
+}
+
 export function buildStory(input: StoryInput): Story {
   return {
     version: STORY_VERSION,
@@ -418,6 +468,8 @@ export function buildStory(input: StoryInput): Story {
     top: topTokens(input),
     hold: longestHold(input),
     age: age(input),
+    dna: dna(input),
+    early: early(input),
     standing: standing(input),
   }
 }

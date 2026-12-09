@@ -17,6 +17,7 @@ import { RecapJobs } from './recap-jobs.ts'
 import { createApp } from './routes.ts'
 import { MemoryStore } from './store.ts'
 import { connectSupabase } from './supabase.ts'
+import { TokenInfos } from './token-info.ts'
 import { Tokens } from './tokens.ts'
 
 const hosted = Boolean(process.env.VERCEL)
@@ -43,6 +44,7 @@ const jobs = coingecko
       coingecko,
       tokens: new Tokens({ coingecko, store }),
       market,
+      infos: new TokenInfos({ coingecko, store }),
       store: supabase?.jobs ?? new MemoryJobStore(),
       // On Vercel the function may go on with the job after the answer is sent.
       background: hosted ? (work) => waitUntil(work) : undefined,

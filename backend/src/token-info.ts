@@ -1,0 +1,101 @@
+// The slower facts about a token, one Coingecko call each, kept in the shared cache so a popular
+// token is asked for once for all users:
+// - Token Info: its onchain tags and how many wallets hold it today
+// - the coin page: the Coingecko categories of a listed token
+// - the holders chart: how the number of holders grew
+// Used by the DNA (screen 6) and "You were early" (screen 7).
+
+import { CoingeckoError, type CallCounter, type Coingecko } from './coingecko.ts'
+import type { Store } from './store.ts'
+
+const INFO_KEEP_MS = 24 * 60 * 60 * 1000
+// Categories of a coin change rarely.
+const CATEGORIES_KEEP_MS = 7 * 24 * 60 * 60 * 1000
+const CHART_KEEP_MS = 24 * 60 * 60 * 1000
+const SLICE = 24
+
+export interface TokenInfo {
+  address: string
+  // Tags from Token Info, like "Pump Fun" or "Cat". Empty when Coingecko has none.
+  tags: string[]
+  // Wallets that hold the token today, when Coingecko counts them.
+  holders: number | null
+}
+
+// One point of the holders chart: UNIX seconds and the number of holders.
+export type HolderPoint = [number, number]
+
+export class TokenInfos {
+  private coingecko: Coingecko
+  private store: Store
+
+  constructor(options: { coingecko: Coingecko; store: Store }) {
+    this.coingecko = options.coingecko
+    this.store = options.store
+  }
+
+  // Token Info for every address. What the cache has costs no call.
+  async infos(addresses: string[], counter?: CallCounter): Promise<Map<string, TokenInfo>> {
+    return this.cached(addresses, (address) => `info:${address}`, INFO_KEEP_MS, async (address) => {
+      const body = await this.ask(`/onchain/networks/solana/tokens/${address}/info`, counter)
+      const a = body?.data?.attributes ?? {}
+      const holders = Number(a.holders?.count)
+      return { address, tags: strings(a.categories), holders: Number.isFinite(holders) && holders > 0 ? holders : null }
+    })
+  }
+
+  // The Coingecko categories of every listed coin.
+  async categories(coinIds: string[], counter?: CallCounter): Promise<Map<string, string[]>> {
+    return this.cached(coinIds, (id) => `coincat:${id}`, CATEGORIES_KEEP_MS, async (id) => {
+      const body = await this.ask(`/coins/${encodeURIComponent(id)}?localization=false&tickers=false&market_data=false&community_data=false&developer_data=false&sparkline=false`, counter)
+      return strings(body?.categories)
+    })
+  }
+
+  // The holders of a token over time, oldest first. Empty when Coingecko has no chart for it.
+  async holderCharts(addresses: string[], counter?: CallCounter): Promise<Map<string, HolderPoint[]>> {
+    return this.cached(addresses, (address) => `holders:${address}`, CHART_KEEP_MS, async (address) => {
+      const body = await this.ask(`/onchain/networks/solana/tokens/${address}/holders_chart?days=max`, counter)
+      const points: HolderPoint[] = []
+      for (const row of body?.data?.attributes?.token_holders_list ?? []) {
+        const at = typeof row?.[0] === 'number' ? row[0] : Date.parse(String(row?.[0])) / 1000
+        const count = Number(row?.[1])
+        if (Number.isFinite(at) && Number.isFinite(count)) points.push([Math.floor(at > 1e11 ? at / 1000 : at), count])
+      }
+      return points.sort((a, b) => a[0] - b[0])
+    })
+  }
+
+  // A token Coingecko does not know answers 404: that is an empty answer, not a failure.
+  private async ask(path: string, counter?: CallCounter): Promise<any> {
+    try {
+      return await this.coingecko.get(path, counter)
+    } catch (error) {
+      if (error instanceof CoingeckoError && (error.status === 404 || error.status === 400)) return null
+      throw error
+    }
+  }
+
+  private async cached<T>(ids: string[], keyOf: (id: string) => string, keepMs: number, fetchOne: (id: string) => Promise<T>): Promise<Map<string, T>> {
+    const wanted = [...new Set(ids)]
+    const kept = await this.store.getMany<T>(wanted.map(keyOf))
+    const found = new Map<string, T>()
+    const missing: string[] = []
+    for (const id of wanted) {
+      const value = kept.get(keyOf(id))
+      if (value !== undefined) found.set(id, value)
+      else missing.push(id)
+    }
+    // In slices, each saved as soon as it is in: a job that runs out of time does not pay twice.
+    for (let i = 0; i < missing.length; i += SLICE) {
+      const fresh = await Promise.all(missing.slice(i, i + SLICE).map(async (id) => [id, await fetchOne(id)] as [string, T]))
+      for (const [id, value] of fresh) found.set(id, value)
+      await this.store.setMany(fresh.map(([id, value]) => [keyOf(id), value] as [string, T]), keepMs)
+    }
+    return found
+  }
+}
+
+function strings(value: unknown): string[] {
+  return Array.isArray(value) ? value.filter((item): item is string => typeof item === 'string') : []
+}
