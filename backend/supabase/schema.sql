@@ -152,6 +152,11 @@ begin
 end;
 $$;
 
+-- The backend's role may use the tables. Nobody else gets anything.
+grant usage on schema public to service_role;
+grant all on table public.cache, public.jobs, public.job_parts, public.rate, public.usage to service_role;
+revoke all on table public.cache, public.jobs, public.job_parts, public.rate, public.usage from anon, authenticated;
+
 -- The functions are for the backend only.
 revoke execute on function public.cache_get(text[]) from public, anon, authenticated;
 revoke execute on function public.cache_set(jsonb, double precision) from public, anon, authenticated;
