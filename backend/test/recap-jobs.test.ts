@@ -133,6 +133,7 @@ test('a wallet with more than one page is read to the end', async () => {
 test('a wallet that fills 50 pages in one window gets the bot answer', async () => {
   const { job, jobs, lines, state } = await run([], [WALLET], { endless: true })
   assert.equal(job.status, 'bot')
+  assert.equal(job.botWallet, WALLET)
   assert.deepEqual(jobs.stats, { finished: 1, botCapHits: 1 })
   assert.ok(lines.includes('bot cap hit: 1 of 1 recaps so far'))
   assert.ok(state.requests >= MAX_PAGES_PER_WINDOW)

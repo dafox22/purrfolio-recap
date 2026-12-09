@@ -25,6 +25,8 @@ export interface Job {
   calls: number
   // Filled when the status is ready or not_enough_data.
   summary?: { trades: number; activeDays: number }
+  // Filled when the status is bot: the wallet that hit the cap.
+  botWallet?: string
   trades?: Trade[]
 }
 
@@ -103,7 +105,12 @@ export class RecapJobs {
     try {
       const all: Trade[] = []
       for (const wallet of job.wallets) {
-        all.push(...(await fetchWalletYear(this.coingecko, wallet, RECAP_YEAR, this.now(), job)))
+        try {
+          all.push(...(await fetchWalletYear(this.coingecko, wallet, RECAP_YEAR, this.now(), job)))
+        } catch (error) {
+          if (error instanceof BotCapError) job.botWallet = wallet
+          throw error
+        }
       }
       all.sort((a, b) => a.time - b.time)
       const summary = { trades: new Set(all.map((trade) => trade.txHash)).size, activeDays: countDays(all, job.timeZone) }

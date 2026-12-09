@@ -156,7 +156,8 @@ test('http: sign in, then check a wallet set', async () => {
 
   const extra = testWallet().address
   assert.equal((await check([wallet.address, extra])).status, 200)
-  assert.equal((await check([extra, wallet.address])).status, 403)
+  // The signed in wallet may be left out, for example when it is the bot of the set.
+  assert.equal((await check([extra])).status, 200)
   assert.equal((await check([wallet.address, 'nonsense'])).status, 400)
   assert.equal((await check([wallet.address, extra, extra])).status, 400)
   assert.equal((await check([wallet.address, ...Array.from({ length: 10 }, () => testWallet().address)])).status, 400)
