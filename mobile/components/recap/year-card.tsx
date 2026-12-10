@@ -60,21 +60,28 @@ export function whyLine(card: CardData, hold?: Story['hold']): string {
   }
 }
 
-// The six stats. A stat without data is left out.
+// The six stats: trades, tokens traded, most traded, most active on, longest streak, busiest
+// month (Foxy, 10 Dec: "Longest streak" took the place of "First trade"). A stat without data is
+// left out. Two of them have a stand-in, the first trade of the year:
+// - "Most active on" without the mood screen (under 10 active days),
+// - "Longest streak" without the longest hold screen (nothing held for a day).
+// When both are missing "First trade" stands twice. Foxy: that is fine.
 export function cardStats(story: Story): { label: string; value: string; gold?: boolean }[] {
   const card = story.card
   if (!card) return []
   const stats: { label: string; value: string; gold?: boolean }[] = []
+  const firstTrade = story.first ? { label: 'First trade', value: `${MONTHS_SHORT[story.first.month]} ${story.first.day}` } : null
   if (story.activity) stats.push({ label: 'Trades', value: number(story.activity.trades) })
   stats.push({ label: 'Tokens traded', value: number(card.tokens) })
   if (card.mostTraded) stats.push({ label: 'Most traded', value: `$${card.mostTraded}`, gold: true })
-  // The mood of the most active days, the same as on screen 2. Without that screen: the hold.
+  // The mood of the most active days, the same as on screen 2.
   if (story.activity?.moodDays) {
     const word = MOODS[topMood(story.activity.moodDays)].word
     stats.push({ label: 'Most active on', value: `${word.slice(0, 1)}${word.slice(1).toLowerCase()} days` })
-  } else if (story.hold) stats.push({ label: 'Longest hold', value: `${story.hold.days} ${story.hold.days === 1 ? 'day' : 'days'}` })
-  else if (story.activity) stats.push({ label: 'Active days', value: number(story.activity.activeDays) })
-  if (story.first) stats.push({ label: 'First trade', value: `${MONTHS_SHORT[story.first.month]} ${story.first.day}` })
+  } else if (firstTrade) stats.push(firstTrade)
+  // The same number of days as the longest hold screen.
+  if (story.hold) stats.push({ label: 'Longest streak', value: `${number(story.hold.days)} ${story.hold.days === 1 ? 'day' : 'days'}` })
+  else if (firstTrade) stats.push(firstTrade)
   stats.push({ label: 'Busiest month', value: MONTHS[card.busiestMonth] })
   return stats
 }
@@ -169,8 +176,8 @@ export function CardFace({ story, scale }: { story: Story; scale: number }) {
       ) : null}
       <View style={[styles.rule, { marginVertical: 18 * scale }]} />
       <View style={[styles.stats, { rowGap: 16 * scale }]}>
-        {cardStats(story).map((stat) => (
-          <View key={stat.label} style={styles.stat}>
+        {cardStats(story).map((stat, index) => (
+          <View key={`${index} ${stat.label}`} style={styles.stat}>
             <Text style={[styles.label, { fontSize: 11 * scale, letterSpacing: 1.1 * scale, color: colors.quiet, marginBottom: 4 * scale }]}>{stat.label}</Text>
             <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.6} style={[styles.value, { fontSize: 25 * scale, lineHeight: 30 * scale, letterSpacing: -0.9 * scale, color: stat.gold ? colors.gold : colors.milk }]}>
               {stat.value}
