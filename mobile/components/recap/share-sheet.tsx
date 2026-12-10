@@ -70,6 +70,8 @@ const ICONS: Record<Target, ReactNode> = {
   ),
 }
 
+const PACKAGES = { [Social.Twitter]: 'com.twitter.android', [Social.Telegram]: 'org.telegram.messenger' }
+
 const TARGETS: { key: Target; label: string; done?: string }[] = [
   { key: 'save', label: 'Save', done: 'Saved' },
   { key: 'x', label: 'X' },
@@ -92,22 +94,39 @@ export function ShareSheet({ spec, story, goal, onClose }: ShareSheetProps) {
   const full = useRef<ComponentRef<typeof View>>(null)
   const image = useRef<Promise<string> | null>(null)
   const [done, setDone] = useState<Target | null>(null)
+  // The target whose share did not go through. Its label says so for a moment.
+  const [problem, setProblem] = useState<Target | null>(null)
 
   useEffect(() => {
-    if (!done) return
-    const timer = setTimeout(() => setDone(null), DONE_MS)
+    if (!done && !problem) return
+    const timer = setTimeout(() => {
+      setDone(null)
+      setProblem(null)
+    }, DONE_MS)
     return () => clearTimeout(timer)
-  }, [done])
+  }, [done, problem])
 
   // The card is drawn once more out of sight at the size of the image, and captured on the first
   // tap on a target.
   const picture = () => {
-    image.current ??= captureRef(full, { format: 'png', quality: 1, result: 'tmpfile', fileName: 'purrfolio-recap', width: IMAGE_WIDTH, height: IMAGE_HEIGHT })
+    if (!image.current) {
+      const made = captureRef(full, { format: 'png', quality: 1, result: 'tmpfile', fileName: 'purrfolio-recap', width: IMAGE_WIDTH, height: IMAGE_HEIGHT })
+      image.current = made
+      // An image that could not be made is not kept: the next tap makes it again.
+      made.catch(() => {
+        if (image.current === made) image.current = null
+      })
+    }
     return image.current
   }
   // The Android share menu: also the way out when a target is not there.
   const menu = async () => Sharing.shareAsync(await picture(), { mimeType: 'image/png', dialogTitle: 'Share my Recap' })
   const to = async (social: Social.Twitter | Social.Telegram) => {
+    // Without the app the share library would open the store: the share menu is the way out.
+    const installed = await Share.isPackageInstalled(PACKAGES[social])
+      .then((answer) => answer.isInstalled)
+      .catch(() => false)
+    if (!installed) return menu()
     try {
       await Share.shareSingle({ social, url: await picture(), type: 'image/png' })
     } catch {
@@ -115,6 +134,7 @@ export function ShareSheet({ spec, story, goal, onClose }: ShareSheetProps) {
     }
   }
   const act = async (target: Target) => {
+    setProblem(null)
     try {
       if (target === 'save') {
         await Asset.create(await picture())
@@ -127,7 +147,8 @@ export function ShareSheet({ spec, story, goal, onClose }: ShareSheetProps) {
       } else await menu()
     } catch {
       // Saving needs a permission before Android 11: the share menu can save there.
-      if (target === 'save') await menu().catch(() => {})
+      const saved = target === 'save' && (await menu().then(() => true, () => false))
+      if (!saved) setProblem(target)
     }
   }
 
@@ -173,7 +194,7 @@ export function ShareSheet({ spec, story, goal, onClose }: ShareSheetProps) {
           {TARGETS.map((target) => (
             <Pressable key={target.key} accessibilityRole="button" onPress={() => act(target.key)} style={({ pressed }) => [styles.target, pressed && { opacity: 0.6 }]}>
               <View style={[styles.circle, done === target.key && { backgroundColor: 'rgba(255,200,87,0.3)' }]}>{ICONS[target.key]}</View>
-              <Text style={styles.targetText}>{done === target.key && target.done ? target.done : target.label}</Text>
+              <Text style={styles.targetText}>{problem === target.key ? 'Try again' : done === target.key && target.done ? target.done : target.label}</Text>
             </Pressable>
           ))}
         </View>
