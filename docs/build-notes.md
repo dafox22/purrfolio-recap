@@ -65,12 +65,12 @@ Sources: https://docs.expo.dev/versions/latest/sdk/screen-capture/ , https://dev
 ### What gets shared
 - Not the raw screenshot. The app draws its own clean share card for the part that was on screen and shares that image. The user's own screenshot stays in the gallery untouched.
 - Render the card off screen at 1080 x 1920 and capture it (for example `react-native-view-shot`). Share it with the Android share menu (for example `expo-sharing` or `react-native-share`).
-- One card design per part, in the same look: small label "My 2026 on Solana", the gold serif line, the giant word or number, one serif line under it, footer "Purrfolio Recap" and "Data: Coingecko".
+- **The card carries what the user saw in the app (Foxy, 10 Dec).** The part that was on screen is drawn once more in its end state: its gold line, its number, its disc, its chart or its cards, its warm line. Nothing moves. It is drawn on the 390 wide board, 9:16 tall, and sized to the image; the top room is a little smaller than on screen because no settings button stands there. Footer: "Purrfolio Recap" on the left and "Powered by Coingecko" on the right. Two changes to the words: the gold line and the white serif line go into the user's own voice ("you kept coming back to" becomes "I kept coming back to", "of your active days" becomes "of my active days"); the warm line and the small notes stay as the cat said them. A token picked by a tap (top list, DNA month, a dot) is not carried over: the card shows the part as it first comes. The year card keeps its own card (section 7). The questions and the pack have no card. Before 10 Dec every part had one plain look (label "My 2026 on Solana", gold line, giant word or number, one serif line).
 
 ### Share card rules (privacy)
-A share card never shows: amounts, wallet addresses, .sol names, percentages.
-- Exact dates and times ARE shown, like Spotify (Foxy, 8 Dec). The first trade card says "January 3 at 14:20".
-- Market mood and DNA: the card says the word (Greed days, memecoins), not the percent.
+A share card shows what its story part shows, percentages included (Foxy, 10 Dec: "forget that rule, it carries what the user sees in the app"; before, a card never showed a percent). It still never shows amounts of money, wallet addresses or .sol and .skr names: no story part shows them, and a new part that did could not be shared as it is.
+- Exact dates and times ARE shown, like Spotify (Foxy, 8 Dec).
+- Market mood and DNA: the card carries the gauge and the bars with their percent, as on screen.
 - Counts that are not money are fine (143 days, 31 of 48, 214 days).
 
 ### Sheet content
@@ -170,7 +170,7 @@ Decision (Foxy, 9 Dec): HERO 1 from page 2 (board C32_s10_word) is the screen. T
 - Data: Coingecko wallet trades per year (30 day windows like 2026, about 12 calls per year), token categories for the taste pills, the Fear & Greed chart for the gauges. Load 2025 with the rest of the recap and an older year only when its chip is tapped.
 - Taste colours (Foxy, 9 Dec): the 2026 groups keep the colours they have on the DNA screen and the card (gold, silver, violet by rank). In the picked year the same group keeps the same colour; a group that is not in the 2026 top three gets grey #8F8899, then cream #E8DDC6, then #5E5670. Two groups never share a colour.
 - Fewer than 10 active days in the picked year: that year's gauge is hidden. No earlier year with 10 or more trades: the screen is skipped.
-- The share card leaves out the % on the gauges.
+- The share card carries the % on the gauges, as on screen (Foxy, 10 Dec; before it left them out).
 - On the canvas: F02_VsLast (FOCUSED) works with taps, V02_VsBusy (LOUDER), V02_VsGrass (CALMER) and V02_VsSteady (STEADY) show the other words with 2025 picked. The gray note x_vs explains the screen.
 
 ## 9b. Later, not in this release
@@ -398,7 +398,17 @@ The recap is computed on the server as a job in a queue. The phone only shows th
 
 **Error.** If a request fails, the hint line changes to "Something went wrong on our side. Trying again…" and the app retries by itself after 2 s, 5 s and 15 s. Nothing else on the screen changes. Never show fake or demo data.
 
-**Slow (V02_LoadSlow).** After 30 s, or after the 3 retries failed: the gold line changes to "This is taking longer than we expected." and under it "Lots of people are opening their Recap right now. You are in the queue, so you can close the app. We will send you a notification when your Recap is ready." The job keeps running on the server. If notifications are off, a quiet outline button "Turn on notifications" asks for the Android permission (POST_NOTIFICATIONS, Android 13 and newer). If they are on, no button. If the Recap finishes while the app is still open, the screen simply goes to the intro.
+**The place in line (Foxy, 10 Dec).** The first 5 s of the screen are as above. A recap that is not ready after 5 s gets a pill under the progress dots (fade in and 8 px up, 0.5 s; reduced motion: it is just there). Nothing above it moves when it comes.
+- The glass of the next arrow: fill rgba(12,10,18,0.42) over a blur of 14 (expo-blur, tint dark), a 1 px Warm Milk ring at 40% on the inner edge, fully rounded, padding 10 and 18.
+- Left: "IN LINE" (9 px, 800, letter spacing 0.9, #C9C1D2) and under it the place in gold ("#7", 22 px, 800, tabular numbers). A 1 px divider, milk at 18%. Right: "WAITING" and the time in milk ("0:14"), counted from the moment the loading screen came, which is right after the tap that asked for the recap.
+- Nothing ahead (0): the left side says "YOUR TURN" and "Sniffing" in gold.
+- The hint under the pill, on one line: "Lots of people are opening their Recap right now." while others are ahead, "Almost there. Thanks for waiting." when it is the user's turn.
+- The place cannot be loaded: no left side and no divider, only the time, and the hint stays "Big wallets take a little longer. Thanks for waiting." (it says nothing about other people when nothing is known). Never a made up number.
+- The pill stays on the slow state below and keeps counting (it does not slide in a second time). When the answer comes it fades away. A recap whose answer came before 5 s never gets a pill.
+- Where the place comes from: every answer about a job that is not finished (`POST /recap`, `GET /recap/:id`, asked every 2 s as before, no extra request) carries `ahead`: the number of other jobs that are queued or running, were created earlier, and were touched by a worker in the last 60 s (a job of an app that was closed drops out). Only this number leaves the server, nothing of another job. The server has no strict line: recaps are computed side by side and share one Coingecko limit, so the older ones are served first in effect; with nothing older still running the place is 0. The number shown is `ahead` as it is: "#1" means one recap is ahead.
+- In development the states can be looked at alone: `/loading?preview=normal&ahead=7`, `ahead=0`, without `ahead` (place not known), and `preview=slow` the same way. Never in a release build.
+
+**Slow (V02_LoadSlow).** After 15 s (Foxy, 10 Dec; 30 s before), or after the 3 retries failed: the gold line changes to "This is taking longer than we expected." and under it "Lots of people are opening their Recap right now. You are in the queue, so you can close the app. We will send you a notification when your Recap is ready." The job keeps running on the server. If notifications are off, a quiet outline button "Turn on notifications" asks for the Android permission (POST_NOTIFICATIONS, Android 13 and newer). If they are on, no button. If the Recap finishes while the app is still open, the screen simply goes to the intro.
 
 **Notifications** (sender: the cat's name, cat voice, never about prices or advice):
 1. The moment the Recap is ready: "Your 2026 Recap is ready. Mittens sniffed through every trade."

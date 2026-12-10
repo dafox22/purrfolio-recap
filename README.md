@@ -37,7 +37,7 @@ The app shows "Powered by Coingecko" with a link.
 ## Rules we keep
 
 - Real data only. There is no demo or fake data anywhere. A wallet with too little history gets an honest "Not much data" screen.
-- Share images never show amounts, wallet addresses, names or percentages.
+- Share images show what the story screen shows, and never amounts of money, wallet addresses or names.
 - No advice. The cat never tells anyone to buy or sell.
 
 ## Run it yourself
