@@ -49,7 +49,6 @@
     "expo-constants": "~58.0.13",
     "expo-dev-client": "~58.0.16",
     "expo-font": "~58.0.10",
-    "expo-haptics": "~58.0.7",
     "expo-image": "~58.0.17",
     "expo-intent-launcher": "~58.0.3",
     "expo-linking": "~58.0.14",

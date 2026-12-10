@@ -40,6 +40,8 @@ const NOTIFICATIONS = 'android.permission.POST_NOTIFICATIONS'
 const MIN_SHOWN_MS = 5750
 // Push is cut for now (Foxy, 9 Dec). Set to true when the server can send one: the slow state then
 // offers "Turn on notifications" again. Its text must then promise the notification again too.
+// The app does not declare the notification permission while push is cut (app.json blocks it):
+// take it out of "blockedPermissions" and put it into "permissions" there when push comes back.
 const PUSH_ENABLED = false
 // The pill with the place in line comes when the recap is not ready after this long.
 const PILL_AFTER_S = 5

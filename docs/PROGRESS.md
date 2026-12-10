@@ -358,6 +358,8 @@ Share:
 
 - **Seal: live since 10 Dec, about 17:40.** Pushed with Foxy's yes (main at 8869ff1), the two tables are in Supabase (Foxy ran the schema), the key of the shared wallet is in Vercel (Foxy put it in), redeployed. The Seeker shows "Seal it onchain". First test by Foxy, closing the Seed Vault wallet: the wallet answers `session-closed`, not "cancelled", so the app said "That did not go through." Fixed in the app: a broken off session with nothing on Solana reads as a closed wallet, after a 2 s look. Two of the ten tries of Foxy's wallet were used by this. Then, with Foxy at the phone: closing the wallet shows "You closed your wallet." (he says it works), airplane mode during sending (he says it works, also after the network came back), and **the first real seal landed on mainnet at 16:41 UTC** ("Fewer memecoins", success, finalized, fee 0.00001 SOL from the fee payer, memo text right, checked by Claude in the explorer through "View transaction"). The Seed Vault wallet does not change the transaction. Foxy's wallet used 6 of its 10 tries and is sealed for good now, so further tests of the goal screen need another wallet. The goal screen no longer picks the goal of last time by itself (Foxy). Still to test: the Fake Wallet.
 
+- **Permissions (10 Dec, Foxy: "only what is needed", the dApp Store had a problem with this last time).** The release build now asks for four, all without a prompt: `INTERNET`, `ACCESS_NETWORK_STATE`, `MODIFY_AUDIO_SETTINGS`, `DETECT_SCREEN_CAPTURE`. Taken out: notifications, the foreground media service with its two permissions, `VIBRATE` (with the unused `expo-haptics`), `WAKE_LOCK`, and `ACTIVITY_RECOGNITION` goes with the next build. The table and the reasons are in build notes, section 17. `expo prebuild` made the `android` folder again, so the release APK of 14:16 is gone from this Mac; the next one has to be built anyway. No APK was given to Foxy (his words: not yet). The Seeker runs a new development build with these settings.
+
 ## Waiting on Foxy
 
 1. Nothing for hosting. One real recap ran from the Seeker through Vercel and Supabase: ready in 2.3 s, 18 Coingecko calls, the usage table counted it.
@@ -402,7 +404,7 @@ Fix before the release:
 
 Small:
 
-8. Permissions nobody uses: `ACTIVITY_RECOGNITION`, `POST_NOTIFICATIONS`, the foreground media service, `VIBRATE`.
+8. Permissions nobody uses: `ACTIVITY_RECOGNITION`, `POST_NOTIFICATIONS`, the foreground media service, `VIBRATE`. **Done 10 Dec** (Foxy asked for a check before the dApp Store), `WAKE_LOCK` too. See build notes, section 17.
 9. Template code for sending transactions is still in the bundle (nothing calls it; the app only asks for the sign in signature). Delete it with the unused packages.
 10. Sign out leaves the recap in memory; the share images are never deleted.
 11. The session lasts 30 days and cannot be revoked; the sign in message checks the domain and the nonce but not the statement and the URI, and the app does not pin them either.

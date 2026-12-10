@@ -444,6 +444,35 @@ Every wallet gets exactly one type: Loaf catches everyone else (the old Loaf rul
 
 Night Shift Cat needs the block times converted from UTC to the phone's time zone. Token names follow the share card rule (name only for tokens with 1,000 or more holders).
 
+## 17. Android permissions (checked 10 Dec, Foxy's ask before the dApp Store)
+
+The release build asks for four permissions. All four are given at install, none shows a prompt to the user.
+
+| Permission | Why it is there |
+| --- | --- |
+| `INTERNET` | The backend (recap, sign in, seal) and token logos. |
+| `ACCESS_NETWORK_STATE` | Comes with `expo-image` and the audio player: they look whether the phone is online. |
+| `MODIFY_AUDIO_SETTINGS` | Comes with `expo-audio`: the recap song. |
+| `DETECT_SCREEN_CAPTURE` | A screenshot on a story screen opens the share sheet (section 1). Android 14 and newer. |
+
+`app.purrfolio.recap.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION` is also in the list. It is the app's own, made by the Android library every app has, and it guards the app's inner messages from other apps.
+
+Taken out on 10 Dec, in `app.json` ("blockedPermissions", so a library can not bring them back):
+
+- `POST_NOTIFICATIONS`: push is cut (section 16), the app never asked and nothing could be sent. When push comes back: out of "blockedPermissions", into "permissions".
+- `FOREGROUND_SERVICE`, `FOREGROUND_SERVICE_MEDIA_PLAYBACK` and the media service: `expo-audio` adds them for music that plays on with the app closed. The song stops when the app leaves the screen, so the plugin now runs with `enableBackgroundPlayback: false` (and `recordAudioAndroid: false`, the app never records).
+- `VIBRATE`: from `expo-haptics`, which no code used. The library is removed.
+- `WAKE_LOCK`: from the audio player library, used only for playing with the screen off.
+- `ACTIVITY_RECOGNITION`: came with `expo-sensors`, removed earlier, still inside the APK built before that.
+
+Blocked since before: `SYSTEM_ALERT_WINDOW`, `RECORD_AUDIO`, the storage and media reading ones and `ACCESS_MEDIA_LOCATION`. Saving a share image needs none of them on Android 10 and newer.
+
+The development build asks for three more (`SYSTEM_ALERT_WINDOW`, `CHANGE_WIFI_MULTICAST_STATE`, `ACCESS_LOCAL_NETWORK`): they belong to the Expo development tools and are not in a release.
+
+How to check: build, then read `android/app/build/intermediates/merged_manifests/release/processReleaseManifest/AndroidManifest.xml`, or run `aapt dump permissions` on the APK. Some entries are written over several lines, so a one line search misses them.
+
+Tested on the Seeker with the development build made from this config: the song plays, stops when the app goes to the background and plays again when it is back, no crash, no service running.
+
 ## 16. Loading, waiting and notifications (Foxy's ask, logic by Claude, 9 Dec)
 
 The recap is computed on the server as a job in a queue. The phone only shows the state of that job.
