@@ -17,17 +17,24 @@ const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', '
 const LONG_HOLD_DAYS = 30
 const SQUARE = 9
 const STEP = 11.2
-const COLUMNS = 31
+// As many columns as fit the width, so the last one is not cut off.
+const COLUMNS = Math.floor((CONTENT_WIDTH - SQUARE) / STEP) + 1
+// The days of 2026, the year of the recap.
+const YEAR_DAYS = 365
+const EMPTY = 'rgba(255,248,231,0.12)'
 
 const wipeFrames = { from: { width: 0 }, to: { width: '100%' as const } }
 
-// One square per day, in columns from the top left. The last day is milk.
-function DaySquares({ days, width }: { days: number; width: number }) {
+// One square per day, in columns from the top left. The last day held is milk. After it come
+// empty squares for the days left to the end of the year (Foxy, 10 Dec), so the hold can be
+// read against the rest of the year.
+function DaySquares({ days, left, width }: { days: number; left: number; width: number }) {
   const still = useReducedMotion()
   const unit = width / CONTENT_WIDTH
-  // Seven rows on the boards. A hold of more than 217 days gets more rows, so the size stays.
-  const rows = Math.max(7, Math.ceil(days / COLUMNS))
-  const columns = Math.ceil(days / rows)
+  const all = days + left
+  // Seven rows on the boards. More squares than fit in seven rows get more rows, so the size stays.
+  const rows = Math.max(7, Math.ceil(all / COLUMNS))
+  const columns = Math.ceil(all / rows)
   const height = (rows - 1) * STEP + SQUARE
   return (
     <View style={{ height: height * unit }}>
@@ -39,8 +46,16 @@ function DaySquares({ days, width }: { days: number; width: number }) {
         ]}
       >
         <Svg width={width} height={height * unit} viewBox={`0 0 ${CONTENT_WIDTH} ${height}`}>
-          {Array.from({ length: days }, (_, index) => (
-            <Rect key={index} x={Math.floor(index / rows) * STEP} y={(index % rows) * STEP} width={SQUARE} height={SQUARE} rx={2.4} fill={index === days - 1 ? colors.milk : colors.gold} />
+          {Array.from({ length: all }, (_, index) => (
+            <Rect
+              key={index}
+              x={Math.floor(index / rows) * STEP}
+              y={(index % rows) * STEP}
+              width={SQUARE}
+              height={SQUARE}
+              rx={2.4}
+              fill={index >= days ? EMPTY : index === days - 1 ? colors.milk : colors.gold}
+            />
           ))}
         </Svg>
       </Animated.View>
@@ -56,6 +71,9 @@ export function Hold({ hold }: { hold: HoldData }) {
   // "Since" reads as still held, so the disc is only there for a token that was not sold.
   const disc = hold.held && long
   const words = `${hold.days === 1 ? 'day' : 'days'} holding $${hold.symbol}`
+  // The days of the year after the last day of the hold. A story from before the server sent
+  // that day has none.
+  const left = hold.to === undefined ? 0 : Math.max(0, YEAR_DAYS - 1 - hold.to)
   return (
     <>
       <Voice text={disc ? 'the one you did not let go' : 'the longest you held on was'} size={disc ? 31 : 29} delay={100} style={{ marginTop: 34 }} />
@@ -77,10 +95,10 @@ export function Hold({ hold }: { hold: HoldData }) {
       <View
         accessible
         accessibilityRole="image"
-        accessibilityLabel={`${hold.days} squares, one for every day you held $${hold.symbol}, from ${MONTHS[hold.month]}. The last square, white, is the last day.`}
+        accessibilityLabel={`${hold.days} gold squares, one for every day you held $${hold.symbol}, from ${MONTHS[hold.month]}. The last one, white, is the last day.${left > 0 ? ` After it ${left} empty squares, the days left to the end of the year.` : ''}`}
         style={{ marginTop: 'auto' }}
       >
-        <DaySquares days={hold.days} width={width} />
+        <DaySquares days={hold.days} left={left} width={width} />
         <View style={styles.labels}>
           <Text style={styles.label}>Bought</Text>
           <Text style={[styles.label, { color: colors.milk }]}>{hold.held ? 'Still held' : `${MONTHS[hold.endMonth]} · sold`}</Text>

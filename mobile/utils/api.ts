@@ -84,7 +84,8 @@ export interface Story {
     days: number[]
   } | null
   // The longest hold the trades of this year show. `held`: no full sale was seen.
-  hold: { symbol: string; days: number; month: number; endMonth: number; held: boolean } | null
+  // `from` and `to`: its first and last day as days of the year, 0 is 1 January.
+  hold: { symbol: string; days: number; month: number; endMonth: number; from?: number; to?: number; held: boolean } | null
   // The launch years of the traded tokens: the rounded average, the oldest and the youngest.
   age: { year: number; tokens: number; oldest: { symbol: string; year: number; image?: string | null }; youngest: { symbol: string; year: number; image?: string | null } } | null
   // The tokens bought this year, and how many of them still trade.
