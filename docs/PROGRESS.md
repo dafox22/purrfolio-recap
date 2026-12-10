@@ -362,8 +362,18 @@ Share:
 
 - **Recaps are kept until the end of the year, and the legal pages are written (Foxy, 10 Dec, evening). Not pushed, not live.**
   - `daily_cleanup` in `backend/supabase/schema.sql`: the newest finished recap of a wallet set stays until 31 Dec 2026. A job that failed, never finished or has no story, and an older copy of a recap with a newer finished one, go after 2 days as before. From 1 Jan 2027 every job goes after 2 days again. No job younger than 2 days is ever removed. Nothing else reads the age of a job: the server reuses a recap for 12 hours only, and the app asks anew when a job is gone.
-  - Checked: the whole schema file was run twice in a local Postgres (PGlite, outside the repo) with 13 jobs of every kind, before the day and after it, and against the old rule; the backend tests pass (106). **Not checked: the real database.** The new rule is live only after Foxy runs the schema file in Supabase.
+  - Checked: the whole schema file was run twice in a local Postgres (PGlite, outside the repo) with 13 jobs of every kind, before the day and after it, and against the old rule; the backend tests pass (106). **Live in Supabase since 10 Dec, 17:10 UTC** (Foxy: "do what you can"; Claude ran it in the SQL editor of the project, the function only, word for word the tested one). Checked there: the stored function is the new one, there is one function of that name, the backend's role can run it and the public role cannot, and the 17 jobs are untouched. The daily clean-up does run: `CRON_SECRET` is set on Vercel (Production and Preview), the cron `/cron/daily` is active at 05:00 UTC, and no rate row from before today's run is left although 7 jobs made Coingecko calls before it. Vercel marks cron jobs as "Legacy" and says to move to Schedules: not done, it works today.
   - `docs/legal/recap-web-prompt.md`: the terms, the privacy page and the page `/recap` for purrfolioapp.com, as one prompt for the AI that edits the website. See build notes, legal pages.
+
+- **Before the Recap website and the store (Foxy's list, 10 Dec, night). Nothing pushed, nothing live.**
+  - Opener: the line "By signing in you agree to the Terms. Privacy." with two links to the live pages (both answered 200 first); a signed in user sees "Terms. Privacy." Seen on the Seeker: the buttons did not move, both links open the right page in the browser.
+  - Goal screen: under the "Other" field, "Don't write anything personal. It stays public on Solana forever.", only where sealing is on. Seen on the Seeker with the keyboard up and down.
+  - `daily_cleanup`: the note of a sealed goal goes on 1 April two years after its recap year, the counter with it. Tested in a local Postgres, 16 checks. Not live until the function is run in Supabase.
+  - `docs/legal/recap-web-prompt.md`, privacy section 8, one sentence: the note and the counter "are kept until 31 March 2028 and removed in the first days of April 2028, or earlier if you ask" (the clean-up runs once a day, so "deleted on 31 March" would not be exact).
+  - `LICENSE` at the root (Apache 2.0, no copyright line yet) and a License section in the README.
+  - Logs and backups of Vercel (Hobby) and Supabase (Free): build notes, section 18.
+  - Website: the three pages were already live when this list came. The live privacy page says the seal note is kept "until 31 December 2027"; this list says 31 March 2028. **The two do not match, Foxy decides which day holds.** The drafts with the other design (outside this repo) now carry PAGE 1, 2 and 3 word for word; their route patch no longer fits the website's code, because the website got its own Recap pages in the meantime.
+  - Details: build notes, section 18.
 
 ## Waiting on Foxy
 
@@ -379,8 +389,7 @@ Share:
 10. Still standing, what counts as "gone": today a token is gone when its pools hold under 1,000 USD or nobody traded it in the last 24 hours. A token with money in its pools and one quiet day is named "Gone" too. Keep the rule, or count a token as gone only when the money is gone?
 
 11. For "Seal it onchain" (build notes 8b), in this order: put the key of the shared Purrfolio wallet (Foxy's pick for the fee payer) into this project on Vercel as `SEAL_FEE_PAYER_KEY`, by himself, never pasted into the chat; run `backend/supabase/schema.sql` once more in the Supabase SQL editor (it adds two tables); say yes to the push. Then the tests on the Seeker, in this order because a wallet seals once: close the wallet, airplane mode during sending, then the real seal, and the Fake Wallet.
-12. For the longer keeping of recaps: run `backend/supabase/schema.sql` once more in the Supabase SQL editor (it replaces the function `daily_cleanup`), and check that `CRON_SECRET` is set on Vercel, or nothing is ever removed and the privacy page would not be true.
-13. For the legal pages: read `docs/legal/recap-web-prompt.md`, confirm the two lines about Supabase and Coingecko in section 7 of the privacy page, give it to the AI of the website with the icon and screenshots, then say when the three pages are live so the links can go into the app.
+12. The legal pages are live and the links are in the app (10 Dec). Open: which day the seal note ends (website: 31 Dec 2027, Foxy's list and this repo: 31 Mar 2028); then run `daily_cleanup` from `backend/supabase/schema.sql` in the Supabase SQL editor and bring the website's privacy page in line. The copyright line for `LICENSE`. Whether the website keeps its pages or takes the drafts with the other design. The push.
 
 ## Next steps
 

@@ -207,6 +207,8 @@ The app keeps on your phone: your sign-in token and when it ends (30 days after 
 
 The .skr name is only used to greet you. It is not sent to the server.
 
+The wallet connection of the Seeker (Seeker Connect) also keeps an authorization on your phone, so the app can reach your wallet again: a token from your wallet, your wallet's address and label, and what the wallet can do.
+
 The app notices when you take a screenshot on a story screen, so it can offer a share picture. It cannot see your screenshots, photos or files. Share pictures are made on your phone and kept in the app's temporary storage; "Save" puts one into your phone's gallery. They never show amounts of money, wallet addresses or wallet names.
 
 Sign out removes your sign-in. The wallet addresses you added and your goal stay until you remove them or uninstall the app. Uninstalling the app removes everything.
@@ -255,7 +257,7 @@ Email us if you want a copy of these safeguards.
 ## 8. How long it stays
 
 - **Your recap.** The newest finished recap of each set of wallets is kept until 31 December 2026 and removed in the first days of January 2027. A recap made after that is removed within 3 days. Older copies of the same recap, and recaps that failed, did not finish or had no story, are removed within 3 days.
-- **Your sealed goal** on Solana stays for good. The note of it on our server, and the counter next to it, stay until you ask us to delete them or Recap is shut down.
+- **Your sealed goal** on Solana stays for good. The note of it on our server, and the counter next to it, are kept until 31 March 2028 and removed in the first days of April 2028, or earlier if you ask.
 - **Sign-in codes** work for 5 minutes and are removed within a day.
 - **Your sign-in** on the phone ends after 30 days. Then the app asks for a new signature.
 - **Request logs** at Vercel and Supabase are kept for a short time set by their plans, at most a few days. The lines our own server writes to the log carry counts only, never a wallet address.

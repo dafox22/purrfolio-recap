@@ -169,6 +169,26 @@ begin
       )
     );
   delete from public.rate r where r.minute < floor(extract(epoch from now()) / 60) - 60;
+  -- The note of a sealed goal (table promises, further down) goes on 1 April two years after
+  -- its recap year: a goal of the 2026 recap from 1 April 2028. The wallet's counter of tries
+  -- goes with it, unless the wallet has a newer promise that still stands. A counter of a
+  -- wallet that never sealed goes by the same day, counted from its last try (a try before
+  -- April belongs to the recap of the year before). The Recap privacy page names the day:
+  -- change both together.
+  with gone as (
+    delete from public.promises p
+    where now() >= make_timestamptz(p.year + 2, 4, 1, 0, 0, 0, 'UTC')
+    returning p.wallet
+  )
+  delete from public.seal_tries s
+  where (
+      s.wallet in (select g.wallet from gone g)
+      or now() >= make_timestamptz(extract(year from (s.updated_at at time zone 'UTC') - interval '3 months')::int + 2, 4, 1, 0, 0, 0, 'UTC')
+    )
+    and not exists (
+      select 1 from public.promises p
+      where p.wallet = s.wallet and now() < make_timestamptz(p.year + 2, 4, 1, 0, 0, 0, 'UTC')
+    );
   return query select * from public.usage_add(0, 0, 0, 0);
 end;
 $$;
@@ -197,6 +217,7 @@ grant execute on function public.daily_cleanup() to service_role;
 
 -- Goals sealed onchain ("Seal it onchain"). One row per wallet and recap year, written only
 -- after the backend saw the transaction land on Solana. A wallet seals once: the first row stays.
+-- daily_cleanup (above) removes a row on 1 April two years after its recap year.
 -- Everything in a row is public on Solana already. Next year's Purrfolio finds the promise by
 -- the wallet and checks the signature onchain.
 create table if not exists public.promises (

@@ -185,6 +185,8 @@ function Goal({ picked, own, seal, onPick, onOwn, onSet, onSeal }: GoalProps) {
               </View>
             </View>
           ) : null}
+          {/* Only where the goal can be sealed: a goal that is just set never leaves the phone. */}
+          {picked === 'other' && seal.on ? <Text style={styles.ownWarning}>Don&apos;t write anything personal. It stays public on Solana forever.</Text> : null}
         </Fade>
         {seal.on ? (
           <View style={{ marginTop: 'auto', paddingTop: 16 }}>
@@ -423,6 +425,7 @@ const styles = StyleSheet.create({
   ownMeasure: { position: 'absolute', left: 16, right: 16, top: 10, opacity: 0 },
   ownRow: { marginTop: 6, flexDirection: 'row', justifyContent: 'space-between' },
   ownNote: { fontFamily: fonts.regular, fontSize: 12, lineHeight: 16, color: colors.quiet },
+  ownWarning: { fontFamily: fonts.regular, fontSize: 12, lineHeight: 16, color: colors.muted, marginTop: 8, paddingHorizontal: 16 },
   label: { fontFamily: fonts.bold, fontSize: 11, letterSpacing: 1.1, textTransform: 'uppercase', color: colors.muted },
   promise: { fontFamily: fonts.serif, fontSize: 40, lineHeight: 44, color: colors.gold, marginTop: 6 },
   copy: { fontFamily: fonts.medium, fontSize: 16, lineHeight: 22.4, color: colors.milk },

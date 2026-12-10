@@ -1,5 +1,5 @@
 import { SeekerConnectError } from '@solana-mobile/seeker-connect-react-native'
-import { useRouter } from 'expo-router'
+import { useLocalSearchParams, useRouter } from 'expo-router'
 import { useState } from 'react'
 import { Linking, Pressable, StyleSheet, Text, View } from 'react-native'
 import Animated, { useReducedMotion } from 'react-native-reanimated'
@@ -26,6 +26,10 @@ export default function Opener() {
   const { leaving, leave } = useLeave()
   const [busy, setBusy] = useState(false)
   const [problem, setProblem] = useState<string | null>(null)
+  // For looking at the line under the buttons in development builds only: /?preview=signedout
+  // shows it as a signed out user sees it. Nothing else changes.
+  const { preview } = useLocalSearchParams<{ preview?: string }>()
+  const agrees = !session.signedIn || (__DEV__ && preview === 'signedout')
 
   const hero = 236 * scale
   const heroLine = hero * 0.8
@@ -106,8 +110,30 @@ export default function Opener() {
           note={`${session.walletCount} of ${MAX_WALLETS}`}
           onPress={() => leave(() => router.push('/wallets'))}
         />
+        {/* Signing in is agreeing to the terms. The privacy page only informs, so the line does
+            not say the user agrees to it. A signed in user gets the two links alone. */}
+        <View style={styles.legal}>
+          {session.ready ? (
+            <>
+              {agrees ? <Text style={styles.legalText}>By signing in you agree to the </Text> : null}
+              <LegalLink label="Terms" url={AppConfig.legal.terms} />
+              <Text style={styles.legalText}>. </Text>
+              <LegalLink label="Privacy" url={AppConfig.legal.privacy} />
+              <Text style={styles.legalText}>.</Text>
+            </>
+          ) : null}
+        </View>
       </Fade>
     </RecapScreen>
+  )
+}
+
+// A link in the line under the buttons. It opens in the browser.
+function LegalLink({ label, url }: { label: string; url: string }) {
+  return (
+    <Pressable accessibilityRole="link" hitSlop={{ top: 8, bottom: 10, left: 10, right: 10 }} onPress={() => Linking.openURL(url).catch(() => {})}>
+      {({ pressed }) => <Text style={[styles.legalText, styles.legalLink, pressed && { opacity: 0.6 }]}>{label}</Text>}
+    </Pressable>
   )
 }
 
@@ -136,6 +162,12 @@ const styles = StyleSheet.create({
     shadowColor: '#000',
   },
   discLabel: { fontFamily: fonts.bold, fontSize: 13, letterSpacing: 1.3, textTransform: 'uppercase', color: colors.ink },
-  actions: { marginTop: 'auto', gap: 10 },
+  // The line with the links sits in the bottom padding of the screen: the gap above it, its
+  // lift and its height add up to the 24 the block is pulled down by, so the buttons stay where
+  // they were without it, on every screen size.
+  actions: { marginTop: 'auto', gap: 10, marginBottom: -24 },
+  legal: { height: 16, marginTop: -2, flexDirection: 'row', alignItems: 'center', justifyContent: 'center' },
+  legalText: { fontFamily: fonts.regular, fontSize: 12, lineHeight: 16, color: colors.quiet },
+  legalLink: { textDecorationLine: 'underline' },
   problem: { fontFamily: fonts.medium, fontSize: 14, lineHeight: 19, color: colors.muted, textAlign: 'center', marginBottom: 4 },
 })

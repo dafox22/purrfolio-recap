@@ -12,6 +12,10 @@ export class AppConfig {
   static website = 'https://purrfolioapp.com'
   static identity: DappIdentity = { name: 'Purrfolio Recap', uri: AppConfig.website }
 
+  // The Recap terms of use and privacy page on the website. The opener links to both. Their text
+  // is kept in docs/legal/recap-web-prompt.md.
+  static legal = { terms: `${AppConfig.website}/recap-terms.html`, privacy: `${AppConfig.website}/recap-privacy.html` }
+
   // Coingecko attribution, the same text everywhere it is shown. A tap opens the link.
   static attribution = { text: 'Powered by Coingecko', url: 'https://www.coingecko.com/en/api' }
 

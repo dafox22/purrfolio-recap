@@ -84,6 +84,10 @@ To use a backend on your own machine, put `EXPO_PUBLIC_BACKEND_URL=http://localh
 adb reverse tcp:8787 tcp:8787
 ```
 
+## License
+
+The code in this repo is under the Apache License 2.0, see [LICENSE](LICENSE). Not covered by it: the two audio files in `mobile/assets/music` (see Credits), and Mittens, the Purrfolio name and the art, which stay with Purrfolio or their authors.
+
 ## Credits
 
 Data: [Coingecko API](https://www.coingecko.com/en/api). Built on the [Solana Mobile](https://docs.solanamobile.com) stack. Mittens and Purrfolio: [purrfolioapp.com](https://purrfolioapp.com).
