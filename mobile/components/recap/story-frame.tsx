@@ -9,8 +9,8 @@ import { colors, fonts } from '@/constants/theme'
 // the part itself, and the footer with the round arrow on the left and the data source on the
 // right. Swipe up or the arrow is the next part, swipe down is one part back.
 
-// One step per story screen, the card is step 9.
-export const STORY_STEPS = 9
+// One step per story screen. A wallet with all of them has 9, the card is step 9.
+const ALL_STEPS = 9
 const SWIPE = 56
 
 const nudgeFrames = { '0%': { transform: [{ translateY: -2 }] }, '50%': { transform: [{ translateY: 3 }] }, '100%': { transform: [{ translateY: -2 }] } }
@@ -37,6 +37,9 @@ export interface StoryPart {
 interface StoryFrameProps {
   // 1 is the first story screen.
   step: number
+  // How many story screens this wallet gets: a screen without data is left out, and the
+  // progress line then has one step less, so it is full on the last screen.
+  steps?: number
   // For a screen with several parts: which part shows, and how many there are.
   part?: number
   parts?: number
@@ -54,7 +57,7 @@ interface StoryFrameProps {
   note?: string
 }
 
-export function StoryFrame({ step, part = 1, parts = 1, onNext, onBack, current, leaving, direction, source = true, note }: StoryFrameProps) {
+export function StoryFrame({ step, steps = ALL_STEPS, part = 1, parts = 1, onNext, onBack, current, leaving, direction, source = true, note }: StoryFrameProps) {
   const still = useReducedMotion()
   // Where the finger went down. It is kept here and not in a swipe object made anew on every
   // change of part: that lost the swipe that was under way, so quick swipes went missing.
@@ -78,8 +81,8 @@ export function StoryFrame({ step, part = 1, parts = 1, onNext, onBack, current,
           else if (dy > SWIPE) onBack()
         }}
       >
-        <View style={styles.progress} accessible accessibilityRole="progressbar" accessibilityLabel={`Screen ${step} of ${STORY_STEPS}`}>
-          {Array.from({ length: STORY_STEPS }, (_, index) => (
+        <View style={styles.progress} accessible accessibilityRole="progressbar" accessibilityLabel={`Screen ${step} of ${steps}`}>
+          {Array.from({ length: steps }, (_, index) => (
             <View key={index} style={styles.step}>
               {index + 1 <= step ? <View style={[styles.stepDone, index + 1 === step && { width: `${(part / parts) * 100}%` }]} /> : null}
             </View>

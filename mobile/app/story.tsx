@@ -211,6 +211,7 @@ export default function StoryRoute() {
     <>
       <StoryFrame
         step={current.step}
+        steps={parts[parts.length - 1].step}
         part={current.part}
         parts={current.parts}
         onNext={ask}
