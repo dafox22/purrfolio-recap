@@ -342,3 +342,33 @@ Share:
 2. A wallet with many tokens, to see DNA, You were early and Still standing with real data.
 3. The release build (own keystore), the dApp Store listing and the demo video.
 4. Hosting: watch the usage table and the Vercel usage page as real use starts.
+
+## Security to do before the dApp Store (audit of 10 Dec, nothing fixed yet)
+
+Foxy, 10 Dec: "put it on the to-do list", the screens come first. The audit read the whole backend and app, searched the git history of every branch and the release APK for the real keys (none found), read the APK's signer, manifest and permissions, ran `npm audit` and sent a handful of unsigned requests to the live backend.
+
+Blocks the release:
+
+1. **Own signing key.** The release APK is signed with the public debug key of the template (`CN=Android Debug`): anyone can sign an "update" of the app. Make a keystore outside the repo, wire a release signing config that survives prebuild, check with `apksigner verify --print-certs`. The key is for good: every later version needs the same one. Foxy picks and keeps the password. The test APKs handed out so far must be uninstalled before the first build with the new key.
+2. **A hard stop for Coingecko credits.** Sign in is free for any throwaway keypair and `/recap` has no limit per user, per day or per month; a different spelling of the time zone makes a new job each time. Needed: a count of new jobs per owner per day, a hard monthly budget that refuses new jobs, one canonical time zone, and a ceiling of calls per job (the token info lookups have none today). Option that needs Foxy's yes because it needs an RPC: a Seeker Genesis Token check at sign in.
+
+Fix before the release:
+
+3. The session token and the wallet list are in plain AsyncStorage and the app allows backup: move the token to secure storage, turn backup off, clear an expired token from disk.
+4. Links from outside reach every route (`purrfolio-recap://...`): send every outside path to the opener, turn the router's sitemap off, add a not-found page, keep the bot wallet out of route params, drop the `exp+` scheme from the release.
+5. No rate limit on any route, and `/auth/challenge` writes a row per call: a firewall rule per IP on Vercel, a body limit, a nonce that needs no row until it is used.
+6. Two workers can run one job (the heartbeat can stall, updates do not check the claim), and the usage count misses the hand-offs, so the 70% warning comes late.
+7. The daily clean-up runs only when `CRON_SECRET` is set on Vercel. Check it there, and make the hosted server refuse to start without it.
+
+Small:
+
+8. Permissions nobody uses: `ACTIVITY_RECOGNITION`, `POST_NOTIFICATIONS`, the foreground media service, `VIBRATE`.
+9. Template code for sending transactions is still in the bundle (nothing calls it; the app only asks for the sign in signature). Delete it with the unused packages.
+10. Sign out leaves the recap in memory; the share images are never deleted.
+11. The session lasts 30 days and cannot be revoked; the sign in message checks the domain and the nonce but not the statement and the URI, and the app does not pin them either.
+12. The Coingecko fetch has no timeout and follows redirects; upstream error text goes to the log as it comes.
+13. The app trusts the shape of the story and loads a token logo from any URL the data names.
+14. Sharing opens only from a screenshot, which needs Android 14: no way to share below it.
+15. `npm audit`: backend clean, app 6 moderate (css-what, minimatch), all in tooling.
+
+Could not be checked from here: the Vercel and Supabase dashboards, whether Coingecko bills past the monthly credits, the app on the phone (it was locked).
