@@ -1,7 +1,7 @@
 import { Image } from 'expo-image'
 import { useRouter } from 'expo-router'
 import { ComponentRef, useEffect, useMemo, useRef, useState } from 'react'
-import { Keyboard, PanResponder, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native'
+import { BackHandler, Keyboard, PanResponder, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native'
 import Animated, { useReducedMotion } from 'react-native-reanimated'
 import Svg, { Path, Text as SvgText } from 'react-native-svg'
 import { ArrowIcon, PrimaryButton } from '@/components/recap/buttons'
@@ -44,8 +44,9 @@ function Goal({ picked, own, onPick, onOwn, onSet }: { picked: GoalId | null; ow
   // The height of the words in the field, measured on a copy of them. The field does not always
   // grow by itself when the filter rewrites what was typed.
   const [fieldHeight, setFieldHeight] = useState(0)
-  // How far the keyboard covers the page. While it is up the page ends at the keyboard and can
-  // move, so the field and the button come into view.
+  // How far the keyboard covers the page. While it is up the page ends at the keyboard and the
+  // heading steps aside, so the choices, the field and the button all sit above the keyboard.
+  // On a small screen the page can still move.
   const [covered, setCovered] = useState(0)
   const typing = covered > 0
   useEffect(() => {
@@ -54,6 +55,9 @@ function Goal({ picked, own, onPick, onOwn, onSet }: { picked: GoalId | null; ow
     })
     const hidden = Keyboard.addListener('keyboardDidHide', () => {
       setCovered(0)
+      // Android keeps the field in focus when the keyboard is closed with back. Let go of it, so
+      // the next tap on "Other" opens the keyboard again.
+      field.current?.blur()
       scroll.current?.scrollTo({ y: 0, animated: false })
     })
     return () => {
@@ -72,13 +76,15 @@ function Goal({ picked, own, onPick, onOwn, onSet }: { picked: GoalId | null; ow
         onContentSizeChange={() => typing && scroll.current?.scrollToEnd({ animated: true })}
         onLayout={() => typing && scroll.current?.scrollToEnd({ animated: true })}
       >
-        <Voice text="one promise for next year" style={{ marginTop: 30 }} />
-        <Rise delay={250} style={{ marginTop: 14 }}>
-          <HeroText size={50 * scale} leading={0.94} parts={[{ text: 'What is your goal for 2027?' }]} />
-        </Rise>
-        <Fade delay={400} style={{ marginTop: 16 }}>
-          <Text style={styles.small}>Next year we check if you kept it.</Text>
-        </Fade>
+        <View style={typing && styles.aside}>
+          <Voice text="one promise for next year" style={{ marginTop: 30 }} />
+          <Rise delay={250} style={{ marginTop: 14 }}>
+            <HeroText size={50 * scale} leading={0.94} parts={[{ text: 'What is your goal for 2027?' }]} />
+          </Rise>
+          <Fade delay={400} style={{ marginTop: 16 }}>
+            <Text style={styles.small}>Next year we check if you kept it.</Text>
+          </Fade>
+        </View>
         <Fade delay={500} style={styles.grid}>
           <View accessibilityRole="radiogroup" style={styles.gridRows}>
             {GOALS.map((goal) => {
@@ -225,6 +231,16 @@ export default function EndRoute() {
     else if (!story) router.replace('/recap')
   }, [router, session.ready, session.signedIn, story])
 
+  // The system back on the promise goes to the goal, like a swipe down.
+  useEffect(() => {
+    if (slide !== 'promise') return
+    const handler = BackHandler.addEventListener('hardwareBackPress', () => {
+      setSlide('goal')
+      return true
+    })
+    return () => handler.remove()
+  }, [slide])
+
   // A swipe down goes one step back, like in the story.
   const swipe = useMemo(
     () =>
@@ -274,6 +290,7 @@ export default function EndRoute() {
 }
 
 const styles = StyleSheet.create({
+  aside: { height: 0, overflow: 'hidden' },
   small: { fontFamily: fonts.medium, fontSize: 15, lineHeight: 21, color: colors.muted },
   grid: { marginTop: 24 },
   gridRows: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
