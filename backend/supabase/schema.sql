@@ -143,13 +143,31 @@ end;
 $$;
 
 -- Daily housekeeping: drops what is expired or old, returns the totals of this month.
+--
+-- Recap jobs (Foxy, 10 Dec): the newest finished recap of a wallet set is kept until the end of
+-- the recap year. Everything else goes after 2 days, as before: a job that failed, never
+-- finished or had no story (not enough data, bot), and an older copy of a recap that has a newer
+-- finished one for the same owner and wallet set. From the day below on, every job goes after
+-- 2 days again. The Recap privacy page names the same day: change both together.
+-- No job younger than 2 days is ever removed, so a recap somebody is looking at stays.
 create or replace function public.daily_cleanup()
 returns table (recaps bigint, bot_hits bigint, calls bigint, ms bigint)
 language plpgsql
 as $$
+declare
+  recaps_kept_until constant timestamptz := timestamptz '2027-01-01 00:00:00+00';
 begin
   delete from public.cache c where c.expires_at < now();
-  delete from public.jobs j where j.created_at < now() - interval '2 days';
+  delete from public.jobs j
+  where j.created_at < now() - interval '2 days'
+    and (
+      now() >= recaps_kept_until
+      or j.status <> 'ready'
+      or exists (
+        select 1 from public.jobs n
+        where n.owner = j.owner and n.key = j.key and n.status = 'ready' and n.created_at > j.created_at
+      )
+    );
   delete from public.rate r where r.minute < floor(extract(epoch from now()) / 60) - 60;
   return query select * from public.usage_add(0, 0, 0, 0);
 end;

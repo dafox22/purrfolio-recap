@@ -360,6 +360,11 @@ Share:
 
 - **Permissions (10 Dec, Foxy: "only what is needed", the dApp Store had a problem with this last time).** The release build now asks for four, all without a prompt: `INTERNET`, `ACCESS_NETWORK_STATE`, `MODIFY_AUDIO_SETTINGS`, `DETECT_SCREEN_CAPTURE`. Taken out: notifications, the foreground media service with its two permissions, `VIBRATE` (with the unused `expo-haptics`), `WAKE_LOCK`, and `ACTIVITY_RECOGNITION` goes with the next build. The table and the reasons are in build notes, section 17. `expo prebuild` made the `android` folder again, so the release APK of 14:16 is gone from this Mac; the next one has to be built anyway. No APK was given to Foxy (his words: not yet). The Seeker runs a new development build with these settings.
 
+- **Recaps are kept until the end of the year, and the legal pages are written (Foxy, 10 Dec, evening). Not pushed, not live.**
+  - `daily_cleanup` in `backend/supabase/schema.sql`: the newest finished recap of a wallet set stays until 31 Dec 2026. A job that failed, never finished or has no story, and an older copy of a recap with a newer finished one, go after 2 days as before. From 1 Jan 2027 every job goes after 2 days again. No job younger than 2 days is ever removed. Nothing else reads the age of a job: the server reuses a recap for 12 hours only, and the app asks anew when a job is gone.
+  - Checked: the whole schema file was run twice in a local Postgres (PGlite, outside the repo) with 13 jobs of every kind, before the day and after it, and against the old rule; the backend tests pass (106). **Not checked: the real database.** The new rule is live only after Foxy runs the schema file in Supabase.
+  - `docs/legal/recap-web-prompt.md`: the terms, the privacy page and the page `/recap` for purrfolioapp.com, as one prompt for the AI that edits the website. See build notes, legal pages.
+
 ## Waiting on Foxy
 
 1. Nothing for hosting. One real recap ran from the Seeker through Vercel and Supabase: ready in 2.3 s, 18 Coingecko calls, the usage table counted it.
@@ -374,6 +379,8 @@ Share:
 10. Still standing, what counts as "gone": today a token is gone when its pools hold under 1,000 USD or nobody traded it in the last 24 hours. A token with money in its pools and one quiet day is named "Gone" too. Keep the rule, or count a token as gone only when the money is gone?
 
 11. For "Seal it onchain" (build notes 8b), in this order: put the key of the shared Purrfolio wallet (Foxy's pick for the fee payer) into this project on Vercel as `SEAL_FEE_PAYER_KEY`, by himself, never pasted into the chat; run `backend/supabase/schema.sql` once more in the Supabase SQL editor (it adds two tables); say yes to the push. Then the tests on the Seeker, in this order because a wallet seals once: close the wallet, airplane mode during sending, then the real seal, and the Fake Wallet.
+12. For the longer keeping of recaps: run `backend/supabase/schema.sql` once more in the Supabase SQL editor (it replaces the function `daily_cleanup`), and check that `CRON_SECRET` is set on Vercel, or nothing is ever removed and the privacy page would not be true.
+13. For the legal pages: read `docs/legal/recap-web-prompt.md`, confirm the two lines about Supabase and Coingecko in section 7 of the privacy page, give it to the AI of the website with the icon and screenshots, then say when the three pages are live so the links can go into the app.
 
 ## Next steps
 
