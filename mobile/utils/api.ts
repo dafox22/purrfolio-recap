@@ -102,7 +102,8 @@ export interface Story {
     eras: { group: DnaGroup; quarter: number }[]
   } | null
   // A token bought this year whose holders grew three times or more since the buy.
-  early: { symbol: string; month: number; times: number; from: number; to: number; line: number[]; you: number } | null
+  // `dates`: UNIX seconds of every point of `line`.
+  early: { symbol: string; month: number; times: number; from: number; to: number; line: number[]; dates?: number[]; you: number } | null
   // The type of the wallets and what the year card shows.
   card: StoryCard | null
 }

@@ -1,4 +1,5 @@
-import { StyleSheet, Text, View } from 'react-native'
+import { useMemo, useState } from 'react'
+import { PanResponder, StyleSheet, Text, useWindowDimensions, View } from 'react-native'
 import Animated, { useReducedMotion } from 'react-native-reanimated'
 import Svg, { Circle, Line, Path } from 'react-native-svg'
 import { Fade, Rise, Voice } from '@/components/recap/motion'
@@ -9,6 +10,7 @@ import type { Story } from '@/utils/api'
 
 // Story screen 7 (board F02_Early): a token bought this year whose holders grew three times or
 // more since. The holders line runs over the full width, with a dot where the wallets joined.
+// A finger on the chart reads the holders and the date under it.
 
 type EarlyData = NonNullable<Story['early']>
 
@@ -19,7 +21,23 @@ const TOP = 8
 const BOTTOM = 170
 const GRID = [170, 128, 86, 44, 8]
 
+const RECAP_YEAR = 2026
+const PILL_WIDTH = 128
+
 const number = (value: number) => value.toLocaleString('en-US')
+
+// Two digits that count, like the line under the chart: 3,142 becomes 3,100.
+function roundHolders(count: number): number {
+  if (count < 100) return Math.round(count)
+  const unit = 10 ** (Math.floor(Math.log10(count)) - 1)
+  return Math.round(count / unit) * unit
+}
+
+function dateWords(seconds: number): string {
+  const date = new Date(seconds * 1000)
+  const day = `${MONTH_NAMES[date.getMonth()].slice(0, 3)} ${date.getDate()}`
+  return date.getFullYear() === RECAP_YEAR ? day : `${day}, ${date.getFullYear()}`
+}
 
 const drawFrames = { from: { width: 0 }, to: { width: '100%' as const } }
 
@@ -40,8 +58,39 @@ function HoldersLine({ early, width }: { early: EarlyData; width: number }) {
   const youValue = early.line[before] + (early.line[after] - early.line[before]) * (at - before)
   const youX = Math.min(DESIGN_WIDTH - 24, Math.max(24, x(at)))
   const youY = y(youValue)
+
+  // The finger on the chart, in the units of the drawing. Null while nothing touches it.
+  const [finger, setFinger] = useState<number | null>(null)
+  // The chart runs from edge to edge, in the middle of the window.
+  const left = (useWindowDimensions().width - width) / 2
+  const touch = useMemo(() => {
+    const move = (pageX: number) => setFinger(Math.min(DESIGN_WIDTH, Math.max(0, (pageX - left) / unit)))
+    const stop = () => setFinger(null)
+    return PanResponder.create({
+      onStartShouldSetPanResponder: () => true,
+      onPanResponderGrant: (_, gesture) => move(gesture.x0),
+      onPanResponderMove: (_, gesture) => move(gesture.moveX),
+      onPanResponderRelease: stop,
+      // A swipe up or down still belongs to the story: the chart lets go.
+      onPanResponderTerminationRequest: () => true,
+      onPanResponderTerminate: stop,
+    })
+  }, [left, unit])
+  // What the line says under the finger, between the two points around it.
+  const read = (() => {
+    if (finger === null) return null
+    const place = (finger / DESIGN_WIDTH) * last
+    const from = Math.min(last, Math.floor(place))
+    const to = Math.min(last, from + 1)
+    const part = place - from
+    const value = early.line[from] + (early.line[to] - early.line[from]) * part
+    const dates = early.dates
+    const date = dates && dates.length === early.line.length ? dates[from] + (dates[to] - dates[from]) * part : null
+    return { value, date, today: place > last - 0.25 }
+  })()
+
   return (
-    <View style={{ width, height: CHART_HEIGHT * unit }}>
+    <View style={{ width, height: CHART_HEIGHT * unit }} {...touch.panHandlers}>
       <Svg width={width} height={CHART_HEIGHT * unit} viewBox={`0 0 ${DESIGN_WIDTH} ${CHART_HEIGHT}`} style={StyleSheet.absoluteFill}>
         {GRID.map((line) => (
           <Line key={line} x1={0} y1={line} x2={DESIGN_WIDTH} y2={line} stroke="rgba(255,248,231,0.13)" strokeWidth={1} />
@@ -64,6 +113,18 @@ function HoldersLine({ early, width }: { early: EarlyData; width: number }) {
         </Svg>
         <Text style={[styles.you, { left: youX * unit - 30, top: (youY + 11) * unit }]}>You</Text>
       </Fade>
+      {finger !== null && read ? (
+        <View pointerEvents="none" style={StyleSheet.absoluteFill}>
+          <View style={[styles.fingerLine, { left: finger * unit - 0.5, top: -8 * unit, height: (BOTTOM + 8) * unit }]} />
+          <View style={[styles.fingerDot, { left: finger * unit - 8, top: y(read.value) * unit - 8 }]} />
+          <View style={[styles.pill, { left: Math.min(width - PILL_WIDTH - 8, Math.max(8, finger * unit - PILL_WIDTH / 2)), top: -50 * unit }]}>
+            <Text numberOfLines={1} style={styles.pillValue}>
+              {number(roundHolders(read.value))} holders
+            </Text>
+            {read.date !== null ? <Text style={styles.pillDate}>{read.today ? 'Today' : dateWords(read.date)}</Text> : null}
+          </View>
+        </View>
+      ) : null}
     </View>
   )
 }
@@ -109,5 +170,10 @@ export function Early({ early }: { early: EarlyData }) {
 const styles = StyleSheet.create({
   times: { fontFamily: fonts.black, letterSpacing: -2.2, color: colors.ink, includeFontPadding: false },
   you: { position: 'absolute', width: 60, textAlign: 'center', fontFamily: fonts.bold, fontSize: 11, letterSpacing: 1.1, textTransform: 'uppercase', color: colors.silver },
+  fingerLine: { position: 'absolute', width: 1, backgroundColor: 'rgba(255,248,231,0.45)' },
+  fingerDot: { position: 'absolute', width: 16, height: 16, borderRadius: 8, backgroundColor: colors.gold, borderWidth: 3, borderColor: colors.milk },
+  pill: { position: 'absolute', width: PILL_WIDTH, paddingVertical: 6, borderRadius: 12, alignItems: 'center', backgroundColor: colors.milk, boxShadow: '0 10px 24px rgba(0,0,0,0.45)' },
+  pillValue: { fontFamily: fonts.black, fontSize: 14, lineHeight: 18, letterSpacing: -0.2, color: colors.ink },
+  pillDate: { fontFamily: fonts.bold, fontSize: 10, lineHeight: 13, letterSpacing: 0.8, textTransform: 'uppercase', color: 'rgba(22,19,29,0.55)' },
   fromTo: { fontFamily: fonts.serif, fontSize: 24, lineHeight: 28, textAlign: 'center', color: colors.milk },
 })
