@@ -389,7 +389,8 @@ Share:
 10. Still standing, what counts as "gone": today a token is gone when its pools hold under 1,000 USD or nobody traded it in the last 24 hours. A token with money in its pools and one quiet day is named "Gone" too. Keep the rule, or count a token as gone only when the money is gone?
 
 11. For "Seal it onchain" (build notes 8b), in this order: put the key of the shared Purrfolio wallet (Foxy's pick for the fee payer) into this project on Vercel as `SEAL_FEE_PAYER_KEY`, by himself, never pasted into the chat; run `backend/supabase/schema.sql` once more in the Supabase SQL editor (it adds two tables); say yes to the push. Then the tests on the Seeker, in this order because a wallet seals once: close the wallet, airplane mode during sending, then the real seal, and the Fake Wallet.
-12. The legal pages are live and the links are in the app (10 Dec). `daily_cleanup` is live. Section 3 of the terms lost the sentence that nobody has to agree to the privacy page (website and this repo, 10 Dec), so it fits the opener line. Open: the copyright line for `LICENSE`, and whether the website keeps its pages or takes the drafts with the other design.
+12. The legal pages are live and the links are in the app (10 Dec). `daily_cleanup` is live. Section 3 of the terms lost the sentence that nobody has to agree to the privacy page (website and this repo, 10 Dec), so it fits the opener line. `LICENSE` reads "Copyright 2026 Purrfolio". Open: whether the website keeps its pages or takes the drafts with the other design.
+13. First dApp Store build (10 Dec, night): music is off (`file: null` in `tracks.ts`, no audio file in the APK, `MODIFY_AUDIO_SETTINGS` blocked), package `app.purrfolio.recap`, version 1.0.0 (1). Open: the signing key (the build is still signed with the debug key, so it must not go to the store yet), a run on the Seeker, and whether the two audio files stay in the public repo while the approval is pending.
 
 ## Next steps
 

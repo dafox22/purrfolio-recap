@@ -517,3 +517,14 @@ Tested outside the repo in a local Postgres (PGlite): the whole schema file run 
 **How long the providers keep logs and backups (their docs and our dashboards, 10 Dec).** Vercel, Hobby plan: runtime logs 1 hour, the free observability data 12 hours, a deployment with its build log 30 days (no user data in it). Supabase, Free plan: API and database logs 1 day, no backups at all ("Free Plan does not include project backups"), so a deleted row is gone at once. A free project is paused after a week without use. The privacy page says "at most a few days", which holds.
 
 **The website.** The three pages are live on purrfolioapp.com since 10 Dec (the website's own repo, made from `docs/legal/recap-web-prompt.md`). A second set of drafts with another design sits outside this repo; Claude filled them with the same texts word for word and changed nothing on the website. See the progress log for what is open.
+
+## 19. First dApp Store build: no music (Foxy, 10 Dec, night)
+
+Foxy: the first dApp Store release ships without any music, the music comes with the next update (he is still waiting for an approval).
+
+- `mobile/features/music/tracks.ts`: both tracks have `file: null`. The player is never made, the record never shows, and Metro no longer packs the two audio files. The comment there says how to bring the music back.
+- `mobile/app.json`: `MODIFY_AUDIO_SETTINGS` is in `blockedPermissions` (nothing plays, so nothing needs it; take it out again with the music), and `android.versionCode` is written down as 1.
+- The release APK built this way (arm64 only, about 50 MB): package `app.purrfolio.recap`, version 1.0.0 (1), no audio file inside, permissions `INTERNET`, `ACCESS_NETWORK_STATE`, `DETECT_SCREEN_CAPTURE` and the app's own receiver permission.
+- **Not ready for the store:** this build is still signed with the template's debug key (`CN=Android Debug`). The store build needs our own keystore first, see "Security to do" item 1 in `docs/PROGRESS.md`. Not tested on the Seeker: the phone was unplugged.
+- `LICENSE`: the line in the appendix reads "Copyright 2026 Purrfolio" (Foxy's yes, no personal name).
+- The two audio files are still in `mobile/assets/music` in the public repo. Open for Foxy: whether they stay there while the approval is pending.
