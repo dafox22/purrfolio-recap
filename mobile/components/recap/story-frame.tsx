@@ -45,7 +45,7 @@ interface StoryFrameProps {
   direction: 1 | -1
   // False on a part that shows no data: no data source line.
   source?: boolean
-  // A short line over the data source, like "Counted by trades, not by money".
+  // A short line over the data source. No screen has one now.
   note?: string
 }
 
