@@ -1,5 +1,5 @@
 import { DeviceMotion } from 'expo-sensors'
-import { useEffect, useState } from 'react'
+import { ComponentRef, useEffect, useRef, useState } from 'react'
 import { StyleSheet, Text, View } from 'react-native'
 import Animated, { useAnimatedStyle, useReducedMotion, useSharedValue, withSpring, withTiming } from 'react-native-reanimated'
 import { DNA_COLORS, DNA_WORDS } from '@/components/recap/dna'
@@ -184,8 +184,16 @@ export function CardFace({ story, scale }: { story: Story; scale: number }) {
   )
 }
 
-const clamp = (value: number) => Math.max(-MAX_TILT, Math.min(MAX_TILT, value))
 const toDegrees = (radians: number) => (radians * 180) / Math.PI
+// Degrees of card per degree of phone, up and down and left and right.
+const GAIN_X = 0.45
+const GAIN_Y = 0.55
+// The angle between two readings, also across the point where the sensor jumps from 180 to -180.
+const turned = (degrees: number) => ((((degrees + 180) % 360) + 360) % 360) - 180
+const within = (value: number, reach: number) => Math.max(-reach, Math.min(reach, value))
+// Each reading takes this share of the lean away, so a phone held still at a new angle has a
+// flat card again after about 4 s.
+const SETTLE = 0.0125
 const popFrames = { from: { opacity: 0, transform: [{ scale: 0.6 }] }, to: { opacity: 1, transform: [{ scale: 1 }] } }
 // The slow sway when no sensor moves the card.
 const idleFrames = {
@@ -204,8 +212,13 @@ export function YearCard({ story }: { story: Story }) {
   const live = useSharedValue(0)
   const held = useSharedValue(false)
 
+  // True with a motion sensor, false without one. Not known yet: null.
+  const [sensor, setSensor] = useState<boolean | null>(null)
+
   // The card follows the phone: about half a degree of card per degree of phone, from the angle
-  // the phone had when the card appeared.
+  // the phone had when the card appeared. The angle it counts from moves along in two cases, so
+  // the card is never stuck at its stop: when the phone turns further than the card can show,
+  // and slowly while the phone is held still.
   useEffect(() => {
     if (still) return
     let base: { beta: number; gamma: number } | null = null
@@ -213,20 +226,27 @@ export function YearCard({ story }: { story: Story }) {
     let gone = false
     DeviceMotion.isAvailableAsync()
       .then((available) => {
-        if (!available || gone) return
+        if (gone) return
+        setSensor(available)
+        if (!available) return
         DeviceMotion.setUpdateInterval(50)
         subscription = DeviceMotion.addListener((motion) => {
           const rotation = motion.rotation
-          if (!rotation || held.get()) return
+          if (!rotation) return
           const beta = toDegrees(rotation.beta)
           const gamma = toDegrees(rotation.gamma)
           if (!base) base = { beta, gamma }
+          const up = within(turned(beta - base.beta), MAX_TILT / GAIN_X) * (1 - SETTLE)
+          const side = within(turned(gamma - base.gamma), MAX_TILT / GAIN_Y) * (1 - SETTLE)
+          base = { beta: beta - up, gamma: gamma - side }
+          // The finger goes first. The angle above is still kept, so the card does not jump on release.
+          if (held.get()) return
           live.set(1)
-          rx.set(withTiming(clamp(-(beta - base.beta) * 0.45), { duration: 120 }))
-          ry.set(withTiming(clamp((gamma - base.gamma) * 0.55), { duration: 120 }))
+          rx.set(withTiming(-up * GAIN_X, { duration: 120 }))
+          ry.set(withTiming(side * GAIN_Y, { duration: 120 }))
         })
       })
-      .catch(() => {})
+      .catch(() => setSensor(false))
     return () => {
       gone = true
       subscription?.remove()
@@ -238,10 +258,22 @@ export function YearCard({ story }: { story: Story }) {
   const light = useAnimatedStyle(() => ({ opacity: 0.1 + live.value * 0.08, transform: [{ translateX: ry.value * 9 }, { translateY: -rx.value * 9 }] }))
 
   // The finger: the card tilts toward the touch point and springs back on release.
-  const size = useSharedValue({ width: 1, height: 1 })
-  const lean = (x: number, y: number) => {
-    rx.set(withTiming(-(y / size.get().height - 0.5) * 18, { duration: 80 }))
-    ry.set(withTiming((x / size.get().width - 0.5) * 22, { duration: 80 }))
+  // The touch point is taken on the screen and set against the place of the card on the screen.
+  // The point a touch reports inside a view counts from whatever lies under the finger (a word,
+  // a number), so it jumps while the finger moves over the card.
+  const box = useRef<ComponentRef<typeof View>>(null)
+  const place = useRef({ x: 0, y: 0, width: 1, height: 1 })
+  const measure = () => {
+    box.current?.measureInWindow((x, y, width, height) => {
+      if (width > 0 && height > 0) place.current = { x, y, width, height }
+    })
+  }
+  const lean = (pageX: number, pageY: number) => {
+    const { x, y, width, height } = place.current
+    const across = within((pageX - x) / width - 0.5, 0.5)
+    const down = within((pageY - y) / height - 0.5, 0.5)
+    rx.set(withTiming(-down * 18, { duration: 80 }))
+    ry.set(withTiming(across * 22, { duration: 80 }))
   }
   const release = () => {
     held.set(false)
@@ -253,41 +285,43 @@ export function YearCard({ story }: { story: Story }) {
   return (
     <>
       <Voice text="my 2026 on Solana" size={36} delay={100} style={{ marginTop: 34 }} />
-      <Animated.View style={[{ marginTop: 18 }, !still && { animationName: popFrames, animationDuration: '550ms', animationTimingFunction: easeOut, animationFillMode: 'both' }]}>
-        {/* Without a sensor the card sways slowly by itself. */}
-        <Animated.View style={!still && { animationName: idleFrames, animationDuration: '7000ms', animationDelay: '1200ms', animationTimingFunction: 'ease-in-out', animationIterationCount: 'infinite' }}>
-          <Animated.View
-            style={tilt}
-            onLayout={(event) => {
-              size.set({ width: event.nativeEvent.layout.width, height: event.nativeEvent.layout.height })
-            }}
-            // A drag on the card tilts it and is not a swipe to the next screen.
-            onStartShouldSetResponder={() => true}
-            onResponderTerminationRequest={() => false}
-            onResponderGrant={(event) => {
-              held.set(true)
-              lean(event.nativeEvent.locationX, event.nativeEvent.locationY)
-            }}
-            onResponderMove={(event) => lean(event.nativeEvent.locationX, event.nativeEvent.locationY)}
-            onResponderRelease={release}
-            onResponderTerminate={release}
-          >
-            <CardFace story={story} scale={scale} />
-            <View pointerEvents="none" style={[StyleSheet.absoluteFill, { borderRadius: 28 * scale, overflow: 'hidden' }]}>
-              <Animated.View style={[styles.light, light]}>
-                <SoftLight
-                  id="cardLight"
-                  size={LIGHT * scale}
-                  stops={[
-                    { at: 0, color: colors.milk, opacity: 1 },
-                    { at: 0.58, color: colors.milk, opacity: 0 },
-                  ]}
-                />
-              </Animated.View>
-            </View>
+      {/* A plain box around the card: it does not move, so its place on the screen can be measured. */}
+      <View ref={box} collapsable={false} onLayout={measure} style={{ marginTop: 18 }}>
+        <Animated.View style={!still && { animationName: popFrames, animationDuration: '550ms', animationTimingFunction: easeOut, animationFillMode: 'both' }}>
+          {/* Only without a sensor the card sways slowly by itself. With one, the sway would hide what the phone does. */}
+          <Animated.View style={!still && sensor === false && { animationName: idleFrames, animationDuration: '7000ms', animationDelay: '1200ms', animationTimingFunction: 'ease-in-out', animationIterationCount: 'infinite' }}>
+            <Animated.View
+              style={tilt}
+              // A drag on the card tilts it and is not a swipe to the next screen.
+              onStartShouldSetResponder={() => true}
+              onResponderTerminationRequest={() => false}
+              onResponderGrant={(event) => {
+                held.set(true)
+                // Measured again: the part may still have been coming in when it was laid out.
+                measure()
+                lean(event.nativeEvent.pageX, event.nativeEvent.pageY)
+              }}
+              onResponderMove={(event) => lean(event.nativeEvent.pageX, event.nativeEvent.pageY)}
+              onResponderRelease={release}
+              onResponderTerminate={release}
+            >
+              <CardFace story={story} scale={scale} />
+              <View pointerEvents="none" style={[StyleSheet.absoluteFill, { borderRadius: 28 * scale, overflow: 'hidden' }]}>
+                <Animated.View style={[styles.light, light]}>
+                  <SoftLight
+                    id="cardLight"
+                    size={LIGHT * scale}
+                    stops={[
+                      { at: 0, color: colors.milk, opacity: 1 },
+                      { at: 0.58, color: colors.milk, opacity: 0 },
+                    ]}
+                  />
+                </Animated.View>
+              </View>
+            </Animated.View>
           </Animated.View>
         </Animated.View>
-      </Animated.View>
+      </View>
       <Fade delay={900} style={{ marginTop: 20, marginHorizontal: 12 }}>
         <Text style={styles.why}>{whyLine(story.card, story.hold)}</Text>
       </Fade>
