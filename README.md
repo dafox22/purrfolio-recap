@@ -11,7 +11,7 @@ Purrfolio Recap is a new app, built from scratch during the hackathon window (fr
 | Folder | What |
 |---|---|
 | `mobile/` | The native Android app (Expo, React Native), started from the official Solana Mobile template `expo-kit-minimal`. Wallet sign in through Seeker Connect (Sign In With Solana). |
-| `backend/` | A small server (Node, Hono). It is the only thing that talks to Coingecko. It checks the wallet's signature, reads the wallet's trades, and computes the recap as a job the phone polls. |
+| `backend/` | A small server (Node, Hono). It is the only thing that talks to Coingecko. It checks the wallet's signature, reads the wallet's trades, and computes the recap as a job the phone polls. It also builds and pays for the transaction that seals a goal on Solana. |
 | `docs/` | Design notes, the screen designs, research on the Coingecko endpoints and the progress log. |
 
 ## Coingecko data
@@ -33,6 +33,16 @@ Category lists tell SOL, staked SOL and stablecoins from tokens.
 The app shows "Powered by Coingecko" with a link.
 
 **The API key never ships in the app.** The phone only talks to our backend. The key lives in the backend's environment variables and is never committed, logged or printed. Logs carry counts only, never wallet addresses.
+
+## How Solana is used
+
+- **Sign in.** The wallet signs a Sign In With Solana message through Seeker Connect and the backend checks the signature. Nothing goes onchain.
+- **Seal it onchain.** At the end of the story the user picks one goal for 2027 and can seal it on Solana. The seal is one transaction with one Memo instruction. Its text is `Purrfolio Recap 2026 | goal: <goal>` and the signed in wallet signs it, so anyone can see which wallet made the promise. No $SOL and no token moves, and nothing is approved.
+- **The fee is paid by our backend.** The backend builds the transaction with its own fee payer wallet and a fresh blockhash, signs it as fee payer and hands it to the app. The app passes it to the wallet with `signAndSendTransactions`. The wallet adds the user's signature and sends it. The user pays nothing.
+- **What the backend signs.** Only a transaction it built itself: memo only, our text, the signed in wallet as the only other signer. The goal passes a strict filter first (letters and a few marks, six words at most, no digits, no links). Only a wallet with a finished recap can seal, a few times per day, and there is a daily cap for all wallets. The fee payer key lives only in the backend's environment variables, and that wallet holds only a little $SOL.
+- **Confirmed before stored.** The backend looks the transaction up on Solana itself and stores the promise (wallet address, year, goal, transaction signature) only when it is confirmed. Next year Purrfolio finds the promise by the wallet and checks the signature onchain.
+- **Public and permanent.** A sealed goal is public on Solana and cannot be deleted. The app says so before the wallet opens. "Just set my goal" keeps the goal on the phone only.
+- **RPC.** A Solana RPC node is used by the backend only for the seal: a fresh blockhash, the fee payer's balance, and whether the transaction landed. All market and wallet data comes from Coingecko.
 
 ## Rules we keep
 

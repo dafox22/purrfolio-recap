@@ -344,6 +344,16 @@ Share:
   - **Pushed and deployed (10 Dec, 16:40, with Foxy's yes): main at 0200426, story version 14 live.** The first recap from the Seeker after the deploy was computed anew in about 6 s: the pill came at 5 s with "YOUR TURN / Sniffing" and "0:05" (the server answered `ahead: 0`), the hint said "Almost there. Thanks for waiting.", then the ready line. The tap on the top list was seen with the real days: $HEEBOO and $RNGR turn gold, the label and the heatmap change to their days, a second tap brings $TTWO back. Still not seen with real data: a place above 0 (it needs other people's recaps running at the same time) and the slow state after 15 s.
   - The idea of a weekly notification from Mittens ("how is your goal going", with a pointer to Purrfolio): dropped by Foxy on 10 Dec, not built. Push stays cut as decided on 9 Dec.
 
+- **Seal the 2027 goal onchain (Foxy, 10 Dec): built, not live, not pushed.** The whole spec is in build notes section 8b.
+  - Backend: `src/solana.ts` (the memo transaction built by hand on node:crypto, the fee payer, four RPC questions), `src/seal.ts` (goal filter, recap gate, daily limits, ticket, confirm, promise store), routes `GET /seal`, `POST /seal/prepare`, `POST /seal/confirm`, tables `promises` and `seal_counts` with the function `seal_reserve` in `supabase/schema.sql`, `SEAL_FEE_PAYER_KEY` in `.env.example`. 14 new tests (104 pass).
+  - App: gold "Seal it onchain", the glass "Check your wallet" state, the two error lines, "Just set my goal", the two versions of the Purrfolio slide, `signAndSendTransactions` through Seeker Connect with the bytes of the backend unchanged. 14 new tests of the steps (79 pass).
+  - Made stricter than the spec asked, for the safety of the fee payer: only a wallet with a finished recap of its own can seal; the limits (5 per wallet per day, 300 for everyone) are counted before the Solana node is asked; the backend decides alone whether a goal is sealed, by looking up its own signature on Solana; sealing turns itself off when the fee payer is nearly empty or its key is missing.
+  - Seen on the Seeker through the development previews: the goal screen with the gold button, "Check your wallet", both error lines, the sealed and the not sealed Purrfolio slide. Against today's live server (which knows no seal yet) the goal screen is unchanged: "Set my goal".
+  - The read-only RPC questions were tried once against the public mainnet node: they answer.
+  - **Not done, needs Foxy:** no fee payer wallet exists, so no real seal was made. Not tested: Seed Vault wallet, Fake Wallet, closing the wallet, airplane mode during sending. Not known yet: whether the Seed Vault wallet leaves the transaction as it is (a wallet that adds a priority fee breaks our signature; then Foxy decides before anything is worked around).
+  - Assumptions to confirm: the extra lines "Sealing your goal", "That is enough seals for today. Try again tomorrow." and "Solana has not answered yet. Tap again in a moment."; 5 seals per wallet per day and 300 per day for everyone; mainnet; the public RPC node; the explorer is explorer.solana.com; no rude-word list.
+  - The Terms and Privacy drafts (recap-terms.md, recap-privacy.md) are not in this repo, so the sentence about the seal is not in them yet. The wording is in build notes section 13, legal pages.
+
 ## Waiting on Foxy
 
 1. Nothing for hosting. One real recap ran from the Seeker through Vercel and Supabase: ready in 2.3 s, 18 Coingecko calls, the usage table counted it.
@@ -356,6 +366,8 @@ Share:
 8. A wallet with many tokens (or a second wallet added), so DNA, You were early and Still standing show with real data.
 9. The wording of the share cards and the choices in "Assumptions made in session 6".
 10. Still standing, what counts as "gone": today a token is gone when its pools hold under 1,000 USD or nobody traded it in the last 24 hours. A token with money in its pools and one quiet day is named "Gone" too. Keep the rule, or count a token as gone only when the money is gone?
+
+11. For "Seal it onchain" (build notes 8b), in this order: say yes to a new wallet as the fee payer and how its key is made (never pasted into the chat); send it a little $SOL (0.05 SOL pays 5,000 seals); put its key into Vercel as `SEAL_FEE_PAYER_KEY`; run `backend/supabase/schema.sql` once more in the Supabase SQL editor (it adds two tables); say yes to the push. Then the tests on the Seeker: approve in the wallet, close the wallet, airplane mode during sending, and the Fake Wallet.
 
 ## Next steps
 
