@@ -82,15 +82,18 @@ export function TopTokens({ top }: { top: TopData }) {
   return (
     <>
       <Voice text="you kept coming back to" size={31} delay={100} style={{ marginTop: 34 }} />
-      <View style={{ height: 160 * scale, marginTop: 8 }}>
+      {/* The row is as tall as the ticker really is (a long one is drawn smaller), so the disc and
+          the warm line always sit right under it. */}
+      <View style={{ marginTop: 8, zIndex: 1 }}>
         <Rise delay={250} style={{ marginLeft: -8 }}>
           <BigText text={`$${winner.symbol}`} width={width + 8} size={150 * scale} color={colors.gold} />
         </Rise>
-        <View style={{ position: 'absolute', right: -8, top: 142 * scale }}>
+        <View style={{ position: 'absolute', right: -8, top: '100%', marginTop: 22 * scale }}>
           <TradesDisc trades={winner.trades} size={124 * scale} />
         </View>
       </View>
-      <Fade delay={550} style={{ marginTop: 34, maxWidth: 196 * scale }}>
+      {/* The block keeps the room the disc needs. */}
+      <Fade delay={550} style={{ marginTop: 16 * scale, maxWidth: 196 * scale, minHeight: 136 * scale }}>
         <Text style={styles.loyalty}>What loyalty!</Text>
       </Fade>
 
