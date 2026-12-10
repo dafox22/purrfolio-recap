@@ -4,7 +4,7 @@ import type { Auth } from '../src/auth.ts'
 import { CallCapError, Coingecko } from '../src/coingecko.ts'
 import { MemoryJobStore } from '../src/job-store.ts'
 import { Market } from '../src/market.ts'
-import { canonicalTimeZone, DAY_MAX_CALLS, JOB_MAX_CALLS, MONTH_MAX_CALLS, RecapJobs, RecapRefused } from '../src/recap-jobs.ts'
+import { canonicalTimeZone, DAY_MAX_CALLS, JOB_MAX_CALLS, RecapJobs, RecapRefused } from '../src/recap-jobs.ts'
 import { createApp } from '../src/routes.ts'
 import { MemoryStore } from '../src/store.ts'
 import { TokenInfos } from '../src/token-info.ts'
@@ -404,10 +404,10 @@ test('a refused recap leaves no mark: the wallets it named are not counted', asy
   await store.addUsage({ ...ZERO, calls: DAY_MAX_CALLS })
   const many = Array.from({ length: 10 }, (_, i) => `first${i}`)
   await assert.rejects(jobs.start(WALLET, [WALLET, ...many], 'UTC'), refusal('busy'))
-  assert.equal(await store.admit(WALLET, Array.from({ length: 10 }, (_, i) => `mark${i}`), { maxMarks: 10, maxDayJobs: 5, maxDayCalls: Infinity, maxMonthCalls: Infinity }), 'ok')
+  assert.equal(await store.admit(WALLET, Array.from({ length: 10 }, (_, i) => `mark${i}`), { maxMarks: 10, maxDayJobs: 5, maxDayCalls: Infinity }), 'ok')
 })
 
-test('when the calls of the day or of the month are used up no new recap starts', async () => {
+test('when the calls of the day are used up no new recap starts, and the month has no stop', async () => {
   let clock = Date.UTC(2026, 11, 9, 18)
   const fake = fakeCoingecko([])
   const { jobs, store } = setup(fake, { clock: () => clock })
@@ -420,11 +420,10 @@ test('when the calls of the day or of the month are used up no new recap starts'
   assert.equal((await jobs.start(WALLET, [WALLET], 'UTC')).id, kept.id, 'a stored recap is still given')
   clock += HOURS_24
   await jobs.start(OTHER, [OTHER], 'UTC')
-  await store.addUsage({ ...ZERO, calls: MONTH_MAX_CALLS })
+  await store.addUsage({ ...ZERO, calls: 10 * DAY_MAX_CALLS })
   clock += HOURS_24
-  await assert.rejects(jobs.start(OTHER, [OTHER, 'x'], 'UTC'), refusal('busy'), 'the month is used up, on a day with no calls of its own')
-  clock = Date.UTC(2027, 0, 1, 1)
   await jobs.start(OTHER, [OTHER, 'x'], 'UTC')
+  assert.ok((await store.addUsage(ZERO)).calls > 11 * DAY_MAX_CALLS, 'however many calls the month has, a new day starts new recaps')
   await jobs.idle()
 })
 

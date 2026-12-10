@@ -541,9 +541,9 @@ The numbers live in `backend/src/recap-jobs.ts`. A recap that is stored already 
 
 | Stop | Number | What happens |
 |---|---|---|
-| One recap | 3 000 calls | No call past it. If the wallets and their tokens cannot be read within it, the recap fails: it is never told from a part of the year. The DNA and "You were early" are extras and are left out instead. |
+| One recap | 10 000 calls (Foxy's number; Claude proposed 3 000) | No call past it. If the wallets and their tokens cannot be read within it, the recap fails: it is never told from a part of the year. The DNA and "You were early" are extras and are left out instead. |
 | The day, all recaps | 40 000 calls | New recaps are refused until the next UTC day. |
-| The month, all recaps | 425 000 calls | New recaps are refused until the next month. |
+| The month, all recaps | no stop (Foxy's call; Claude proposed 425 000) | The daily check still only warns in the log at 70 % of the plan. With the day stop the month can reach about 1.2 million calls, more than the plan gives: what Coingecko does past the plan (refuse or bill) is for Foxy to check. |
 | One signed in wallet, per UTC day | 5 new recaps | A recap that failed after fewer than 200 calls (Coingecko was down) takes no place. Claude's number: Foxy saw "3" in the proposal and then gave his own rule below; 5 leaves room for adding wallets one by one. |
 | One signed in wallet, for good | 10 different added wallets | Foxy's rule. The signed in wallet itself is not counted. Removing a wallet in the app does not give the place back. |
 
@@ -552,7 +552,7 @@ The numbers live in `backend/src/recap-jobs.ts`. A recap that is stored already 
 - The database decides (`recap_admit` in `backend/supabase/schema.sql`), under a lock per owner. New table `owner_marks`: the signed in wallet and one mark per added wallet. A mark is a keyed hash made by the server (the key is the session secret), so the table shows how many different wallets an owner added, never which. If the session secret is changed, the old marks no longer match and an owner could add up to ten more.
 - `daily_cleanup` removes the marks with the recaps: kept to the end of 2026, after that for 2 days. So "for good" means for this Recap year.
 - Fixed on the way: the calls of a recap that ran out of time and was carried on by a later request were not added to the day's count. They are now, when each worker stops.
-- The day and month budgets are read from the usage counts, which grow when a worker stops. Recaps that are running at that moment are not in them yet, so the real stop can be late by the calls of those recaps.
+- The day budget is read from the usage counts, which grow when a worker stops. Recaps that are running at that moment are not in them yet, so the real stop can be late by the calls of those recaps.
 - App: the loading screen has a note for each reason and a "Back" button, and asks nothing again after a refusal (`mobile/app/loading.tsx`, previews `/loading?preview=busy`, `daily`, `wallets`). Wording by Claude, not confirmed by Foxy. The build in the dApp Store (version code 2) does not have it: there a refused recap looks like the usual "Trying again" and then the slow state.
 - Tested: 115 server tests, and `recap_admit` with `daily_cleanup` in a local Postgres outside the repo (32 checks, the schema file run twice). Not looked at on the Seeker: the phone was unplugged.
 - **Order when it goes live:** first run the new part of `schema.sql` in Supabase (the table, `recap_admit`, its rights, the new `daily_cleanup`), then deploy the server. The other way round every new recap fails, because the server calls a function that is not there yet.

@@ -28,11 +28,11 @@ const JOB_TTL_MS = 12 * 60 * 60 * 1000
 
 // The hard stops for Coingecko credits (Foxy, 10 Dec; build notes section 20). A recap that is
 // stored already is always shown: these only stand before work that costs calls.
-// One recap: no call past this many. An ordinary recap takes a few dozen.
-export const JOB_MAX_CALLS = 3000
-// All recaps together. The plan gives 500 000 calls a month: new recaps stop before it is gone.
+// One recap: no call past this many (Foxy's number). An ordinary recap takes a few dozen.
+export const JOB_MAX_CALLS = 10_000
+// All recaps of a day together. There is no stop for the month (Foxy's call): the plan gives
+// 500 000 calls a month, and the daily check only warns when a month gets close.
 export const DAY_MAX_CALLS = 40_000
-export const MONTH_MAX_CALLS = 425_000
 // One signed in wallet: new recaps per UTC day, and different added wallets for good.
 export const OWNER_MAX_DAY_JOBS = 5
 export const OWNER_MAX_ADDED_WALLETS = 10
@@ -111,7 +111,6 @@ export class RecapJobs {
       maxMarks: OWNER_MAX_ADDED_WALLETS,
       maxDayJobs: OWNER_MAX_DAY_JOBS,
       maxDayCalls: DAY_MAX_CALLS,
-      maxMonthCalls: MONTH_MAX_CALLS,
     })
     if (answer !== 'ok') {
       this.log(`recap refused: ${answer}`)

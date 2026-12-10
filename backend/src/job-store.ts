@@ -48,8 +48,7 @@ export interface Usage {
   ms: number
 }
 
-// Why a new recap was refused. busy: the day's or the month's budget of Coingecko calls is
-// used up. daily: this wallet started its recaps of the day. wallets: this wallet added more
+// Why a new recap was refused. busy: the day's budget of Coingecko calls is used up. daily: this wallet started its recaps of the day. wallets: this wallet added more
 // different wallets than one wallet may.
 export type Refusal = 'busy' | 'daily' | 'wallets'
 
@@ -57,7 +56,6 @@ export interface AdmitLimits {
   maxMarks: number
   maxDayJobs: number
   maxDayCalls: number
-  maxMonthCalls: number
 }
 
 export interface JobStore {
@@ -111,7 +109,7 @@ export class MemoryJobStore implements JobStore {
   }
 
   async admit(owner: string, marks: string[], limits: AdmitLimits) {
-    if (this.month().calls >= limits.maxMonthCalls || (this.usage.get(this.day())?.calls ?? 0) >= limits.maxDayCalls) return 'busy' as const
+    if ((this.usage.get(this.day())?.calls ?? 0) >= limits.maxDayCalls) return 'busy' as const
     const dayStart = Date.parse(`${this.day()}T00:00:00Z`)
     let dayJobs = 0
     // A job that failed after only a few calls (Coingecko was down) does not take a place.

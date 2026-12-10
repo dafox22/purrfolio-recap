@@ -103,7 +103,6 @@ class SupabaseJobStore implements JobStore {
         max_marks: limits.maxMarks,
         max_day_jobs: limits.maxDayJobs,
         max_day_calls: limits.maxDayCalls,
-        max_month_calls: limits.maxMonthCalls,
       }),
     )
     if (answer === 'ok' || answer === 'busy' || answer === 'daily' || answer === 'wallets') return answer
