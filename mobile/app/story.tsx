@@ -1,6 +1,7 @@
-import { useIsFocused, useRouter } from 'expo-router'
+import { useIsFocused, useNavigation, useRouter } from 'expo-router'
 import * as ScreenCapture from 'expo-screen-capture'
 import { ReactNode, useEffect, useState } from 'react'
+import { useReducedMotion } from 'react-native-reanimated'
 import { Age } from '@/components/recap/age'
 import { Days } from '@/components/recap/days'
 import { Dna, DnaQuestion } from '@/components/recap/dna'
@@ -107,7 +108,12 @@ export default function StoryRoute() {
   const session = useSession()
   const story = useStory()
   const [index, setIndex] = useState(0)
-  const [move, setMove] = useState<{ from: number; direction: 1 | -1 } | null>(null)
+  // The move that is under way: the part on show leaves first, then the next one comes.
+  const [leaving, setLeaving] = useState<1 | -1 | null>(null)
+  // 1 when the last move went forward, -1 when it went back.
+  const [direction, setDirection] = useState<1 | -1>(1)
+  const navigation = useNavigation()
+  const still = useReducedMotion()
   // The part on which a swipe or the arrow asked the pack to open.
   const [ripAt, setRipAt] = useState<number | null>(null)
   const [share, setShare] = useState<ShareSpec | null>(null)
@@ -121,14 +127,35 @@ export default function StoryRoute() {
     else if (!story) router.replace('/recap')
   }, [router, session.ready, session.signedIn, story])
 
-  // The part that was left stays drawn while it fades out.
-  useEffect(() => {
-    if (!move) return
-    const timer = setTimeout(() => setMove(null), LEAVE_MS)
-    return () => clearTimeout(timer)
-  }, [move])
-
   const parts = story ? partsOf(story) : []
+  const count = parts.length
+
+  // The part on show has left: now the next one is built, or the next screen is opened.
+  useEffect(() => {
+    if (leaving === null) return
+    const timer = setTimeout(
+      () => {
+        const next = index + leaving
+        if (next < 0) {
+          // Before the first part comes the intro.
+          if (router.canGoBack()) router.back()
+          else router.replace('/recap')
+        } else if (next >= count) {
+          router.push('/end')
+        } else {
+          setIndex(next)
+          setRipAt(null)
+          setLeaving(null)
+        }
+      },
+      still ? 0 : LEAVE_MS,
+    )
+    return () => clearTimeout(timer)
+  }, [count, index, leaving, router, still])
+
+  // Back from the end: the last part shows again.
+  useEffect(() => navigation.addListener('focus', () => setLeaving(null)), [navigation])
+
   const current = parts[index]
   const shareKey = current?.key
 
@@ -142,30 +169,14 @@ export default function StoryRoute() {
   }, [focused, shareKey, story])
   if (!story || !current) return <RecapScreen bar={false} />
 
-  const go = (direction: 1 | -1) => {
-    const next = index + direction
-    if (next < 0) {
-      // Before the first part comes the intro.
-      if (router.canGoBack()) router.back()
-      else router.replace('/recap')
-      return
-    }
-    if (next >= parts.length) {
-      router.push('/end')
-      return
-    }
-    setMove({ from: index, direction })
-    setIndex(next)
-    setRipAt(null)
+  const go = (way: 1 | -1) => {
+    if (leaving !== null) return
+    setDirection(way)
+    setLeaving(way)
   }
   const next = () => go(1)
   // On the pack a swipe up or the arrow rips it open first; the pack then moves on by itself.
   const ask = () => (current.key === 'pack' && ripAt !== index ? setRipAt(index) : go(1))
-  const leaving = move && move.from !== index ? parts[move.from] : null
-  const view = (part: Part, at: number) => ({
-    key: part.key,
-    node: <PartView name={part.key} story={story} rip={ripAt === at} onNext={next} />,
-  })
 
   return (
     <>
@@ -175,9 +186,9 @@ export default function StoryRoute() {
         parts={current.parts}
         onNext={ask}
         onBack={() => go(-1)}
-        current={view(current, index)}
-        leaving={leaving && move ? view(leaving, move.from) : null}
-        direction={move?.direction ?? 1}
+        current={{ key: current.key, node: <PartView name={current.key} story={story} rip={ripAt === index} onNext={next} /> }}
+        leaving={leaving !== null}
+        direction={direction}
         source={!NO_SOURCE.includes(current.key)}
         note={NOTES[current.key]}
       />

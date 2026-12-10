@@ -14,15 +14,20 @@ export const STORY_STEPS = 9
 const SWIPE = 56
 
 const nudgeFrames = { '0%': { transform: [{ translateY: -2 }] }, '50%': { transform: [{ translateY: 3 }] }, '100%': { transform: [{ translateY: -2 }] } }
-// The change between parts: the old part fades out and moves 28 px away (0.45 s), the new one
-// fades in from 28 px on the other side (0.5 s). Going back runs the other way.
+// The change between parts, in two steps: the part on show fades out and moves 28 px away
+// (0.2 s), then the new one is built and fades in from 28 px on the other side (0.42 s). Going
+// back runs the other way. The new part is built while nothing moves, so its building does not
+// make the change stutter, and two parts are never drawn over each other.
 const frames = {
   enterUp: { from: { opacity: 0, transform: [{ translateY: 28 }] }, to: { opacity: 1, transform: [{ translateY: 0 }] } },
   enterDown: { from: { opacity: 0, transform: [{ translateY: -28 }] }, to: { opacity: 1, transform: [{ translateY: 0 }] } },
   leaveUp: { from: { opacity: 1, transform: [{ translateY: 0 }] }, to: { opacity: 0, transform: [{ translateY: -28 }] } },
   leaveDown: { from: { opacity: 1, transform: [{ translateY: 0 }] }, to: { opacity: 0, transform: [{ translateY: 28 }] } },
 }
-export const LEAVE_MS = 450
+export const LEAVE_MS = 200
+const ENTER_MS = 420
+// The new part waits this long before it shows: its building is over by then.
+const ENTER_WAIT_MS = 60
 
 export interface StoryPart {
   key: string
@@ -38,9 +43,9 @@ interface StoryFrameProps {
   // Left out while there is no next part to go to: the arrow is then not drawn.
   onNext?: () => void
   onBack: () => void
-  // The part that shows, and the one that is on its way out (for LEAVE_MS after a change).
+  // The part that shows. `leaving`: it is on its way out (for LEAVE_MS before a change).
   current: StoryPart
-  leaving?: StoryPart | null
+  leaving?: boolean
   // 1 when the last move went forward, -1 when it went back.
   direction: 1 | -1
   // False on a part that shows no data: no data source line.
@@ -74,25 +79,26 @@ export function StoryFrame({ step, part = 1, parts = 1, onNext, onBack, current,
           ))}
         </View>
         <View style={{ flex: 1 }}>
-          {/* Both parts keep their key, so the one leaving is not drawn anew while it fades. */}
-          {[leaving, current].map((item) =>
-            item ? (
-              <Animated.View
-                key={item.key}
-                pointerEvents={item === current ? 'auto' : 'none'}
-                style={[
-                  item === current ? { flex: 1 } : StyleSheet.absoluteFill,
-                  !still &&
-                    (item === current
-                      ? { animationName: direction === 1 ? frames.enterUp : frames.enterDown, animationDuration: '500ms', animationTimingFunction: 'ease-out', animationFillMode: 'both' }
-                      : { animationName: direction === 1 ? frames.leaveUp : frames.leaveDown, animationDuration: `${LEAVE_MS}ms`, animationTimingFunction: 'ease-in', animationFillMode: 'both' }),
-                  still && item !== current && { opacity: 0 },
-                ]}
-              >
-                {item.node}
-              </Animated.View>
-            ) : null,
-          )}
+          {/* The key is the part's own, so a new part is a new view and comes in from the start. */}
+          <Animated.View
+            key={current.key}
+            pointerEvents={leaving ? 'none' : 'auto'}
+            style={[
+              { flex: 1 },
+              !still &&
+                (leaving
+                  ? { animationName: direction === 1 ? frames.leaveUp : frames.leaveDown, animationDuration: `${LEAVE_MS}ms`, animationTimingFunction: 'ease-in', animationFillMode: 'both' }
+                  : {
+                      animationName: direction === 1 ? frames.enterUp : frames.enterDown,
+                      animationDuration: `${ENTER_MS}ms`,
+                      animationDelay: `${ENTER_WAIT_MS}ms`,
+                      animationTimingFunction: 'ease-out',
+                      animationFillMode: 'both',
+                    }),
+            ]}
+          >
+            {current.node}
+          </Animated.View>
         </View>
         <View style={styles.footer}>
           {onNext ? (

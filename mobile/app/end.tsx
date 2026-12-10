@@ -7,7 +7,7 @@ import Svg, { Path, Text as SvgText } from 'react-native-svg'
 import { ArrowIcon, PrimaryButton } from '@/components/recap/buttons'
 import { HeroText } from '@/components/recap/hero-text'
 import { Fade, Rise, Voice } from '@/components/recap/motion'
-import { RecapScreen, useScale } from '@/components/recap/screen'
+import { RecapScreen, useLeave, useScale } from '@/components/recap/screen'
 import { colors, DESIGN_WIDTH, fonts } from '@/constants/theme'
 import { GOALS, GoalId, goalText, useGoal } from '@/features/recap/goal'
 import { cleanOwn, hasBlocked, OWN_MAX_CHARS, OWN_MAX_WORDS, ownWords } from '@/features/recap/own-goal'
@@ -210,6 +210,7 @@ export default function EndRoute() {
   const story = useStory()
   const still = useReducedMotion()
   const { goal, setGoal } = useGoal()
+  const { leaving, leave } = useLeave()
   const [picked, setPicked] = useState<GoalId | null>(null)
   const [typed, setTyped] = useState<string | null>(null)
   const [slide, setSlide] = useState<'goal' | 'promise'>('goal')
@@ -239,7 +240,7 @@ export default function EndRoute() {
   )
 
   return (
-    <RecapScreen year="2027">
+    <RecapScreen year="2027" leaving={leaving}>
       <Animated.View
         key={slide}
         {...swipe.panHandlers}
@@ -263,7 +264,7 @@ export default function EndRoute() {
             text={choice ? goalText({ id: choice, own }) : null}
             onAgain={() => {
               // Back to the intro of the same recap.
-              router.dismissTo('/recap')
+              leave(() => router.dismissTo('/recap'))
             }}
           />
         )}

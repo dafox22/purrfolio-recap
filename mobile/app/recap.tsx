@@ -5,7 +5,7 @@ import { StyleSheet, Text, useWindowDimensions, View } from 'react-native'
 import { ArrowIcon, PrimaryButton } from '@/components/recap/buttons'
 import { HeroText } from '@/components/recap/hero-text'
 import { Fade, Rise, Voice } from '@/components/recap/motion'
-import { Attribution, RecapScreen, useScale } from '@/components/recap/screen'
+import { Attribution, RecapScreen, useLeave, useScale } from '@/components/recap/screen'
 import { SolLine } from '@/components/recap/sol-line'
 import { colors, fonts } from '@/constants/theme'
 import { useStory } from '@/features/recap/use-story'
@@ -20,6 +20,7 @@ export default function Recap() {
   const { width } = useWindowDimensions()
   const token = session.token
   const story = useStory()
+  const { leaving, leave } = useLeave()
 
   useEffect(() => {
     if (session.ready && !session.signedIn) router.replace('/')
@@ -36,7 +37,7 @@ export default function Recap() {
 
   if (!session.address) return <RecapScreen />
   return (
-    <RecapScreen>
+    <RecapScreen leaving={leaving}>
       <Fade delay={50} style={{ marginTop: 24 }}>
         {/* The name the wallet sent, like "alice.skr". No name: the short address. */}
         <Text style={styles.greeting}>gm, {session.name ?? shortAddress(session.address)}</Text>
@@ -48,7 +49,7 @@ export default function Recap() {
       <View style={{ marginTop: 'auto', marginHorizontal: -24, height: 210 }}>{sol.data ? <SolLine data={sol.data} width={width} /> : null}</View>
       {/* Start needs the story the loading screen brought. Without it the button keeps its place. */}
       <Fade delay={900} style={{ marginTop: 28, height: 58 }}>
-        {story ? <PrimaryButton label="Start" iconAfter={<ArrowIcon />} onPress={() => router.push('/story')} /> : null}
+        {story ? <PrimaryButton label="Start" iconAfter={<ArrowIcon />} onPress={() => leave(() => router.push('/story'))} /> : null}
       </Fade>
       <Fade delay={1000} style={{ marginTop: 14, alignItems: 'center' }}>
         <Attribution />

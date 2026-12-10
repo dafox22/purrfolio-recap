@@ -12,6 +12,7 @@ import { StatusBar } from 'expo-status-bar'
 import { View } from 'react-native'
 import 'react-native-reanimated'
 import { AppProviders } from '@/components/app-providers'
+import { Backdrop } from '@/components/recap/screen'
 import { colors } from '@/constants/theme'
 import { SessionProvider } from '@/features/session/session-provider'
 
@@ -29,7 +30,11 @@ export default function RootLayout() {
   return (
     <AppProviders>
       <SessionProvider>
-        <Stack screenOptions={{ headerShown: false, animation: 'fade', contentStyle: { backgroundColor: colors.ink } }} />
+        {/* One ground for all screens. The screens are see-through, so only their content fades. */}
+        <View style={{ flex: 1, backgroundColor: colors.ink, overflow: 'hidden' }}>
+          <Backdrop />
+          <Stack screenOptions={{ headerShown: false, animation: 'fade', contentStyle: { backgroundColor: 'transparent' } }} />
+        </View>
         <StatusBar style="light" />
       </SessionProvider>
     </AppProviders>

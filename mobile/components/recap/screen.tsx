@@ -1,10 +1,43 @@
-import { PropsWithChildren } from 'react'
+import { useNavigation } from 'expo-router'
+import { PropsWithChildren, useEffect, useRef, useState } from 'react'
 import { Linking, Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native'
 import Animated, { useReducedMotion } from 'react-native-reanimated'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import Svg, { Circle, Defs, RadialGradient, Stop } from 'react-native-svg'
 import { AppConfig } from '@/constants/app-config'
 import { colors, DESIGN_WIDTH, fonts } from '@/constants/theme'
+
+// A change of screen in two steps: the content of the screen on show leaves (0.2 s), then the
+// next screen is opened. The next screen is built while nothing moves, so its building does not
+// make the change stutter, and two screens are never drawn over each other.
+export const SCREEN_LEAVE_MS = 200
+const screenLeaveFrames = { from: { opacity: 1, transform: [{ translateY: 0 }] }, to: { opacity: 0, transform: [{ translateY: -24 }] } }
+
+// `leaving` goes to RecapScreen. `leave(action)` lets the content go and then runs the action.
+export function useLeave() {
+  const navigation = useNavigation()
+  const still = useReducedMotion()
+  const [leaving, setLeaving] = useState(false)
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null)
+  useEffect(() => {
+    // Back on this screen: its content shows again.
+    const off = navigation.addListener('focus', () => setLeaving(false))
+    return () => {
+      off()
+      if (timer.current) clearTimeout(timer.current)
+    }
+  }, [navigation])
+  const leave = (action: () => void) => {
+    if (still) return action()
+    if (timer.current) return
+    setLeaving(true)
+    timer.current = setTimeout(() => {
+      timer.current = null
+      action()
+    }, SCREEN_LEAVE_MS)
+  }
+  return { leaving, leave }
+}
 
 // Board sizes are multiplied by this so the layout fills phones a little wider than 390.
 export function useScale() {
@@ -17,8 +50,14 @@ const driftFrames = {
   to: { transform: [{ translateX: -26 }, { translateY: 30 }, { scale: 1.08 }] },
 }
 
-// The two soft lights behind every screen: gold top right, silver bottom left. They drift slowly.
-function Blobs() {
+// The lights are soft, so they are drawn at a quarter of their size and stretched: the picture
+// behind the screen is 16 times smaller to draw and to keep.
+const LIGHTS_SHRINK = 4
+
+// The ground of the whole app: ink, and two soft lights, gold top right and silver bottom left,
+// that drift slowly. It is drawn once, behind all screens (see app/_layout.tsx), so a change of
+// screen does not draw it anew and the lights do not jump back to where they started.
+export function Backdrop() {
   const { width, height } = useWindowDimensions()
   const still = useReducedMotion()
   const w = width * 1.4
@@ -39,7 +78,12 @@ function Blobs() {
         },
       ]}
     >
-      <Svg width={w} height={h}>
+      <Svg
+        width={w / LIGHTS_SHRINK}
+        height={h / LIGHTS_SHRINK}
+        viewBox={`0 0 ${w} ${h}`}
+        style={{ transformOrigin: 'left top', transform: [{ scale: LIGHTS_SHRINK }] }}
+      >
         <Defs>
           <RadialGradient id="gold" cx={gold.x} cy={gold.y} r={gold.r} gradientUnits="userSpaceOnUse">
             <Stop offset="0" stopColor={colors.gold} stopOpacity={0.34} />
@@ -57,15 +101,23 @@ function Blobs() {
   )
 }
 
-// The frame every screen shares: ink ground, the lights, and the header row with its line.
+// The frame every screen shares: the header row with its line. The ink ground and the lights
+// are behind it, drawn once for the whole app.
 // The story screens pass bar={false}: they carry the progress line instead of the brand bar.
 // `year` is the label on the right of the brand bar: 2026, or another year as text, or none.
-export function RecapScreen({ children, year = true, bar = true }: PropsWithChildren<{ year?: boolean | string; bar?: boolean }>) {
+// `leaving`: the content is on its way out (see useLeave).
+export function RecapScreen({ children, year = true, bar = true, leaving = false }: PropsWithChildren<{ year?: boolean | string; bar?: boolean; leaving?: boolean }>) {
   const insets = useSafeAreaInsets()
+  const still = useReducedMotion()
   return (
     <View style={styles.root}>
-      <Blobs />
-      <View style={[styles.frame, { paddingTop: insets.top + 20, paddingBottom: insets.bottom + 28 }]}>
+      <Animated.View
+        style={[
+          styles.frame,
+          { paddingTop: insets.top + 20, paddingBottom: insets.bottom + 28 },
+          leaving && !still && { animationName: screenLeaveFrames, animationDuration: `${SCREEN_LEAVE_MS}ms`, animationTimingFunction: 'ease-in', animationFillMode: 'both' },
+        ]}
+      >
         {bar ? (
           <View style={styles.header}>
             <Text style={styles.label}>Purrfolio Recap</Text>
@@ -73,7 +125,7 @@ export function RecapScreen({ children, year = true, bar = true }: PropsWithChil
           </View>
         ) : null}
         {children}
-      </View>
+      </Animated.View>
     </View>
   )
 }
@@ -94,7 +146,7 @@ export function Attribution() {
 }
 
 const styles = StyleSheet.create({
-  root: { flex: 1, backgroundColor: colors.ink, overflow: 'hidden' },
+  root: { flex: 1, overflow: 'hidden' },
   frame: { flex: 1, paddingHorizontal: 24 },
   header: {
     flexDirection: 'row',

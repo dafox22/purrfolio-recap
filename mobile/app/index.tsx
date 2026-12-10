@@ -5,7 +5,7 @@ import { Linking, Pressable, StyleSheet, Text, View } from 'react-native'
 import Animated, { useReducedMotion } from 'react-native-reanimated'
 import { OutlineButton, PlusIcon, PrimaryButton, WalletIcon } from '@/components/recap/buttons'
 import { Fade, Rise } from '@/components/recap/motion'
-import { RecapScreen, useScale } from '@/components/recap/screen'
+import { RecapScreen, useLeave, useScale } from '@/components/recap/screen'
 import { AppConfig } from '@/constants/app-config'
 import { colors, fonts } from '@/constants/theme'
 import { MAX_WALLETS, useSession } from '@/features/session/session-provider'
@@ -23,6 +23,7 @@ export default function Opener() {
   const session = useSession()
   const scale = useScale()
   const still = useReducedMotion()
+  const { leaving, leave } = useLeave()
   const [busy, setBusy] = useState(false)
   const [problem, setProblem] = useState<string | null>(null)
 
@@ -32,13 +33,13 @@ export default function Opener() {
   async function start() {
     setProblem(null)
     if (session.signedIn) {
-      router.push('/loading')
+      leave(() => router.push('/loading'))
       return
     }
     setBusy(true)
     try {
       await session.signIn()
-      router.push('/loading')
+      leave(() => router.push('/loading'))
     } catch (error) {
       setProblem(signInProblem(error))
     } finally {
@@ -47,7 +48,7 @@ export default function Opener() {
   }
 
   return (
-    <RecapScreen year={false}>
+    <RecapScreen year={false} leaving={leaving}>
       <View style={{ marginTop: 30 * scale, height: 372 * scale }}>
         <Rise>
           <Text style={[styles.hero, { fontFamily: fonts.blackItalic, fontSize: hero, lineHeight: heroLine, height: heroLine, letterSpacing: hero * -0.06 }]}>
@@ -100,7 +101,7 @@ export default function Opener() {
           label="Add more wallets"
           icon={<PlusIcon />}
           note={`${session.walletCount} of ${MAX_WALLETS}`}
-          onPress={() => router.push('/wallets')}
+          onPress={() => leave(() => router.push('/wallets'))}
         />
       </Fade>
     </RecapScreen>

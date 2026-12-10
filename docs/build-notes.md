@@ -99,7 +99,7 @@ Decision (Foxy, 8 Dec, final): the user controls everything. The recap is a vert
 - Swipe up = the next part. Swipe down = one part back. After the last part of a screen the same swipe goes to the next screen.
 - Nothing moves on by itself. Two exceptions: the loading screen goes to the intro when the data is ready, and on 8a your card (8c, titled with your type) shows by itself after the pack is ripped open (section 11).
 - A round arrow button (arrow down, 52 px, Warm Milk) sits in the bottom LEFT corner of every story part (Foxy, 8 Dec). A tap on it does the same as a swipe up. It replaces the old "Next" pill. The data source text moves to the bottom right, right aligned.
-- The change between parts: the old part fades out and moves up about 28 px (about 0.45 s), the new part fades in from about 28 px below (about 0.5 s) and plays its own entrance (serif line, number, disc, chart). Going back runs the other way.
+- The change between parts: in two steps (Foxy, 10 Dec): the old part fades out and moves up about 28 px (0.2 s), then the new part is built and fades in from about 28 px below (about 0.42 s) and plays its own entrance (serif line, number, disc, chart). Going back runs the other way.
 - Quick guess: a tap on a token answers. A swipe or the arrow skips the guess. Goal screen: "Set my goal" moves on. Intro: the Start button moves on.
 - On the canvas the live boards (row "Live versions") play the parts of one screen: tap or drag up for the next part, drag down for the one before. They loop on the canvas, in the app the last part leads to the next screen.
 
