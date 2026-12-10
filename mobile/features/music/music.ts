@@ -14,6 +14,9 @@ export interface MusicState {
   muted: boolean
   // True for a few seconds after a track starts or the mute changes: the record shows its pill.
   out: boolean
+  // True when something else stopped the player (another app took the sound). The record then
+  // shows as muted, and a tap on the open pill plays again.
+  silenced: boolean
 }
 
 // The old track fades out this long before the next one starts.
@@ -23,14 +26,21 @@ export const QUICK_FADE_MS = 300
 const FADE_STEP_MS = 50
 // The pill slides out (0.6 s) and stays about 3 s.
 const OUT_MS = 3600
+// A player that should play and has not for this long was stopped from outside.
+const SILENT_AFTER_MS = 800
 
-let state: MusicState = { scene: null, track: null, muted: false, out: false }
+let state: MusicState = { scene: null, track: null, muted: false, out: false, silenced: false }
 const listeners = new Set<() => void>()
 let player: AudioPlayer | null = null
 let fading: ReturnType<typeof setInterval> | null = null
 let tucking: ReturnType<typeof setTimeout> | null = null
 let coming: ReturnType<typeof setTimeout> | null = null
 let foreground = AppState.currentState === 'active'
+// The volume as it is now, so a new fade goes on from there and does not jump back up.
+let level = 1
+// True once the player was heard playing after the last time it was started.
+let heard = false
+let hush: ReturnType<typeof setTimeout> | null = null
 
 function set(change: Partial<MusicState>) {
   state = { ...state, ...change }
@@ -44,6 +54,48 @@ function quietly(action: () => void) {
   } catch {
     // Nothing to do: the screen works without sound.
   }
+}
+
+function loud(value: number) {
+  level = value
+  quietly(() => {
+    if (player) player.volume = value
+  })
+}
+
+// Starts the player. Until it is heard, a "not playing" from it means only that it has not begun.
+function start() {
+  heard = false
+  if (hush) clearTimeout(hush)
+  hush = null
+  quietly(() => player?.play())
+}
+
+const shouldPlay = () => state.track !== null && !state.muted && foreground
+
+// The player tells what it does. When it stops without being told to (another app took the
+// sound), the record must not go on saying "NOW PLAYING" over silence.
+function watch(made: AudioPlayer) {
+  made.addListener('playbackStatusUpdate', (status) => {
+    if (made !== player) return
+    if (status.playing) {
+      heard = true
+      if (hush) clearTimeout(hush)
+      hush = null
+      // It plays again by itself (a call ended): the record follows.
+      if (state.silenced && shouldPlay()) set({ silenced: false })
+      return
+    }
+    if (!shouldPlay() || !heard || state.silenced || hush) return
+    hush = setTimeout(() => {
+      hush = null
+      let playing = false
+      quietly(() => {
+        playing = Boolean(player?.playing)
+      })
+      if (shouldPlay() && !playing) set({ silenced: true })
+    }, SILENT_AFTER_MS)
+  })
 }
 
 // The track that should be loaded: the scene's, when it has a file.
@@ -91,9 +143,7 @@ function settle() {
   stopFade()
   const next = wanted()
   if (next === state.track) {
-    quietly(() => {
-      if (player) player.volume = 1
-    })
+    loud(1)
     return
   }
   if (!next) {
@@ -108,24 +158,23 @@ function settle() {
       // The music takes the sound from other apps while it plays and gives it back when it stops.
       setAudioModeAsync({ playsInSilentMode: true, interruptionMode: 'doNotMix', shouldPlayInBackground: false }).catch(() => {})
       player = createAudioPlayer(file)
+      watch(player)
     } else player.replace(file)
     player.loop = true
-    player.volume = 1
-    if (!state.muted && foreground) player.play()
   })
-  set({ track: next })
+  loud(1)
+  set({ track: next, silenced: false })
+  if (shouldPlay()) start()
   announce(TRACKS[next].pillAfterMs)
 }
 
 function fadeOut(time: number) {
   stopFade()
-  let left = time
+  // From the volume it has now: a fade that takes over from another one does not jump back up.
   fading = setInterval(() => {
-    left -= FADE_STEP_MS
-    if (left <= 0) return settle()
-    quietly(() => {
-      if (player) player.volume = left / time
-    })
+    const next = level - FADE_STEP_MS / time
+    if (next <= 0) return settle()
+    loud(next)
   }, FADE_STEP_MS)
 }
 
@@ -134,23 +183,21 @@ export function setScene(scene: TrackId | null, fade = FADE_MS) {
   if (scene === state.scene) return
   set({ scene })
   // A track that can be heard fades out first. Anything else changes at once.
-  if (wanted() !== state.track && state.track && !state.muted && foreground) fadeOut(fade)
+  if (wanted() !== state.track && state.track && !state.muted && !state.silenced && foreground) fadeOut(fade)
   else settle()
 }
 
 // Muted: the player stops, so other apps get their sound back. The choice stays for the session.
 export function toggleMute() {
-  const muted = !state.muted
-  set({ muted })
+  // Stopped from outside: the tap plays again. The mute choice is not touched.
+  const muted = state.silenced && !state.muted ? false : !state.muted
+  set({ muted, silenced: false })
   if (muted) {
     quietly(() => player?.pause())
     settle()
-  } else if (foreground && state.track) {
-    quietly(() => {
-      if (!player) return
-      player.volume = 1
-      player.play()
-    })
+  } else if (shouldPlay()) {
+    loud(1)
+    start()
   }
   if (state.track) announce()
 }
@@ -169,7 +216,10 @@ AppState.addEventListener('change', (next) => {
   if (!foreground) {
     quietly(() => player?.pause())
     settle()
-  } else if (!state.muted && state.track) quietly(() => player?.play())
+  } else if (shouldPlay()) {
+    set({ silenced: false })
+    start()
+  }
 })
 
 const subscribe = (listener: () => void) => {

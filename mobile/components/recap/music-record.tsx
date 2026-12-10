@@ -94,7 +94,9 @@ export function MusicRecord() {
 
   // No record on a silent screen, and none for a track without a file.
   if (music.scene === null || music.track === null) return null
-  const { muted, out } = music
+  const { out } = music
+  // Stopped from outside looks like muted: the record stands still and a tap plays again.
+  const muted = music.muted || music.silenced
   // The story screens carry the progress line, the others the brand bar.
   const top = pathname === '/story' ? insets.top + 20 + UNDER_PROGRESS * scale : insets.top + UNDER_BAR
   // Hard spaces: Android can drop the last word of a text that sets its own width in a row.
