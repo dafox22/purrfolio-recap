@@ -66,7 +66,7 @@ function TokenCard({ label, token, gold, tilt, delay, scale }: { label: string; 
               <Text style={styles.ageValue}>{ageWords(token.year)}</Text>
             </View>
             {gold && !still ? (
-              <Animated.View pointerEvents="none" style={[styles.shine, { animationName: shineFrames, animationDuration: '4200ms', animationDelay: '1600ms', animationTimingFunction: 'ease-in-out', animationIterationCount: 'infinite' }]} />
+              <Animated.View pointerEvents="none" style={[styles.shine, { animationName: shineFrames, animationDuration: '4200ms', animationDelay: '1600ms', animationTimingFunction: 'ease-in-out', animationIterationCount: 'infinite', animationFillMode: 'both' }]} />
             ) : null}
           </View>
         </View>
@@ -126,7 +126,8 @@ const styles = StyleSheet.create({
   ageRow: { marginTop: 6, paddingTop: 7, borderTopWidth: 1, borderTopColor: FRAME, flexDirection: 'row', justifyContent: 'space-between' },
   ageLabel: { fontFamily: fonts.regular, fontSize: 12, color: colors.ink, opacity: 0.75 },
   ageValue: { fontFamily: fonts.bold, fontSize: 12, color: colors.ink },
-  shine: { position: 'absolute', top: -60, left: 0, width: 46, height: 400, backgroundColor: 'rgba(255,255,255,0.34)' },
+  // It rests off the card, to the left: while it waits for its first pass it must not lie on the card.
+  shine: { position: 'absolute', top: -60, left: 0, width: 46, height: 400, backgroundColor: 'rgba(255,255,255,0.34)', transform: [{ translateX: -160 }, { rotate: '18deg' }] },
   apart: { marginTop: 22, flexDirection: 'row', alignItems: 'center', gap: 6 },
   rule: { flex: 1, height: 1, backgroundColor: 'rgba(255,248,231,0.3)' },
   apartText: { fontFamily: fonts.serif, fontSize: 22, lineHeight: 26, color: colors.gold },
