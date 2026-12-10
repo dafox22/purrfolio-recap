@@ -4,8 +4,9 @@ import { finalOwn } from '@/features/recap/own-goal'
 
 // The goal for 2027 (build notes, section 8): five fixed choices and "Other" for a goal in the
 // user's own words, one can be picked. Nothing is picked for the user: it is their own choice,
-// and the app gives no advice and no numbers to hit. The goal is kept on the device only, so the
-// share card can carry it and next year's recap can say if it was kept.
+// and the app gives no advice and no numbers to hit. The goal is kept on the device, so the
+// share card can carry it and next year's recap can say if it was kept. It leaves the device
+// only when the user seals it onchain (features/recap/seal.ts).
 
 export const GOALS = [
   { id: 'skr', text: 'Stake $SKR' },

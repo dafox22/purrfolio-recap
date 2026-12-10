@@ -1,16 +1,18 @@
 import { Image } from 'expo-image'
-import { useRouter } from 'expo-router'
+import { useLocalSearchParams, useRouter } from 'expo-router'
 import { ComponentRef, useEffect, useMemo, useRef, useState } from 'react'
-import { BackHandler, Keyboard, PanResponder, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native'
+import { BackHandler, Keyboard, Linking, PanResponder, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native'
 import Animated, { useReducedMotion } from 'react-native-reanimated'
 import Svg, { Path, Text as SvgText } from 'react-native-svg'
 import { ArrowIcon, PrimaryButton } from '@/components/recap/buttons'
 import { HeroText } from '@/components/recap/hero-text'
 import { Fade, Rise, Voice } from '@/components/recap/motion'
 import { RecapScreen, useLeave, useScale } from '@/components/recap/screen'
+import { SealButton } from '@/components/recap/seal-button'
 import { colors, DESIGN_WIDTH, fonts } from '@/constants/theme'
 import { GOALS, GoalId, goalText, useGoal } from '@/features/recap/goal'
 import { cleanOwn, hasBlocked, OWN_MAX_CHARS, OWN_MAX_WORDS, ownWords } from '@/features/recap/own-goal'
+import { explorerUrl, Sealed, SealError, SealPhase, useSeal } from '@/features/recap/seal'
 import { useStory } from '@/features/recap/use-story'
 import { useSession } from '@/features/session/session-provider'
 import { openPurrfolio } from '@/utils/open-purrfolio'
@@ -18,6 +20,9 @@ import { openPurrfolio } from '@/utils/open-purrfolio'
 // The end of the story (build notes, section 8, boards F02_GoalA and F02_Promise): the goal for
 // 2027, then the Purrfolio slide. Both carry the brand bar and no progress line. "Other" opens a
 // field for a goal in the user's own words (board V02_GoalOther).
+// The goal can be sealed onchain: a note on Solana that the signed in wallet signs and our
+// backend pays for (features/recap/seal.ts). When the server cannot seal, both slides stay as
+// they were before sealing: one "Set my goal" button and no word about a seal.
 
 const MITTENS = require('@/assets/recap/mittens-sitting.png')
 const SWIPE = 60
@@ -32,7 +37,34 @@ function PencilIcon({ color }: { color: string }) {
   )
 }
 
-function Goal({ picked, own, onPick, onOwn, onSet }: { picked: GoalId | null; own: string; onPick: (id: GoalId) => void; onOwn: (text: string) => void; onSet: () => void }) {
+// What went wrong with a seal, in one line above the button.
+const SEAL_ERRORS: Record<SealError, string> = {
+  closed: 'You closed your wallet. Your goal is not sealed yet.',
+  failed: 'That did not go through. Nothing was sent, try again.',
+  limit: 'That is enough seals for today. Try again tomorrow.',
+  slow: 'Solana has not answered yet. Tap again in a moment.',
+}
+
+// What the goal screen needs to know about the seal. `on`: the server can seal.
+interface SealView {
+  on: boolean
+  phase: SealPhase
+  error: SealError | null
+}
+
+interface GoalProps {
+  picked: GoalId | null
+  own: string
+  seal: SealView
+  onPick: (id: GoalId) => void
+  onOwn: (text: string) => void
+  onSet: () => void
+  onSeal: () => void
+}
+
+function Goal({ picked, own, seal, onPick, onOwn, onSet, onSeal }: GoalProps) {
+  // While the wallet is open, and while Solana confirms, the goal cannot change.
+  const busy = seal.phase !== 'idle'
   const scale = useScale()
   const scroll = useRef<ComponentRef<typeof ScrollView>>(null)
   const box = useRef<ComponentRef<typeof View>>(null)
@@ -94,6 +126,7 @@ function Goal({ picked, own, onPick, onOwn, onSet }: { picked: GoalId | null; ow
                   key={goal.id}
                   accessibilityRole="radio"
                   accessibilityState={{ checked: on }}
+                  disabled={busy}
                   onPress={() => {
                     if (goal.id === 'other') {
                       setTapped(true)
@@ -123,6 +156,7 @@ function Goal({ picked, own, onPick, onOwn, onSet }: { picked: GoalId | null; ow
                 ref={field}
                 autoFocus={tapped}
                 multiline
+                editable={!busy}
                 value={own}
                 onChangeText={(text) => {
                   setBlocked(hasBlocked(text))
@@ -149,9 +183,26 @@ function Goal({ picked, own, onPick, onOwn, onSet }: { picked: GoalId | null; ow
             </View>
           ) : null}
         </Fade>
-        <View style={{ marginTop: 'auto', paddingTop: 20 }}>
-          <PrimaryButton label="Set my goal" iconAfter={<ArrowIcon />} disabled={!picked} onPress={onSet} />
-        </View>
+        {seal.on ? (
+          <View style={{ marginTop: 'auto', paddingTop: 16 }}>
+            {seal.error && !busy ? (
+              <Text accessibilityLiveRegion="polite" style={styles.sealError}>
+                {SEAL_ERRORS[seal.error]}
+              </Text>
+            ) : null}
+            <SealButton phase={seal.phase} disabled={!picked} onPress={onSeal} />
+            <Text style={styles.sealNote}>
+              {busy ? 'Approve it there. It only writes a note, no tokens move.' : "Your goal goes publicly on Solana for anyone to see and can't be deleted. The fee is on us."}
+            </Text>
+            <Pressable accessibilityRole="button" accessibilityState={{ disabled: !picked || busy }} disabled={!picked || busy} onPress={onSet} style={({ pressed }) => [styles.just, (pressed || !picked || busy) && { opacity: 0.5 }]}>
+              <Text style={styles.againText}>Just set my goal</Text>
+            </Pressable>
+          </View>
+        ) : (
+          <View style={{ marginTop: 'auto', paddingTop: 20 }}>
+            <PrimaryButton label="Set my goal" iconAfter={<ArrowIcon />} disabled={!picked} onPress={onSet} />
+          </View>
+        )}
       </ScrollView>
     </View>
   )
@@ -170,7 +221,9 @@ function OutlineYear() {
   )
 }
 
-function PromiseSlide({ text, onAgain }: { text: string | null; onAgain: () => void }) {
+// `seal`: off when the server cannot seal, otherwise the seal of this goal, or null without one.
+function PromiseSlide({ text, seal, onAgain }: { text: string | null; seal: 'off' | Sealed | null; onAgain: () => void }) {
+  const says = seal === 'off' ? 'I will be watching. Quietly.' : seal ? 'I will be watching.' : "A promise you only say is easier to break than one that's written down."
   return (
     <>
       <Voice text="next year, with a plan" style={{ marginTop: 30 }} />
@@ -193,7 +246,7 @@ function PromiseSlide({ text, onAgain }: { text: string | null; onAgain: () => v
         <Image source={MITTENS} style={styles.mittens} contentFit="contain" accessibilityLabel="Mittens the cat, sitting" />
         <View style={{ flex: 1, marginBottom: 14, alignItems: 'flex-start' }}>
           <View style={styles.bubble}>
-            <Text style={styles.bubbleText}>I will be watching. Quietly.</Text>
+            <Text style={styles.bubbleText}>{says}</Text>
           </View>
           <Fade delay={1200} style={{ marginTop: 10 }}>
             <Text style={styles.seeYou}>See you in 2027.</Text>
@@ -201,6 +254,16 @@ function PromiseSlide({ text, onAgain }: { text: string | null; onAgain: () => v
         </View>
       </Fade>
       <Fade style={{ marginTop: 16, gap: 6 }}>
+        {seal === 'off' ? null : seal ? (
+          <View style={styles.sealedRow}>
+            <Text style={styles.sealedText}>Sealed on Solana</Text>
+            <Pressable accessibilityRole="link" hitSlop={10} onPress={() => Linking.openURL(explorerUrl(seal.signature)).catch(() => {})} style={({ pressed }) => pressed && { opacity: 0.6 }}>
+              <Text style={styles.sealedLink}>View transaction</Text>
+            </Pressable>
+          </View>
+        ) : (
+          <Text style={styles.unsealed}>Not sealed this time. Go back and seal it, and Purrfolio will keep an eye on it.</Text>
+        )}
         <PrimaryButton label="Open Purrfolio" iconAfter={<ArrowIcon />} onPress={openPurrfolio} />
         <Pressable accessibilityRole="button" onPress={onAgain} style={({ pressed }) => [styles.again, pressed && { opacity: 0.6 }]}>
           <Text style={styles.againText}>Watch again</Text>
@@ -217,13 +280,43 @@ export default function EndRoute() {
   const still = useReducedMotion()
   const { goal, setGoal } = useGoal()
   const { leaving, leave } = useLeave()
+  const sealing = useSeal()
+  // In development the states of the seal can be looked at alone, with no wallet and no server:
+  // /end?preview=seal, wallet, sealing, closed, failed, limit, slow, sealed or unsealed.
+  const { preview } = useLocalSearchParams<{ preview?: string }>()
+  const previewing = __DEV__ && Boolean(preview)
   const [picked, setPicked] = useState<GoalId | null>(null)
   const [typed, setTyped] = useState<string | null>(null)
   const [slide, setSlide] = useState<'goal' | 'promise'>('goal')
+  // A preview of the second slide opens on it, also when the screen is open already.
+  const [previewed, setPreviewed] = useState<string | undefined>(undefined)
+  if (previewing && previewed !== preview) {
+    setPreviewed(preview)
+    setSlide(preview === 'sealed' || preview === 'unsealed' ? 'promise' : 'goal')
+  }
   // The goal that was set before is picked again when the screen opens. The first time nothing
   // is picked: the choice is the user's.
   const choice = picked ?? goal?.id ?? null
   const own = typed ?? goal?.own ?? ''
+  const text = choice ? goalText({ id: choice, own }) : null
+  const sealView: SealView = previewing
+    ? {
+        on: true,
+        phase: preview === 'wallet' || preview === 'sealing' ? preview : 'idle',
+        error: preview === 'closed' || preview === 'failed' || preview === 'limit' || preview === 'slow' ? preview : null,
+      }
+    : { on: sealing.enabled === true, phase: sealing.phase, error: sealing.error }
+  const busy = sealView.phase !== 'idle'
+  // The seal counts for the goal it was made for. Another goal picked later is not sealed.
+  const sealedNow: 'off' | Sealed | null = previewing
+    ? preview === 'sealed'
+      ? { goal: text ?? '', signature: '' }
+      : null
+    : sealing.enabled !== true
+      ? 'off'
+      : sealing.sealed && sealing.sealed.goal === text
+        ? sealing.sealed
+        : null
 
   useEffect(() => {
     if (!session.ready) return
@@ -233,13 +326,14 @@ export default function EndRoute() {
 
   // The system back on the promise goes to the goal, like a swipe down.
   useEffect(() => {
-    if (slide !== 'promise') return
+    if (slide !== 'promise' && !busy) return
     const handler = BackHandler.addEventListener('hardwareBackPress', () => {
-      setSlide('goal')
+      // No way back while a seal is on its way.
+      if (!busy) setSlide('goal')
       return true
     })
     return () => handler.remove()
-  }, [slide])
+  }, [busy, slide])
 
   // A swipe down goes one step back, like in the story.
   const swipe = useMemo(
@@ -247,12 +341,12 @@ export default function EndRoute() {
       PanResponder.create({
         onMoveShouldSetPanResponder: (_, move) => move.dy > 14 && move.dy > Math.abs(move.dx) * 1.5,
         onPanResponderRelease: (_, move) => {
-          if (move.dy < SWIPE) return
+          if (move.dy < SWIPE || busy) return
           if (slide === 'promise') setSlide('goal')
           else if (router.canGoBack()) router.back()
         },
       }),
-    [router, slide],
+    [busy, router, slide],
   )
 
   return (
@@ -266,18 +360,38 @@ export default function EndRoute() {
           <Goal
             picked={choice}
             own={own}
-            onPick={setPicked}
+            seal={sealView}
+            onPick={(id) => {
+              sealing.clearError()
+              setPicked(id)
+            }}
             onOwn={setTyped}
             onSet={() => {
               if (!choice) return
               Keyboard.dismiss()
               setGoal({ id: choice, own })
+              // A seal whose end nobody knows yet gets one more look.
+              sealing.recheck()
               setSlide('promise')
+            }}
+            onSeal={() => {
+              if (!choice || !text || previewing) return
+              Keyboard.dismiss()
+              // The goal is set when its seal is confirmed. After an error the screen stays.
+              sealing
+                .seal(text)
+                .then((sealed) => {
+                  if (!sealed) return
+                  setGoal({ id: choice, own })
+                  setSlide('promise')
+                })
+                .catch(() => {})
             }}
           />
         ) : (
           <PromiseSlide
-            text={choice ? goalText({ id: choice, own }) : null}
+            text={text}
+            seal={sealedNow}
             onAgain={() => {
               // Back to the intro of the same recap.
               leave(() => router.dismissTo('/recap'))
@@ -312,4 +426,11 @@ const styles = StyleSheet.create({
   seeYou: { fontFamily: fonts.serif, fontSize: 26, lineHeight: 28, color: colors.gold },
   again: { height: 44, alignItems: 'center', justifyContent: 'center' },
   againText: { fontFamily: fonts.bold, fontSize: 14, color: colors.milk, textDecorationLine: 'underline' },
+  sealError: { fontFamily: fonts.bold, fontSize: 13, lineHeight: 18, color: colors.silver, textAlign: 'center', marginBottom: 12 },
+  sealNote: { fontFamily: fonts.regular, fontSize: 12, lineHeight: 16, color: colors.quiet, textAlign: 'center', marginTop: 10, paddingHorizontal: 8, minHeight: 32 },
+  just: { height: 44, marginTop: 2, alignItems: 'center', justifyContent: 'center' },
+  sealedRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 12, marginBottom: 6 },
+  sealedText: { fontFamily: fonts.bold, fontSize: 13, lineHeight: 18, color: colors.milk },
+  sealedLink: { fontFamily: fonts.bold, fontSize: 13, lineHeight: 18, color: colors.gold, textDecorationLine: 'underline' },
+  unsealed: { fontFamily: fonts.regular, fontSize: 12, lineHeight: 16, color: colors.quiet, textAlign: 'center', marginBottom: 6, paddingHorizontal: 8 },
 })

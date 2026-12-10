@@ -5,6 +5,13 @@ import type { Story } from '@/utils/api'
 // ready (features/recap/use-recap-job.ts); nothing fetches it on its own.
 export const STORY_KEY = ['recap-story']
 
+// The id of the recap job the story came from. The server wants it when a goal is sealed.
+let storyJob: string | null = null
+export const setStoryJob = (id: string | null) => {
+  storyJob = id
+}
+export const getStoryJob = () => storyJob
+
 export function useStory(): Story | null {
   const query = useQuery<Story | null>({ queryKey: STORY_KEY, queryFn: () => null, enabled: false, staleTime: Infinity, gcTime: Infinity })
   return query.data ?? null

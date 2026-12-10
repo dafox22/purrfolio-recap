@@ -140,6 +140,17 @@ export function toBase64(bytes: Uint8Array): string {
   return btoa(text)
 }
 
+export function fromBase64(text: string): Uint8Array {
+  const binary = atob(text)
+  const bytes = new Uint8Array(binary.length)
+  for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i)
+  return bytes
+}
+
+// How a transaction that seals a goal ended. pending: not seen yet, it can still land.
+// expired: it can never land. failed: it landed with an error.
+export type SealStatus = 'sealed' | 'pending' | 'expired' | 'failed'
+
 export const api = {
   challenge: () => request<Challenge>('/auth/challenge', { method: 'POST' }),
   verify: (input: { address: string; signedMessage: Uint8Array; signature: Uint8Array }) =>
@@ -154,5 +165,10 @@ export const api = {
   startRecap: (token: string, wallets: string[], timeZone: string) =>
     request<JobState>('/recap', { method: 'POST', token, body: { wallets, timeZone } }),
   recap: (token: string, jobId: string) => request<JobState>(`/recap/${jobId}`, { token }),
+  // Sealing the goal onchain (backend/src/seal.ts).
+  sealInfo: (token: string) => request<{ enabled: boolean; promise: { goal: string; signature: string } | null }>('/seal', { token }),
+  // `recap`: the id of the finished recap the goal belongs to. Only its owner can seal.
+  sealPrepare: (token: string, goal: string, recap: string | null) => request<{ transaction: string; ticket: string }>('/seal/prepare', { method: 'POST', token, body: { goal, recap } }),
+  sealConfirm: (token: string, ticket: string) => request<{ status: SealStatus; signature?: string }>('/seal/confirm', { method: 'POST', token, body: { ticket } }),
   solYear: (token: string) => request<{ year: number; points: number[]; highMonth: number; lowMonth: number }>('/market/sol', { token }),
 }

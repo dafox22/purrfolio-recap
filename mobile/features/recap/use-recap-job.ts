@@ -1,6 +1,6 @@
 import { useQueryClient } from '@tanstack/react-query'
 import { useEffect, useState } from 'react'
-import { STORY_KEY } from '@/features/recap/use-story'
+import { setStoryJob, STORY_KEY } from '@/features/recap/use-story'
 import { api, ApiError, JobStatus } from '@/utils/api'
 
 // Follows the recap job on the server (build notes, section 16).
@@ -78,6 +78,7 @@ export function useRecapJob(token: string | null, wallets: string[], enabled: bo
         if (job.status === 'ready' || job.status === 'not_enough_data' || job.status === 'bot') {
           // The story screens read their data from here.
           queryClient.setQueryData(STORY_KEY, job.status === 'ready' ? (job.story ?? null) : null)
+          setStoryJob(job.status === 'ready' ? job.jobId : null)
           patch({ retrying: false, outcome: job.status, botWallet: job.botWallet ?? null })
           return
         }
