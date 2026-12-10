@@ -56,6 +56,10 @@ export interface JobStore {
   // Takes a queued or running job that nobody touched since `staleBefore`. Only one caller gets it.
   claim(id: string, staleBefore: number): Promise<Job | null>
   update(id: string, patch: Partial<Job>): Promise<void>
+  // How many other jobs are in line before this one: queued or running, created earlier, and
+  // touched since `aliveSince` (a job nobody works on or asks for any more is not in line).
+  // Only a number leaves the store, never anything of another job.
+  ahead(job: Job, aliveSince: number): Promise<number>
   savePart(id: string, part: JobPart): Promise<void>
   parts(id: string): Promise<JobPart[]>
   dropParts(id: string): Promise<void>
@@ -103,6 +107,15 @@ export class MemoryJobStore implements JobStore {
   async update(id: string, patch: Partial<Job>) {
     const job = this.jobs.get(id)
     if (job) Object.assign(job, { touchedAt: this.now() }, patch)
+  }
+
+  async ahead(job: Job, aliveSince: number) {
+    let count = 0
+    for (const other of this.jobs.values()) {
+      if (other.id === job.id || (other.status !== 'queued' && other.status !== 'running')) continue
+      if (other.createdAt < job.createdAt && other.touchedAt >= aliveSince) count++
+    }
+    return count
   }
 
   async savePart(id: string, part: JobPart) {

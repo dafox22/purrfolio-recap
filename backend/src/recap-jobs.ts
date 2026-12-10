@@ -32,6 +32,9 @@ const TOUCH_EVERY_MS = 10_000
 const WORK_BUDGET_MS = 200_000
 // A job that was picked up this often keeps failing somewhere: give up.
 const MAX_CLAIMS = 8
+// A waiting job counts as in line while somebody touched it in this time: its worker (every
+// 10 s) or the phone that asks for it. A job of an app that was closed drops out of the line.
+const IN_LINE_MS = 60_000
 
 export interface RecapJobsOptions {
   coingecko: Coingecko
@@ -101,6 +104,20 @@ export class RecapJobs {
   async get(id: string): Promise<Job | null> {
     const job = await this.store.get(id)
     return job ? this.wake(job) : null
+  }
+
+  // The place of a job that is not finished: how many unfinished recaps were asked for before
+  // it (0: nothing is ahead). The server has no strict line: recaps are computed side by side
+  // and share one Coingecko limit, so the older ones are served first in effect. Null for a
+  // finished job, and when the count could not be read (the phone then shows no place).
+  async ahead(job: Job): Promise<number | null> {
+    if (job.status !== 'queued' && job.status !== 'running') return null
+    try {
+      return await this.store.ahead(job, this.now() - IN_LINE_MS)
+    } catch {
+      this.log('the place in line was not read')
+      return null
+    }
   }
 
   // Resolves when no work is running in this process. For tests.

@@ -24,11 +24,14 @@ function checkWallets(input: unknown): Check {
 }
 
 // What the phone may see of a job. Never the raw trades.
-function publicJob(job: Job) {
+// `ahead`: for a job that is not finished, how many recaps are in line before it. A number
+// only, nothing of the other jobs. Left out when it is not known.
+function publicJob(job: Job, ahead: number | null = null) {
   return {
     jobId: job.id,
     status: job.status,
     wallets: job.wallets.length,
+    ...(ahead === null ? {} : { ahead }),
     ...(job.status === 'bot' ? { botWallet: job.botWallet } : {}),
     ...(job.status === 'ready' ? { story: job.story } : {}),
   }
@@ -87,15 +90,16 @@ export function createApp(options: AppOptions) {
     const check = checkWallets(body?.wallets)
     if (!check.ok) return c.json({ error: check.error }, check.status)
     const timeZone = isTimeZone(body?.timeZone) ? body.timeZone : 'UTC'
-    return c.json(publicJob(await jobs.start(signedIn, check.wallets, timeZone)))
+    const job = await jobs.start(signedIn, check.wallets, timeZone)
+    return c.json(publicJob(job, await jobs.ahead(job)))
   })
 
   app.get('/recap/:id', async (c) => {
     const signedIn = session(c)
     if (!signedIn) return c.json({ error: 'not signed in' }, 401)
     const job = await jobs?.get(c.req.param('id'))
-    if (!job || job.owner !== signedIn) return c.json({ error: 'not found' }, 404)
-    return c.json(publicJob(job))
+    if (!jobs || !job || job.owner !== signedIn) return c.json({ error: 'not found' }, 404)
+    return c.json(publicJob(job, await jobs.ahead(job)))
   })
 
   // The $SOL line of the year for the intro. The same for everyone.

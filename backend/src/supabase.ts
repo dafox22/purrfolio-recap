@@ -128,6 +128,19 @@ class SupabaseJobStore implements JobStore {
     await ask('job update', this.db.from('jobs').update({ touched_at: new Date().toISOString(), ...toRow(patch) }).eq('id', id))
   }
 
+  // A count only: no row of another job is read.
+  async ahead(job: Job, aliveSince: number) {
+    const { count, error } = await this.db
+      .from('jobs')
+      .select('id', { count: 'exact', head: true })
+      .in('status', ['queued', 'running'])
+      .neq('id', job.id)
+      .lt('created_at', new Date(job.createdAt).toISOString())
+      .gte('touched_at', new Date(aliveSince).toISOString())
+    if (error || count === null) throw new StorageError(`storage: job line failed (${error?.code ?? 'no code'})`)
+    return count
+  }
+
   async savePart(id: string, part: JobPart) {
     await ask('job part write', this.db.from('job_parts').upsert({ job_id: id, index: part.index, rows: part.rows, decisions: part.decisions }))
   }

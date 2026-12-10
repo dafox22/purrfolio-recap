@@ -275,6 +275,32 @@ test('a job with a live worker is left alone, a job that keeps dying fails', asy
   assert.equal((await store.get('dying'))!.status, 'failed')
 })
 
+test('the place in line counts the unfinished recaps asked for earlier that are still alive', async () => {
+  const { jobs, store } = setup(fakeCoingecko([]))
+  const base = { owner: OTHER, key: 'k', wallets: [OTHER], timeZone: 'UTC', claims: 1, done: 0, calls: 0, rows: 0 }
+  await store.create({ ...base, id: 'older running', status: 'running', createdAt: NOW - 40_000, touchedAt: NOW - 5_000 })
+  await store.create({ ...base, id: 'older queued', status: 'queued', createdAt: NOW - 30_000, touchedAt: NOW - 20_000 })
+  // Nobody works on this one or asks for it any more: it is not in line.
+  await store.create({ ...base, id: 'older left alone', status: 'running', createdAt: NOW - 600_000, touchedAt: NOW - 500_000 })
+  await store.create({ ...base, id: 'older ready', status: 'ready', createdAt: NOW - 50_000, touchedAt: NOW - 45_000 })
+  await store.create({ ...base, id: 'newer running', status: 'running', createdAt: NOW - 1_000, touchedAt: NOW - 1_000 })
+  await store.create({ ...base, id: 'mine', owner: WALLET, status: 'running', createdAt: NOW - 10_000, touchedAt: NOW - 2_000 })
+
+  assert.equal(await jobs.ahead((await store.get('mine'))!), 2)
+  assert.equal(await jobs.ahead((await store.get('older running'))!), 0, 'the oldest one has nothing ahead')
+  assert.equal(await jobs.ahead((await store.get('older ready'))!), null, 'a finished job has no place')
+})
+
+test('a place in line that cannot be read is no place, not a number', async () => {
+  const { jobs, store, lines } = setup(fakeCoingecko([]))
+  await store.create({ id: 'mine', owner: WALLET, key: 'k', wallets: [WALLET], timeZone: 'UTC', status: 'running', createdAt: NOW, touchedAt: NOW, claims: 1, done: 0, calls: 0, rows: 0 })
+  store.ahead = async () => {
+    throw new Error('storage is down')
+  }
+  assert.equal(await jobs.ahead((await store.get('mine'))!), null)
+  assert.ok(lines.includes('the place in line was not read'))
+})
+
 test('a ready recap carries its story: the first trade and the mood of that day', async () => {
   const trades = Array.from({ length: 12 }, (_, i) => ({ wallet: WALLET, time: jan(1 + (i % 6), 14) + 20 * 60, tx: `tx${i}`, from: 'usdc', to: 'jup' }))
   const fake = fakeCoingecko(trades)
