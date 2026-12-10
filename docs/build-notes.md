@@ -177,7 +177,7 @@ The goal can be written on Solana as a public note that the user's wallet signs.
 
 **Safety of the fee payer.**
 - Its private key is only in the backend's environment variable `SEAL_FEE_PAYER_KEY`. Never in the app, the repo or a log. Without the key sealing is off and everything else works.
-- A wallet of its own with a little $SOL, used for nothing else. Under about 0.0009 SOL (the minimum an account on Solana must keep, plus two fees) sealing turns itself off.
+- Which wallet (Foxy, 10 Dec): the wallet Purrfolio already shares, which holds some $SOL. Claude advised a wallet of its own with a small balance; Foxy picked the shared one. Seals spend from it one fee at a time (10,000 lamports), nothing else can be taken through this backend. Under about 0.0009 SOL (the minimum an account on Solana must keep, plus two fees) sealing turns itself off.
 - The key signs only what `FeePayer.memoTransaction` builds. No request can hand the backend bytes to sign: a request carries only the goal text and the recap id.
 - The goal passes the same filter as in the app, on the server again: letters, single spaces and $ ' ! ? , - only, 6 words, 48 characters. No digits, dots or slashes, so no amounts, links, names or addresses. Anything else is refused, not repaired.
 - Only the signed in wallet (it proved itself with a signature at sign in), and only with a finished recap of its own.
