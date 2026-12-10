@@ -84,8 +84,9 @@ export default function Opener() {
         </Animated.View>
       </View>
 
-      <Pressable accessibilityRole="link" onPress={() => Linking.openURL(AppConfig.attribution.url)} style={{ marginTop: 26 * scale }}>
-        <Text numberOfLines={1} style={{ fontFamily: fonts.serif, fontSize: 32 * scale, lineHeight: 34 * scale, color: colors.milk }}>
+      <Pressable accessibilityRole="link" onPress={() => Linking.openURL(AppConfig.attribution.url)} style={{ marginTop: 21 * scale, marginBottom: -5 * scale }}>
+        {/* The line box is taller than the letters need: Android cuts the tails of y and g in a tight one. */}
+        <Text numberOfLines={1} style={{ fontFamily: fonts.serif, fontSize: 32 * scale, lineHeight: 44 * scale, color: colors.milk }}>
           {AppConfig.attribution.text}
         </Text>
       </Pressable>

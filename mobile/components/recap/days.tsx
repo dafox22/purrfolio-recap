@@ -3,17 +3,19 @@ import Animated, { useReducedMotion } from 'react-native-reanimated'
 import { Heatmap } from '@/components/recap/heatmap'
 import { Fade, Rise, Voice } from '@/components/recap/motion'
 import { useScale } from '@/components/recap/screen'
-import { BigText, SerifLine, useCountUp, WarmLine } from '@/components/recap/story-bits'
+import { BigText, Disc, DiscLabel, SerifLine, useCountUp, WarmLine } from '@/components/recap/story-bits'
 import { colors, DESIGN_WIDTH, easeOut, fonts } from '@/constants/theme'
 import type { Mood, Story } from '@/utils/api'
 
 // Story screen 2, part 1 (board F02_HeatA): on how many days of the year the wallets traded, the
-// year as one square per day, and the busiest day hour by hour.
+// year as one square per day, and the busiest day hour by hour. The hours, the line under them
+// and the mood all belong to that one day (not to an average), so a gold disc names it (Foxy, 10 Dec).
 
 type ActivityData = NonNullable<Story['activity']>
 
 const CONTENT_WIDTH = DESIGN_WIDTH - 48
 const MONTH_NAMES = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December']
+const MONTHS_SHORT = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
 // Foxy's lines for the number of active days.
 function warmLine(days: number) {
   if (days < 50) return 'You touched a lot of grass.'
@@ -90,6 +92,17 @@ export function Days({ activity }: { activity: ActivityData }) {
         <Rise delay={250} style={{ marginLeft: -10 }}>
           <BigText text={String(shown)} fitText={String(activity.activeDays)} label={`${activity.activeDays}`} size={210 * scale} width={width + 10} />
         </Rise>
+        {/* Only with the hours under the calendar: under 3 trades there is no busiest day to speak of. */}
+        {hourly ? (
+          <View style={{ position: 'absolute', right: -10, top: 162 * scale }}>
+            <Disc size={118 * scale} label={`busiest day ${date}`}>
+              <DiscLabel text="busiest day" style={{ fontSize: 10, letterSpacing: 0.9 }} />
+              <Text numberOfLines={1} adjustsFontSizeToFit style={[styles.discDate, { fontSize: 31 * scale, lineHeight: 34 * scale, maxWidth: 100 * scale }]}>
+                {MONTHS_SHORT[busy.month]} {busy.day}
+              </Text>
+            </Disc>
+          </View>
+        ) : null}
       </View>
       <SerifLine text={activity.activeDays === 1 ? 'day' : 'days'} size={44 * scale} style={{ marginTop: 18 }} />
       <WarmLine text={warmLine(activity.activeDays)} />
@@ -138,6 +151,7 @@ export function Days({ activity }: { activity: ActivityData }) {
 }
 
 const styles = StyleSheet.create({
+  discDate: { fontFamily: fonts.black, letterSpacing: -1.4, color: colors.ink, includeFontPadding: false, marginTop: 2 },
   tradesRow: { marginTop: 4, flexDirection: 'row', alignItems: 'baseline', gap: 5 },
   tradesNumber: { fontFamily: fonts.black, fontSize: 18, letterSpacing: -0.5, color: colors.gold },
   tradesWord: { fontFamily: fonts.regular, fontSize: 14, color: colors.muted },

@@ -8,9 +8,9 @@ import { colors, fonts } from '@/constants/theme'
 
 // Story screen 3, part 1 (board F02_GuessA): which token did you trade the most? A tap answers:
 // the right token turns gold, a wrong pick turns silver, the rest fades. One line shows, and after
-// about 1.7 s the answer part comes by itself. A swipe or the arrow skips the guess.
+// about 1.1 s the answer part comes by itself (Foxy, 10 Dec: a little sooner than the 1.7 s before). A swipe or the arrow skips the guess.
 
-const ANSWER_AFTER_MS = 1700
+const ANSWER_AFTER_MS = 1100
 
 // A fixed shuffle would always put the right token in the same place, so the order is drawn once
 // per visit of the screen.
