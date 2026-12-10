@@ -120,7 +120,8 @@ export function Pack({ rip, onOpened }: { rip: boolean; onOpened: () => void }) 
         </Pressable>
       </Rise>
       <Fade delay={1700} style={{ marginTop: 26, marginBottom: 'auto' }}>
-        <Text style={styles.hint}>tap to reveal</Text>
+        {/* The hint goes as soon as the pack opens: it has nothing to say during the flash. */}
+        <Animated.Text style={[styles.hint, { opacity: ripping ? 0 : 1 }, !still && { transitionProperty: 'opacity', transitionDuration: 150 }]}>tap to reveal</Animated.Text>
       </Fade>
     </>
   )
