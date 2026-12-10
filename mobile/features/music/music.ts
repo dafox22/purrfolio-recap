@@ -131,6 +131,14 @@ export function toggleMute() {
   if (state.track) announce()
 }
 
+// A tap on the record (Foxy, 10 Dec). Tucked in: the pill only comes out, the music goes on.
+// A tap while the pill is out mutes or plays again.
+export function tapRecord() {
+  if (!state.track) return
+  if (state.out) toggleMute()
+  else announce()
+}
+
 // In the background the music waits. Back in front it goes on, unless it is muted.
 AppState.addEventListener('change', (next) => {
   foreground = next === 'active'

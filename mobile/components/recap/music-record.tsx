@@ -6,12 +6,13 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import Svg, { Circle, Path } from 'react-native-svg'
 import { useScale } from '@/components/recap/screen'
 import { colors, fonts } from '@/constants/theme'
-import { setScene, toggleMute, useMusic } from '@/features/music/music'
+import { setScene, tapRecord, toggleMute, useMusic } from '@/features/music/music'
 import { TRACKS, trackOf } from '@/features/music/tracks'
 
 // The music indicator (boards C70_music_load and C71_music_story): a small record at the top
 // right of every screen with music. It sits mostly off the right edge. When a track starts it
-// slides out as a pill with the song name, and slides back after about 3 s. A tap mutes.
+// slides out as a pill with the song name, and slides back after about 3 s. A tap brings the
+// pill out, a tap on the record while the pill is out mutes.
 // It is drawn once, above all screens, so it stays in place while screens and parts change.
 
 // The disc is drawn on a 30 px board and shown a little bigger (Foxy, 10 Dec).
@@ -120,9 +121,12 @@ export function MusicRecord() {
         </Animated.View>
         {/* The record takes its own touches: a tap here is not a swipe and does not reach the screen. */}
         <Pressable
-          onPress={toggleMute}
+          onPress={tapRecord}
           accessibilityRole="button"
           accessibilityLabel={muted ? 'Play music' : 'Mute music'}
+          // A screen reader mutes in one step: it has no use for the pill coming out first.
+          accessibilityActions={[{ name: 'activate' }]}
+          onAccessibilityAction={toggleMute}
           accessibilityHint={TRACKS[music.track].title}
           style={{ paddingLeft: TOUCH_LEFT * scale, paddingVertical: TOUCH_UP * scale, paddingRight: TOUCH_RIGHT * scale }}
         >
