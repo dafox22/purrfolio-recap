@@ -22,6 +22,8 @@ const COLUMNS = Math.floor((CONTENT_WIDTH - SQUARE) / STEP) + 1
 // The days of 2026, the year of the recap.
 const YEAR_DAYS = 365
 const EMPTY = 'rgba(255,248,231,0.12)'
+// Squares that almost fill the width grow up to this much, so the right edge lines up like the left.
+const MAX_GROW = 1.15
 
 const wipeFrames = { from: { width: 0 }, to: { width: '100%' as const } }
 
@@ -30,12 +32,16 @@ const wipeFrames = { from: { width: 0 }, to: { width: '100%' as const } }
 // read against the rest of the year.
 function DaySquares({ days, left, width }: { days: number; left: number; width: number }) {
   const still = useReducedMotion()
-  const unit = width / CONTENT_WIDTH
   const all = days + left
   // Seven rows on the boards. More squares than fit in seven rows get more rows, so the size stays.
   const rows = Math.max(7, Math.ceil(all / COLUMNS))
   const columns = Math.ceil(all / rows)
   const height = (rows - 1) * STEP + SQUARE
+  // The squares as drawn, from the left edge of the first column to the right edge of the last.
+  const across = (columns - 1) * STEP + SQUARE
+  // A short hold late in the year has few columns: those stay small and on the left.
+  const grow = CONTENT_WIDTH / across <= MAX_GROW ? CONTENT_WIDTH / across : 1
+  const unit = (width / CONTENT_WIDTH) * grow
   return (
     <View style={{ height: height * unit }}>
       {/* The squares come in from the left, one column after another. */}
@@ -45,7 +51,7 @@ function DaySquares({ days, left, width }: { days: number; left: number; width: 
           !still && { animationName: wipeFrames, animationDuration: `${300 + columns * 25}ms`, animationDelay: '400ms', animationTimingFunction: 'linear', animationFillMode: 'both' },
         ]}
       >
-        <Svg width={width} height={height * unit} viewBox={`0 0 ${CONTENT_WIDTH} ${height}`}>
+        <Svg width={across * unit} height={height * unit} viewBox={`0 0 ${across} ${height}`}>
           {Array.from({ length: all }, (_, index) => (
             <Rect
               key={index}
