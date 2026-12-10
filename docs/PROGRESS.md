@@ -362,6 +362,9 @@ Share:
 2. A wallet with many tokens, to see DNA, You were early and Still standing with real data.
 3. The release build (own keystore), the dApp Store listing and the demo video.
 4. Hosting: watch the usage table and the Vercel usage page as real use starts.
+5. **Open question (Foxy, 10 Dec): put the recap on the web too?** Not decided. To weigh: the hackathon track asks for a native Android app, so a web page can only come on top of it (a landing page, or a page a shared link opens).
+6. **Open question (Foxy, 10 Dec): what should "Copy link" copy when a screenshot opens the share sheet?** Today it copies https://purrfolioapp.com (see "Waiting on Foxy", the link for "Copy link"). It hangs on question 5: with a web page the link could open that page.
+7. **To do (Foxy, 10 Dec): a recap for any public address, and a sample address in the README, so every judge can see a recap.** Today a recap needs a sign in with a wallet first; after that any public address can be added (up to 10) and the signed in wallet can be left out. To settle before it is built: (a) every new address costs about 18 Coingecko calls, so the hard stop for credits (security list, item 2) comes first or with it; (b) the rule "no wallet addresses in the repo" must be lifted for the one sample address, and Foxy picks that address; (c) whether a judge still signs in with any wallet and then types the address, or the app opens without a sign in.
 
 ## Security to do before the dApp Store (audit of 10 Dec, nothing fixed yet)
 
