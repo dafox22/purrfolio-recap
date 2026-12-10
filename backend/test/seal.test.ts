@@ -1,0 +1,293 @@
+import assert from 'node:assert/strict'
+import { createPublicKey, generateKeyPairSync, sign, verify } from 'node:crypto'
+import { test } from 'node:test'
+import { Auth } from '../src/auth.ts'
+import { base58Decode } from '../src/base58.ts'
+import { createApp } from '../src/routes.ts'
+import { MemoryPromiseStore, sealGoal, sealMemo, Seals } from '../src/seal.ts'
+import { base58Encode, FeePayer, MEMO_PROGRAM, memoMessage, SolanaRpc } from '../src/solana.ts'
+
+const NOW = Date.UTC(2026, 11, 10, 18, 0, 0)
+const SPKI = Buffer.from('302a300506032b6570032100', 'hex')
+
+// A key pair made for one test. Nothing of it is ever written down.
+function newKey() {
+  const pair = generateKeyPairSync('ed25519')
+  const seed = pair.privateKey.export({ format: 'der', type: 'pkcs8' }).subarray(-32)
+  const publicKey = pair.publicKey.export({ format: 'der', type: 'spki' }).subarray(-32)
+  return { seed, publicKey, address: base58Encode(publicKey) }
+}
+
+const BLOCKHASH = base58Encode(newKey().publicKey)
+
+// A stand in for the Solana node. `landed`: signatures the cluster confirmed.
+function fakeRpc(state: { balance?: number; height?: number; landed?: Map<string, unknown>; down?: boolean } = {}) {
+  const calls: string[] = []
+  const fetchFn = (async (_url: string | URL | Request, init?: RequestInit) => {
+    const { method, params } = JSON.parse(String(init?.body)) as { method: string; params: unknown[] }
+    calls.push(method)
+    if (state.down) return new Response('busy', { status: 503 })
+    const result = () => {
+      if (method === 'getBalance') return { value: state.balance ?? 50_000_000 }
+      if (method === 'getLatestBlockhash') return { value: { blockhash: BLOCKHASH, lastValidBlockHeight: 1000 } }
+      if (method === 'getBlockHeight') return state.height ?? 900
+      const signature = (params[0] as string[])[0]
+      const landed = state.landed?.has(signature)
+      return { value: [landed ? { err: state.landed!.get(signature), confirmationStatus: 'confirmed' } : null] }
+    }
+    return Response.json({ jsonrpc: '2.0', id: 1, result: result() })
+  }) as typeof fetch
+  return { rpc: new SolanaRpc({ url: 'http://rpc.test', fetchFn }), calls, state }
+}
+
+const RECAP = 'recap-1'
+
+function setup(options: { rpc?: Parameters<typeof fakeRpc>[0]; perWalletPerDay?: number; perDay?: number } = {}) {
+  let clock = NOW
+  const payer = newKey()
+  const wallet = newKey()
+  const fake = fakeRpc(options.rpc)
+  const promises = new MemoryPromiseStore(() => clock)
+  const lines: string[] = []
+  const seals = new Seals({
+    feePayer: new FeePayer(base58Encode(payer.seed)),
+    rpc: fake.rpc,
+    promises,
+    // Every wallet of a test owns the finished recap "recap-1".
+    hasRecap: async (_wallet, recap) => recap === RECAP,
+    secret: 'test secret',
+    now: () => clock,
+    log: (line) => lines.push(line),
+    perWalletPerDay: options.perWalletPerDay,
+    perDay: options.perDay,
+  })
+  return { seals, promises, payer, wallet, lines, ...fake, tick: (ms: number) => (clock += ms) }
+}
+
+// Reads a transaction the way a wallet would: the signatures, then the message.
+function readTransaction(base64: string) {
+  const bytes = Buffer.from(base64, 'base64')
+  assert.equal(bytes[0], 2, 'two signature places')
+  return { first: bytes.subarray(1, 65), second: bytes.subarray(65, 129), message: bytes.subarray(129) }
+}
+
+test('the memo message holds the fee payer, the wallet, the Memo program and the text, nothing else', () => {
+  const payer = newKey()
+  const wallet = newKey()
+  const memo = 'Purrfolio Recap 2026 | goal: Stake $SKR'
+  const message = Buffer.from(memoMessage({ feePayer: payer.address, signer: wallet.address, blockhash: BLOCKHASH, memo }))
+  const text = Buffer.from(memo)
+  const expected = Buffer.concat([
+    Buffer.from([2, 1, 1, 3]),
+    payer.publicKey,
+    wallet.publicKey,
+    base58Decode(MEMO_PROGRAM),
+    base58Decode(BLOCKHASH),
+    Buffer.from([1, 2, 1, 1, text.length]),
+    text,
+  ])
+  assert.deepEqual(message, expected)
+  assert.throws(() => memoMessage({ feePayer: payer.address, signer: payer.address, blockhash: BLOCKHASH, memo }), /fee payer/)
+  assert.throws(() => memoMessage({ feePayer: payer.address, signer: 'not an address', blockhash: BLOCKHASH, memo }))
+})
+
+test('the fee payer key is read from a keypair or a seed, and a wrong one is refused without showing it', () => {
+  const key = newKey()
+  assert.equal(new FeePayer(base58Encode(key.seed)).address, key.address)
+  assert.equal(new FeePayer(base58Encode(Buffer.concat([key.seed, key.publicKey]))).address, key.address)
+  assert.equal(new FeePayer(JSON.stringify([...key.seed, ...key.publicKey])).address, key.address)
+  const other = newKey()
+  const mixed = base58Encode(Buffer.concat([key.seed, other.publicKey]))
+  for (const bad of [mixed, 'abc', '[1,2,3]', '', '0OIl']) {
+    assert.throws(
+      () => new FeePayer(bad),
+      (error: Error) => bad.length < 8 || !error.message.includes(bad),
+    )
+  }
+})
+
+test('only a clean goal can be sealed', () => {
+  for (const goal of ['Stake $SKR', 'Fewer memecoins', 'Try DeFi', 'Fewer night trades', 'Stake $SOL', 'My own goal', "Don't ape, read first!", 'Méně memecoinů']) {
+    assert.equal(sealGoal(goal), goal)
+  }
+  const bad = ['', ' ', 'Stake  $SKR', ' Stake', 'Stake ', 'send 5 SOL', 'visit evil.com', 'a/b', 'me@you', 'one two three four five six seven', 'x'.repeat(17), 'word '.repeat(9) + 'word', 'line\nbreak', '<b>hi</b>', 42, null, undefined, { goal: 'x' }]
+  for (const goal of bad) assert.equal(sealGoal(goal), null, `refused: ${JSON.stringify(goal)}`)
+  assert.equal(sealMemo('Try DeFi'), 'Purrfolio Recap 2026 | goal: Try DeFi')
+})
+
+test('prepare hands out a memo transaction signed by the fee payer only', async () => {
+  const { seals, payer, wallet, lines } = setup()
+  const result = await seals.prepare(wallet.address, 'Stake $SKR', RECAP)
+  assert.ok(result.ok)
+  const { first, second, message } = readTransaction(result.transaction)
+  assert.deepEqual(Buffer.from(message), Buffer.from(memoMessage({ feePayer: payer.address, signer: wallet.address, blockhash: BLOCKHASH, memo: 'Purrfolio Recap 2026 | goal: Stake $SKR' })))
+  assert.ok(verify(null, message, createPublicKey({ key: Buffer.concat([SPKI, payer.publicKey]), format: 'der', type: 'spki' }), first), 'the fee payer signed these bytes')
+  assert.deepEqual(second, Buffer.alloc(64), 'the place of the wallet is empty')
+  // Nothing that could point at a person or at the key is logged.
+  const logged = lines.join('\n')
+  for (const secret of [wallet.address, payer.address, 'Stake', base58Encode(payer.seed), base58Encode(first)]) assert.ok(!logged.includes(secret))
+})
+
+test('a goal that breaks the rules is refused before anything is asked or counted', async () => {
+  const { seals, wallet, calls } = setup({ perWalletPerDay: 1 })
+  assert.deepEqual(await seals.prepare(wallet.address, 'send 5 SOL to me', RECAP), { ok: false, reason: 'bad_goal' })
+  assert.deepEqual(calls, [])
+  assert.ok((await seals.prepare(wallet.address, 'Try DeFi', RECAP)).ok, 'the refused goal did not use up the day')
+})
+
+test('a few seals per wallet per day, and a cap for all wallets', async () => {
+  const { seals, wallet, tick } = setup({ perWalletPerDay: 2, perDay: 3 })
+  const other = newKey().address
+  assert.ok((await seals.prepare(wallet.address, 'Try DeFi', RECAP)).ok)
+  assert.ok((await seals.prepare(wallet.address, 'Try DeFi', RECAP)).ok)
+  assert.deepEqual(await seals.prepare(wallet.address, 'Try DeFi', RECAP), { ok: false, reason: 'limit' })
+  assert.ok((await seals.prepare(other, 'Try DeFi', RECAP)).ok)
+  assert.deepEqual(await seals.prepare(newKey().address, 'Try DeFi', RECAP), { ok: false, reason: 'limit' }, 'the cap for everyone is reached')
+  tick(24 * 60 * 60 * 1000)
+  assert.ok((await seals.prepare(wallet.address, 'Try DeFi', RECAP)).ok, 'a new day')
+})
+
+test('a wallet without a finished recap of its own cannot seal, and nothing is asked or counted', async () => {
+  const { seals, wallet, calls } = setup({ perWalletPerDay: 1 })
+  for (const recap of ['another-recap', '', undefined, 7, 'x'.repeat(101)]) {
+    assert.deepEqual(await seals.prepare(wallet.address, 'Try DeFi', recap), { ok: false, reason: 'no_recap' })
+  }
+  assert.deepEqual(calls, [])
+  assert.ok((await seals.prepare(wallet.address, 'Try DeFi', RECAP)).ok)
+})
+
+test('the daily limit is counted before the Solana node is asked', async () => {
+  const { seals, wallet, calls } = setup({ perWalletPerDay: 1 })
+  assert.ok((await seals.prepare(wallet.address, 'Try DeFi', RECAP)).ok)
+  const asked = calls.length
+  assert.deepEqual(await seals.prepare(wallet.address, 'Try DeFi', RECAP), { ok: false, reason: 'limit' })
+  assert.equal(calls.length, asked)
+})
+
+test('an empty fee payer or a silent node turns sealing off', async () => {
+  // Under the minimum an account on Solana has to keep, the fee would be refused.
+  const empty = setup({ rpc: { balance: 900_000 } })
+  assert.deepEqual(await empty.seals.prepare(empty.wallet.address, 'Try DeFi', RECAP), { ok: false, reason: 'off' })
+  empty.state.balance = 50_000_000
+  assert.ok((await empty.seals.prepare(empty.wallet.address, 'Try DeFi', RECAP)).ok)
+
+  const down = setup({ rpc: { down: true } })
+  assert.deepEqual(await down.seals.prepare(down.wallet.address, 'Try DeFi', RECAP), { ok: false, reason: 'off' })
+})
+
+test('the promise is stored only when Solana confirmed the transaction of the ticket', async () => {
+  const { seals, promises, wallet, state } = setup()
+  const prepared = await seals.prepare(wallet.address, 'Fewer memecoins', RECAP)
+  assert.ok(prepared.ok)
+  const signature = base58Encode(readTransaction(prepared.transaction).first)
+
+  assert.deepEqual(await seals.confirm(wallet.address, prepared.ticket), { status: 'pending' })
+  assert.equal(await promises.get(wallet.address, 2026), null)
+
+  state.landed = new Map([[signature, null]])
+  assert.deepEqual(await seals.confirm(wallet.address, prepared.ticket), { status: 'sealed', signature })
+  const stored = await seals.read(wallet.address)
+  assert.deepEqual(stored, { wallet: wallet.address, year: 2026, goal: 'Fewer memecoins', signature, createdAt: NOW })
+})
+
+test('a transaction that never landed expires, one that landed with an error failed', async () => {
+  const { seals, promises, wallet, state } = setup()
+  const prepared = await seals.prepare(wallet.address, 'Try DeFi', RECAP)
+  assert.ok(prepared.ok)
+  state.height = 1001
+  assert.deepEqual(await seals.confirm(wallet.address, prepared.ticket), { status: 'expired' })
+  state.landed = new Map([[base58Encode(readTransaction(prepared.transaction).first), { InstructionError: [0, 'Custom'] }]])
+  assert.deepEqual(await seals.confirm(wallet.address, prepared.ticket), { status: 'failed' })
+  assert.equal(await promises.get(wallet.address, 2026), null)
+})
+
+test('a ticket that was changed, belongs to another wallet or is old is refused', async () => {
+  const { seals, promises, wallet, state, tick, calls } = setup()
+  const prepared = await seals.prepare(wallet.address, 'Try DeFi', RECAP)
+  assert.ok(prepared.ok)
+  state.landed = new Map([[base58Encode(readTransaction(prepared.transaction).first), null]])
+  calls.length = 0
+
+  const [body, mac] = prepared.ticket.split('.')
+  const forged = Buffer.from(JSON.stringify({ ...JSON.parse(Buffer.from(body, 'base64url').toString()), goal: 'Send me money' })).toString('base64url')
+  for (const ticket of [`${forged}.${mac}`, `${body}.${mac.slice(0, -2)}AA`, body, '', 12, null, `${body}.${mac}.x`]) {
+    assert.deepEqual(await seals.confirm(wallet.address, ticket), { status: 'bad_ticket' })
+  }
+  assert.deepEqual(await seals.confirm(newKey().address, prepared.ticket), { status: 'bad_ticket' }, 'another wallet cannot use it')
+  assert.deepEqual(calls, [], 'a bad ticket costs no question to the node')
+  assert.equal(await promises.get(wallet.address, 2026), null)
+
+  tick(16 * 60 * 1000)
+  assert.deepEqual(await seals.confirm(wallet.address, prepared.ticket), { status: 'bad_ticket' }, 'too old')
+})
+
+test('a new seal of the same wallet takes the place of the old one', async () => {
+  const { seals, wallet, state, tick } = setup()
+  state.landed = new Map()
+  for (const goal of ['Try DeFi', 'Stake $SOL']) {
+    const prepared = await seals.prepare(wallet.address, goal, RECAP)
+    assert.ok(prepared.ok)
+    state.landed.set(base58Encode(readTransaction(prepared.transaction).first), null)
+    assert.equal((await seals.confirm(wallet.address, prepared.ticket)).status, 'sealed')
+    tick(1000)
+  }
+  assert.equal((await seals.read(wallet.address))!.goal, 'Stake $SOL')
+})
+
+// Signs a throwaway wallet in through the routes and returns its session token.
+async function signInThroughRoutes(app: ReturnType<typeof createApp>) {
+  const pair = generateKeyPairSync('ed25519')
+  const address = base58Encode(pair.publicKey.export({ format: 'der', type: 'spki' }).subarray(-32))
+  const challenge = (await (await app.request('/auth/challenge', { method: 'POST' })).json()) as { domain: string; statement: string; uri: string; nonce: string; issuedAt: string }
+  const message = Buffer.from(
+    [`${challenge.domain} wants you to sign in with your Solana account:`, address, '', challenge.statement, '', `URI: ${challenge.uri}`, 'Version: 1', 'Chain ID: solana:mainnet', `Nonce: ${challenge.nonce}`, `Issued At: ${challenge.issuedAt}`].join('\n'),
+  )
+  const response = await app.request('/auth/verify', {
+    method: 'POST',
+    body: JSON.stringify({ address, signedMessage: message.toString('base64'), signature: sign(null, message, pair.privateKey).toString('base64') }),
+  })
+  const { token } = (await response.json()) as { token: string }
+  return { address, token }
+}
+
+test('the seal routes need a session, seal only for the signed in wallet and say when sealing is off', async () => {
+  const { seals, state } = setup()
+  const auth = new Auth({ domain: 'purrfolioapp.com', secret: 'test-secret' })
+  const app = createApp({ auth, seals })
+  const call = (path: string, token?: string, body?: unknown) =>
+    app.request(path, { method: body === undefined ? 'GET' : 'POST', headers: token ? { authorization: `Bearer ${token}` } : {}, body: body === undefined ? undefined : JSON.stringify(body) })
+
+  assert.equal((await call('/seal')).status, 401)
+  assert.equal((await call('/seal/prepare', undefined, { goal: 'Try DeFi' })).status, 401)
+  assert.equal((await call('/seal/confirm', 'not a token', { ticket: 'x' })).status, 401)
+
+  const me = await signInThroughRoutes(app)
+  assert.deepEqual(await (await call('/seal', me.token)).json(), { enabled: true, promise: null })
+  assert.equal((await call('/seal/prepare', me.token, { goal: 'send 5 SOL' })).status, 400)
+  assert.equal((await call('/seal/prepare', me.token, {})).status, 400)
+
+  assert.equal((await call('/seal/prepare', me.token, { goal: 'Try DeFi' })).status, 403)
+  const prepared = await call('/seal/prepare', me.token, { goal: 'Try DeFi', recap: RECAP, wallet: 'ignored', memo: 'ignored' })
+  assert.equal(prepared.status, 200)
+  const { transaction, ticket } = (await prepared.json()) as { transaction: string; ticket: string }
+  const { message, first } = readTransaction(transaction)
+  // The second account of the message is the signed in wallet, whatever the request said.
+  assert.equal(base58Encode(message.subarray(4 + 32, 4 + 64)), me.address)
+  assert.ok(Buffer.from(message).toString('latin1').endsWith('Purrfolio Recap 2026 | goal: Try DeFi'))
+
+  // Someone else who got hold of the ticket cannot use it.
+  const other = await signInThroughRoutes(app)
+  state.landed = new Map([[base58Encode(first), null]])
+  assert.equal((await call('/seal/confirm', other.token, { ticket })).status, 400)
+  assert.deepEqual(await (await call('/seal', other.token)).json(), { enabled: true, promise: null })
+
+  assert.deepEqual(await (await call('/seal/confirm', me.token, { ticket })).json(), { status: 'sealed', signature: base58Encode(first) })
+  const mine = (await (await call('/seal', me.token)).json()) as { promise: { goal: string; signature: string } }
+  assert.equal(mine.promise.goal, 'Try DeFi')
+  assert.equal(mine.promise.signature, base58Encode(first))
+
+  // A server without a fee payer: the app is told, and nothing can be prepared.
+  const off = createApp({ auth })
+  assert.deepEqual(await (await off.request('/seal', { headers: { authorization: `Bearer ${me.token}` } })).json(), { enabled: false, promise: null })
+  assert.equal((await off.request('/seal/prepare', { method: 'POST', headers: { authorization: `Bearer ${me.token}` }, body: JSON.stringify({ goal: 'Try DeFi' }) })).status, 503)
+})

@@ -15,6 +15,8 @@ import { MemoryJobStore } from './job-store.ts'
 import { Market } from './market.ts'
 import { RecapJobs } from './recap-jobs.ts'
 import { createApp } from './routes.ts'
+import { MemoryPromiseStore, Seals } from './seal.ts'
+import { FeePayer, SolanaRpc } from './solana.ts'
 import { MemoryStore } from './store.ts'
 import { connectSupabase } from './supabase.ts'
 import { TokenInfos } from './token-info.ts'
@@ -51,12 +53,34 @@ const jobs = coingecko
     })
   : undefined
 
+// Sealing a goal onchain needs our fee payer. Without its key, or with a key that cannot be
+// read, sealing is off and everything else works as before. The key is never logged.
+let seals: Seals | undefined
+const feePayerKey = process.env.SEAL_FEE_PAYER_KEY
+if (feePayerKey) {
+  try {
+    seals = new Seals({
+      feePayer: new FeePayer(feePayerKey),
+      rpc: new SolanaRpc({ url: process.env.SOLANA_MAINNET_RPC_URL || 'https://api.mainnet-beta.solana.com' }),
+      promises: supabase?.promises ?? new MemoryPromiseStore(),
+      hasRecap: async (wallet, id) => {
+        const job = await jobs?.get(id)
+        return Boolean(job && job.owner === wallet && job.status === 'ready')
+      },
+      secret,
+    })
+  } catch (error) {
+    console.warn(`SEAL_FEE_PAYER_KEY: ${error instanceof Error ? error.message : 'cannot be read'}. Sealing is off.`)
+  }
+}
+
 // Vercel looks for the file that imports hono and exports the app: this one.
 const app = new Hono()
 const routes = createApp({
   auth: new Auth({ domain, secret, store }),
   jobs,
   market,
+  seals,
   daily: supabase?.daily,
   cronSecret: process.env.CRON_SECRET,
 })

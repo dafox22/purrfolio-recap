@@ -7,6 +7,7 @@ import type { Auth } from './auth.ts'
 import { isSolanaAddress } from './base58.ts'
 import type { Market } from './market.ts'
 import { isTimeZone, RECAP_YEAR, type Job, type RecapJobs } from './recap-jobs.ts'
+import type { Seals } from './seal.ts'
 
 export const MAX_WALLETS = 10
 
@@ -41,13 +42,15 @@ export interface AppOptions {
   auth: Auth
   jobs?: RecapJobs
   market?: Market
+  // Sealing a goal onchain. Left out when the server has no fee payer: sealing is then off.
+  seals?: Seals
   // The daily housekeeping (hosted only) and the secret its caller must send.
   daily?: () => Promise<unknown>
   cronSecret?: string
 }
 
 export function createApp(options: AppOptions) {
-  const { auth, jobs, market, daily, cronSecret } = options
+  const { auth, jobs, market, seals, daily, cronSecret } = options
   const app = new Hono()
   const session = (c: Context) => auth.readSession(c.req.header('authorization')?.replace(/^Bearer /, ''))
   const json = async (c: Context) => (await c.req.json().catch(() => null)) as Record<string, unknown> | null
@@ -111,6 +114,55 @@ export function createApp(options: AppOptions) {
       return line ? c.json(line) : c.json({ error: 'no data' }, 502)
     } catch {
       return c.json({ error: 'Coingecko did not answer' }, 502)
+    }
+  })
+
+  // Sealing the goal onchain (src/seal.ts). All three need a session: the signed in wallet is
+  // the only wallet whose goal a request can seal, and the only one it can ask about.
+  // Is sealing on, and the promise this wallet sealed before, if any.
+  app.get('/seal', async (c) => {
+    const signedIn = session(c)
+    if (!signedIn) return c.json({ error: 'not signed in' }, 401)
+    if (!seals) return c.json({ enabled: false, promise: null })
+    try {
+      const promise = await seals.read(signedIn)
+      return c.json({ enabled: true, promise: promise ? { goal: promise.goal, signature: promise.signature, createdAt: promise.createdAt } : null })
+    } catch {
+      // Sealing still works when the stored promise cannot be read.
+      return c.json({ enabled: true, promise: null })
+    }
+  })
+
+  // The transaction for the wallet to sign and send. Our fee payer has signed it already.
+  app.post('/seal/prepare', async (c) => {
+    const signedIn = session(c)
+    if (!signedIn) return c.json({ error: 'not signed in' }, 401)
+    if (!seals) return c.json({ error: 'sealing is off' }, 503)
+    const body = await json(c)
+    try {
+      const result = await seals.prepare(signedIn, body?.goal, body?.recap)
+      if (result.ok) return c.json({ transaction: result.transaction, ticket: result.ticket })
+      if (result.reason === 'bad_goal') return c.json({ error: 'this goal cannot be sealed' }, 400)
+      if (result.reason === 'no_recap') return c.json({ error: 'no finished recap of this wallet' }, 403)
+      if (result.reason === 'limit') return c.json({ error: 'enough seals for today' }, 429)
+      return c.json({ error: 'sealing is off' }, 503)
+    } catch {
+      return c.json({ error: 'sealing did not work' }, 502)
+    }
+  })
+
+  // Did the transaction of this ticket land? The server looks on Solana itself.
+  app.post('/seal/confirm', async (c) => {
+    const signedIn = session(c)
+    if (!signedIn) return c.json({ error: 'not signed in' }, 401)
+    if (!seals) return c.json({ error: 'sealing is off' }, 503)
+    const body = await json(c)
+    try {
+      const result = await seals.confirm(signedIn, body?.ticket)
+      if (result.status === 'bad_ticket') return c.json({ error: 'unknown ticket' }, 400)
+      return c.json(result)
+    } catch {
+      return c.json({ error: 'Solana did not answer' }, 502)
     }
   })
 

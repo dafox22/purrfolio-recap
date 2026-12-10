@@ -151,6 +151,7 @@ begin
   delete from public.cache c where c.expires_at < now();
   delete from public.jobs j where j.created_at < now() - interval '2 days';
   delete from public.rate r where r.minute < floor(extract(epoch from now()) / 60) - 60;
+  delete from public.seal_counts s where s.day < current_date - 7;
   return query select * from public.usage_add(0, 0, 0, 0);
 end;
 $$;
@@ -175,3 +176,61 @@ grant execute on function public.rate_reserve(int, int) to service_role;
 grant execute on function public.job_claim(text, double precision) to service_role;
 grant execute on function public.usage_add(int, int, int, bigint) to service_role;
 grant execute on function public.daily_cleanup() to service_role;
+
+
+-- Goals sealed onchain ("Seal it onchain"). One row per wallet and recap year, written only
+-- after the backend saw the transaction land on Solana. A new seal of the same wallet in the
+-- same year takes the place of the old row (the old note stays on Solana, nothing can delete it).
+-- Everything in a row is public on Solana already. Next year's Purrfolio finds the promise by
+-- the wallet and checks the signature onchain.
+create table if not exists public.promises (
+  wallet text not null,
+  year int not null,
+  goal text not null,
+  signature text not null,
+  created_at timestamptz not null default now(),
+  primary key (wallet, year)
+);
+
+-- How many seals were prepared per day: one row per wallet, and the row '*' for all wallets
+-- together. Our fee payer pays for every seal, so both are limited.
+create table if not exists public.seal_counts (
+  day date not null,
+  wallet text not null,
+  used int not null default 0,
+  primary key (day, wallet)
+);
+
+alter table public.promises enable row level security;
+alter table public.seal_counts enable row level security;
+
+-- Counts one more seal for this wallet today when both limits allow it. The rows are locked
+-- while they are read, so two calls at once cannot both take the last place.
+create or replace function public.seal_reserve(who text, per_wallet int, per_day int)
+returns boolean
+language plpgsql
+as $$
+declare
+  today date := (now() at time zone 'utc')::date;
+  mine int;
+  everyone int;
+begin
+  if who = '*' then
+    return false;
+  end if;
+  insert into public.seal_counts (day, wallet, used) values (today, '*', 0), (today, who, 0) on conflict do nothing;
+  -- Always the shared row first, so two calls never wait on each other in a circle.
+  select s.used into everyone from public.seal_counts s where s.day = today and s.wallet = '*' for update;
+  select s.used into mine from public.seal_counts s where s.day = today and s.wallet = who for update;
+  if mine >= per_wallet or everyone >= per_day then
+    return false;
+  end if;
+  update public.seal_counts s set used = s.used + 1 where s.day = today and s.wallet in ('*', who);
+  return true;
+end;
+$$;
+
+grant all on table public.promises, public.seal_counts to service_role;
+revoke all on table public.promises, public.seal_counts from anon, authenticated;
+revoke execute on function public.seal_reserve(text, int, int) from public, anon, authenticated;
+grant execute on function public.seal_reserve(text, int, int) to service_role;

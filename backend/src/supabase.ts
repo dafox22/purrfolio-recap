@@ -4,6 +4,7 @@
 
 import { createClient, type SupabaseClient } from '@supabase/supabase-js'
 import type { Job, JobPart, JobStore, Usage } from './job-store.ts'
+import type { PromiseStore, SealedPromise } from './seal.ts'
 import type { Store } from './store.ts'
 
 class StorageError extends Error {}
@@ -163,6 +164,33 @@ class SupabaseJobStore implements JobStore {
   }
 }
 
+// The goals sealed onchain, and the daily count of seals (table promises, function seal_reserve).
+class SupabasePromiseStore implements PromiseStore {
+  private db: SupabaseClient
+  constructor(db: SupabaseClient) {
+    this.db = db
+  }
+
+  async save(promise: SealedPromise) {
+    await ask(
+      'promise write',
+      this.db
+        .from('promises')
+        .upsert({ wallet: promise.wallet, year: promise.year, goal: promise.goal, signature: promise.signature, created_at: new Date(promise.createdAt).toISOString() }, { onConflict: 'wallet,year' }),
+    )
+  }
+
+  async get(wallet: string, year: number) {
+    const row = await ask<Row | null>('promise read', this.db.from('promises').select('*').eq('wallet', wallet).eq('year', year).maybeSingle())
+    return row ? { wallet: row.wallet, year: row.year, goal: row.goal, signature: row.signature, createdAt: Date.parse(row.created_at) } : null
+  }
+
+  // The database counts under a lock, so two requests at once cannot both take the last place.
+  async reserve(wallet: string, perWallet: number, perDay: number) {
+    return (await ask<unknown>('seal reserve', this.db.rpc('seal_reserve', { who: wallet, per_wallet: perWallet, per_day: perDay }))) === true
+  }
+}
+
 // What Vercel's Hobby plan gives per month. The daily check warns when a month gets close.
 const MONTH_FUNCTION_HOURS = 180
 const MONTH_COINGECKO_CREDITS = 500_000
@@ -172,6 +200,7 @@ export function connectSupabase(url: string, secretKey: string) {
   return {
     store: new SupabaseStore(db) as Store,
     jobs: new SupabaseJobStore(db) as JobStore,
+    promises: new SupabasePromiseStore(db) as PromiseStore,
     // The shared Coingecko limit: all function instances count in one place.
     reserve: async (maxPerMinute: number, wanted: number): Promise<number> =>
       Number((await ask<unknown>('rate reserve', db.rpc('rate_reserve', { max_per_minute: maxPerMinute, wanted }))) ?? 0),
