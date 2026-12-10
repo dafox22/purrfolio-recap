@@ -113,7 +113,7 @@ export interface Story {
 export type StoryCard = {
   type: 'diamond' | 'scout' | 'survivor' | 'hopper' | 'night' | 'zoomies' | 'loaf'
   // What the line under the card needs, by type.
-  why: { symbol?: string | null; days?: number; from?: number; to?: number; alive?: number; picks?: number; eras?: { group: DnaGroup; quarter: number }[] }
+  why: { symbol?: string | null; days?: number; held?: boolean; from?: number; to?: number; alive?: number; picks?: number; eras?: { group: DnaGroup; quarter: number }[] }
   tokens: number
   mostTraded: string | null
   busiestMonth: number

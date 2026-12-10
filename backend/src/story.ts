@@ -146,6 +146,8 @@ export interface Card {
   why: {
     symbol?: string | null
     days?: number
+    // Diamond Paw: is the token of that hold still held.
+    held?: boolean
     from?: number
     to?: number
     alive?: number
@@ -614,6 +616,7 @@ function card(input: StoryInput, parts: { ranked: Ranked[]; spans: Span[]; dna: 
   if (type === 'diamond' && real) {
     why.symbol = nameable(real.token) ? cleanSymbol(input.symbolOf(real.token)) : null
     why.days = daysOf(real)
+    why.held = real.held
   } else if (type === 'scout' && parts.early) {
     why.symbol = parts.early.symbol
     why.from = parts.early.from

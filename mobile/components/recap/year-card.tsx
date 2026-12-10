@@ -37,11 +37,16 @@ export const TYPE_LINES: Record<CardData['type'], string[]> = {
 const number = (value: number) => value.toLocaleString('en-US')
 
 // The line under the card: why this type. Small first letter, no full stop.
-export function whyLine(card: CardData): string {
+// `hold` is the longest hold of the story. A card from before the server said whether the token
+// is still held takes that from it, when it is the same hold.
+export function whyLine(card: CardData, hold?: Story['hold']): string {
   const why = card.why
   switch (card.type) {
-    case 'diamond':
-      return `you held ${why.symbol ? `$${why.symbol}` : 'one token'} for ${why.days} days and never let go`
+    case 'diamond': {
+      // "Never let go" is only true for a token that was not sold.
+      const kept = why.held ?? (hold && hold.days === why.days && hold.symbol === why.symbol ? hold.held : false)
+      return `you held ${why.symbol ? `$${why.symbol}` : 'one token'} for ${why.days} days${kept ? ' and never let go' : ''}`
+    }
     case 'scout':
       return `you found $${why.symbol} at ${number(why.from ?? 0)} holders, now it has ${number(why.to ?? 0)}`
     case 'survivor':
@@ -284,7 +289,7 @@ export function YearCard({ story }: { story: Story }) {
         </Animated.View>
       </Animated.View>
       <Fade delay={900} style={{ marginTop: 20, marginHorizontal: 12 }}>
-        <Text style={styles.why}>{whyLine(story.card)}</Text>
+        <Text style={styles.why}>{whyLine(story.card, story.hold)}</Text>
       </Fade>
     </>
   )

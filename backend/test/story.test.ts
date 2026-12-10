@@ -264,12 +264,12 @@ test('Diamond Paw: a long hold of a living token the wallet kept working with', 
   const held = [amounts('buy', at(0, 5), [[WSOL, 1]], [['jup', 100]]), amounts('buy', at(3, 5), [[WSOL, 1]], [['jup', 50]])]
   const card = story(held).card!
   assert.equal(card.type, 'diamond')
-  assert.deepEqual(card.why, { symbol: 'JUP', days: 338 })
+  assert.deepEqual(card.why, { symbol: 'JUP', days: 338, held: true })
   // A forgotten bag (one buy, nothing since) is not a real hold.
   assert.equal(story(held.slice(0, 1)).card!.type, 'loaf')
   // Under 1,000 holders the token is not named.
   const quiet = buildStory({ ...base(held), holdersOf: () => ({ today: 300, chart: [] }) }).card!
-  assert.deepEqual(quiet.why, { symbol: null, days: 338 })
+  assert.deepEqual(quiet.why, { symbol: null, days: 338, held: true })
   assert.equal(quiet.mostTraded, null)
 })
 
