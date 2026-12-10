@@ -26,10 +26,11 @@ const PILL_WIDTH = 128
 
 const number = (value: number) => value.toLocaleString('en-US')
 
-// Two digits that count, like the line under the chart: 3,142 becomes 3,100.
+// Three digits that count: 3,142 becomes 3,140. One digit more than the line under the chart,
+// so the readout still moves where the curve is nearly flat.
 function roundHolders(count: number): number {
-  if (count < 100) return Math.round(count)
-  const unit = 10 ** (Math.floor(Math.log10(count)) - 1)
+  if (count < 1000) return Math.round(count)
+  const unit = 10 ** (Math.floor(Math.log10(count)) - 2)
   return Math.round(count / unit) * unit
 }
 
