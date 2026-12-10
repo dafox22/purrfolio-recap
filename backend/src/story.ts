@@ -16,7 +16,7 @@ import { SOL_MINTS } from './tokens.ts'
 
 // Raised whenever the story gains or changes a field, so a stored recap of an older shape is
 // computed again instead of being shown with holes.
-export const STORY_VERSION = 7
+export const STORY_VERSION = 8
 
 export interface FirstTrade {
   // The ticker without the "$". The app adds it.
@@ -506,7 +506,7 @@ function dna(input: StoryInput): Dna | null {
     const tokens = new Set([...decision.sold, ...decision.bought].map((leg) => leg.token))
     for (const token of tokens) if (input.kindOf(token) === 'token') trades.push({ token, month: local.month, group: groupOf(token) })
   }
-  return buildDna(trades)
+  return buildDna(trades, (token) => ({ symbol: cleanSymbol(input.symbolOf(token)), image: input.imageOf?.(token) ?? null }))
 }
 
 // The tokens bought this year with the moment of the first buy. Only tokens that have a ticker

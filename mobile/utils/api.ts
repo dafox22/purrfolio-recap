@@ -97,6 +97,8 @@ export interface Story {
     total: number
     mixed: boolean
     months: number[][]
+    // Per month and per block of it: the three most traded tokens, with their trades in that month.
+    tops?: { symbol: string; trades: number; image: string | null }[][][]
     eras: { group: DnaGroup; quarter: number }[]
   } | null
   // A token bought this year whose holders grew three times or more since the buy.

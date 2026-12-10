@@ -33,6 +33,37 @@ test('the DNA: the three biggest groups, the rest as other, month by month', () 
   assert.deepEqual(dna.months[11], [0, 0, 0, 0])
 })
 
+test('the DNA: every block names its three most traded tokens', () => {
+  const name = (token: string) => ({ symbol: token === 'nameless' ? null : token.toUpperCase(), image: token === 'wif' ? 'https://images.test/wif.png' : null })
+  const dna = buildDna(
+    [
+      ...trades('bonk', 'memes', 0, 2),
+      ...trades('wif', 'memes', 0, 4),
+      ...trades('popcat', 'memes', 0, 2),
+      ...trades('pnut', 'memes', 0, 1),
+      ...trades('jup', 'defi', 0, 3),
+      ...trades('hnt', 'depin', 2, 2),
+      // The other block: a small group and tokens without a group, one of them without a ticker.
+      ...trades('render', 'ai', 2, 1),
+      ...trades('nameless', 'other', 2, 2),
+      ...trades('usdc', 'excluded', 2, 9),
+    ],
+    name,
+  )!
+  // Most trades first, with equal trades the token traded first. The fourth token is left out.
+  assert.deepEqual(dna.tops[0][0], [
+    { symbol: 'WIF', trades: 4, image: 'https://images.test/wif.png' },
+    { symbol: 'BONK', trades: 2, image: null },
+    { symbol: 'POPCAT', trades: 2, image: null },
+  ])
+  assert.deepEqual(dna.tops[0][1], [{ symbol: 'JUP', trades: 3, image: null }])
+  assert.deepEqual(dna.tops[2][2], [{ symbol: 'HNT', trades: 2, image: null }])
+  // A token without a ticker counts in the block but cannot be named.
+  assert.equal(dna.months[2][3], 3)
+  assert.deepEqual(dna.tops[2][3], [{ symbol: 'RENDER', trades: 1, image: null }])
+  assert.deepEqual(dna.tops[11], [[], [], [], []])
+})
+
 test('no DNA under 5 tokens or when under 70% of the trades have a group', () => {
   assert.equal(buildDna([...trades('a', 'memes', 0, 9), ...trades('b', 'defi', 0, 9), ...trades('c', 'ai', 0, 9), ...trades('d', 'cats', 0, 9)]), null)
   const base = [...trades('a', 'memes', 0, 2), ...trades('b', 'defi', 0, 2), ...trades('c', 'ai', 0, 2), ...trades('d', 'cats', 0, 1)]

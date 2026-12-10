@@ -1,8 +1,10 @@
-import { StyleSheet, Text, View } from 'react-native'
+import { useState } from 'react'
+import { Pressable, StyleSheet, Text, View } from 'react-native'
 import Animated, { useReducedMotion } from 'react-native-reanimated'
 import { Fade, Rise, Voice } from '@/components/recap/motion'
 import { useScale } from '@/components/recap/screen'
 import { BigText, Disc, DiscLabel, SerifLine, useCountUp, WarmLine } from '@/components/recap/story-bits'
+import { TokenLogo } from '@/components/recap/token-logo'
 import { colors, DESIGN_WIDTH, easeOut, fonts } from '@/constants/theme'
 import type { DnaGroup, Story } from '@/utils/api'
 
@@ -13,6 +15,7 @@ type DnaData = NonNullable<Story['dna']>
 
 const CONTENT_WIDTH = DESIGN_WIDTH - 48
 const MONTH_LETTERS = ['J', 'F', 'M', 'A', 'M', 'J', 'J', 'A', 'S', 'O', 'N', 'D']
+const MONTH_NAMES = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December']
 const SEASONS = ['winter', 'spring', 'summer', 'autumn']
 // Gold, silver and violet by rank, everything else dark.
 export const DNA_COLORS = [colors.gold, colors.silver, colors.violet]
@@ -59,21 +62,37 @@ export function DnaQuestion() {
 }
 
 const growFrames = { from: { transform: [{ scaleY: 0 }] }, to: { transform: [{ scaleY: 1 }] } }
+const popFrames = { from: { opacity: 0, transform: [{ translateY: 6 }, { scale: 0.96 }] }, to: { opacity: 1, transform: [{ translateY: 0 }, { scale: 1 }] } }
+
+// A block of the chart: a month and the place of the group in `dna.months` of that month.
+interface Pick {
+  month: number
+  block: number
+}
+
+const BARS_PAD = 3
+const BAR_WIDTH = 22
+const BUBBLE_WIDTH = 178
+
+// The colors of the blocks of one month, by their place in `dna.months`. The last number of a
+// month is everything outside the shown groups.
+function blockColor(dna: DnaData, block: number): string {
+  return block >= dna.groups.length ? DNA_OTHER : (DNA_COLORS[block] ?? DNA_OTHER)
+}
 
 // Twelve stacked bars, one per month. Every bar is as tall as the others: it shows shares.
-function MonthBars({ dna, width }: { dna: DnaData; width: number }) {
+// A tap on a block picks it, a tap on the picked block lets it go.
+function MonthBars({ dna, width, picked, onPick }: { dna: DnaData; width: number; picked: Pick | null; onPick: (pick: Pick | null) => void }) {
   const still = useReducedMotion()
   const unit = width / CONTENT_WIDTH
-  const barWidth = 22 * unit
+  const barWidth = BAR_WIDTH * unit
   const height = 110 * unit
   const gap = 2 * unit
   return (
-    <View style={{ flexDirection: 'row', justifyContent: 'space-between', paddingHorizontal: 3 * unit }}>
+    <View style={{ flexDirection: 'row', justifyContent: 'space-between', paddingHorizontal: BARS_PAD * unit }}>
       {dna.months.map((counts, month) => {
         const total = counts.reduce((sum, count) => sum + count, 0)
-        const shown = counts.map((count, index) => ({ count, color: DNA_COLORS[index] ?? DNA_OTHER })).filter((part) => part.count > 0)
-        // The last number of a month is everything outside the shown groups.
-        if (shown.length > 0 && counts[counts.length - 1] > 0) shown[shown.length - 1].color = DNA_OTHER
+        const shown = counts.map((count, block) => ({ count, block })).filter((part) => part.count > 0)
         const room = height - gap * Math.max(0, shown.length - 1)
         return (
           <View key={month} style={{ width: barWidth, alignItems: 'center' }}>
@@ -84,15 +103,80 @@ function MonthBars({ dna, width }: { dna: DnaData; width: number }) {
               ]}
             >
               {total === 0 ? <View style={{ height: 2 * unit, borderRadius: 1, backgroundColor: DNA_OTHER }} /> : null}
-              {shown.map((part, index) => (
-                <View key={index} style={{ height: Math.max(3 * unit, (part.count / total) * room), borderRadius: 3 * unit, backgroundColor: part.color }} />
-              ))}
+              {shown.map((part) => {
+                const mine = picked?.month === month && picked.block === part.block
+                return (
+                  <Pressable
+                    key={part.block}
+                    accessibilityRole="button"
+                    accessibilityLabel={`${blockName(dna, part.block)} in ${MONTH_NAMES[month]}`}
+                    onPress={() => onPick(mine ? null : { month, block: part.block })}
+                    style={{
+                      height: Math.max(3 * unit, (part.count / total) * room),
+                      borderRadius: 3 * unit,
+                      backgroundColor: blockColor(dna, part.block),
+                      // The other blocks step back while one is picked.
+                      opacity: picked && !mine ? 0.4 : 1,
+                    }}
+                  />
+                )
+              })}
             </Animated.View>
-            <Text style={styles.month}>{MONTH_LETTERS[month]}</Text>
+            <Text style={[styles.month, picked?.month === month && { color: colors.milk }]}>{MONTH_LETTERS[month]}</Text>
           </View>
         )
       })}
     </View>
+  )
+}
+
+function blockName(dna: DnaData, block: number): string {
+  const share = dna.groups[block]
+  return share ? DNA_WORDS[share.group].name : 'Other'
+}
+
+// The bubble over the picked month: the group, the month and its three most traded tokens.
+function TokensBubble({ dna, pick, width }: { dna: DnaData; pick: Pick; width: number }) {
+  const still = useReducedMotion()
+  const unit = width / CONTENT_WIDTH
+  const tokens = dna.tops?.[pick.month]?.[pick.block] ?? []
+  const bubbleWidth = BUBBLE_WIDTH * unit
+  // The middle of the picked bar. The bubble stays inside the chart, its tip stays on the bar.
+  const step = (width - 2 * BARS_PAD * unit - BAR_WIDTH * unit) / 11
+  const center = BARS_PAD * unit + BAR_WIDTH * unit * 0.5 + pick.month * step
+  const left = Math.min(Math.max(center - bubbleWidth / 2, 0), width - bubbleWidth)
+  return (
+    <Animated.View
+      key={`${pick.month}-${pick.block}`}
+      pointerEvents="none"
+      accessibilityLiveRegion="polite"
+      style={[
+        styles.bubble,
+        { left, width: bubbleWidth },
+        !still && { animationName: popFrames, animationDuration: '180ms', animationTimingFunction: easeOut, animationFillMode: 'both' },
+      ]}
+    >
+      <View style={[styles.tip, { left: center - left - 6 }]} />
+      <View style={styles.bubbleHead}>
+        <View style={[styles.swatch, { backgroundColor: pick.block >= dna.groups.length ? colors.quiet : blockColor(dna, pick.block) }]} />
+        <Text numberOfLines={1} style={styles.bubbleGroup}>
+          {blockName(dna, pick.block)}
+        </Text>
+        <Text style={styles.bubbleMonth}>{MONTH_NAMES[pick.month].slice(0, 3)}</Text>
+      </View>
+      {tokens.length === 0 ? <Text style={styles.bubbleEmpty}>Tokens without a name</Text> : null}
+      {tokens.map((token, index) => (
+        <View key={token.symbol + index} style={styles.bubbleRow}>
+          <TokenLogo symbol={token.symbol} image={token.image} size={22} backgroundColor={colors.ink} letterStyle={styles.bubbleLetter} />
+          <Text numberOfLines={1} style={styles.bubbleSymbol}>
+            ${token.symbol}
+          </Text>
+          <Text style={styles.bubbleTrades}>
+            {token.trades} {token.trades === 1 ? 'trade' : 'trades'}
+          </Text>
+        </View>
+      ))}
+    </Animated.View>
   )
 }
 
@@ -103,6 +187,7 @@ export function Dna({ dna }: { dna: DnaData }) {
   const words = DNA_WORDS[top.group]
   const percent = Math.round((top.trades / dna.total) * 100)
   const shown = useCountUp(percent)
+  const [picked, setPicked] = useState<Pick | null>(null)
   const shares = [...dna.groups.map((share) => ({ name: DNA_WORDS[share.group].name, trades: share.trades })), ...(dna.other > 0 ? [{ name: 'Other', trades: dna.other }] : [])]
   const label = `Your trades by token group month by month as stacked bars: ${shares.map((share) => `${share.name} ${Math.round((share.trades / dna.total) * 100)} percent`).join(', ')}.`
   return (
@@ -123,8 +208,11 @@ export function Dna({ dna }: { dna: DnaData }) {
       </View>
       <SerifLine text={dna.mixed ? 'no clear favorite' : words.serif} size={44 * scale} style={{ marginTop: 22, maxWidth: 220 * scale }} />
       <WarmLine text={dna.mixed ? 'Why pick just one?' : words.warm} style={{ maxWidth: 222 * scale }} />
-      <View accessible accessibilityRole="image" accessibilityLabel={label} style={{ marginTop: 'auto' }}>
-        <MonthBars dna={dna} width={width} />
+      {/* A tap anywhere outside the chart lets the picked block go. */}
+      {picked ? <Pressable accessible={false} onPress={() => setPicked(null)} style={StyleSheet.absoluteFill} /> : null}
+      <View accessibilityLabel={label} style={{ marginTop: 'auto' }}>
+        {picked ? <TokensBubble dna={dna} pick={picked} width={width} /> : null}
+        <MonthBars dna={dna} width={width} picked={picked} onPick={setPicked} />
         <Fade delay={900} style={styles.legend}>
           {shares.map((share, index) => (
             <View key={share.name} style={styles.legendItem}>
@@ -146,4 +234,14 @@ const styles = StyleSheet.create({
   legendItem: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   swatch: { width: 10, height: 10, borderRadius: 3 },
   legendText: { fontFamily: fonts.regular, fontSize: 12, lineHeight: 16, color: colors.milk },
+  bubble: { position: 'absolute', bottom: '100%', marginBottom: 12, paddingHorizontal: 12, paddingTop: 10, paddingBottom: 8, borderRadius: 14, backgroundColor: colors.milk, boxShadow: '0 12px 28px rgba(0,0,0,0.45)' },
+  tip: { position: 'absolute', bottom: -5, width: 12, height: 12, borderRadius: 2, backgroundColor: colors.milk, transform: [{ rotate: '45deg' }] },
+  bubbleHead: { flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: 4 },
+  bubbleGroup: { flex: 1, fontFamily: fonts.bold, fontSize: 12, lineHeight: 16, color: colors.ink },
+  bubbleMonth: { fontFamily: fonts.bold, fontSize: 10, lineHeight: 16, letterSpacing: 0.8, textTransform: 'uppercase', color: 'rgba(22,19,29,0.55)' },
+  bubbleRow: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 4 },
+  bubbleLetter: { fontFamily: fonts.black, fontSize: 10, color: colors.milk },
+  bubbleSymbol: { flex: 1, fontFamily: fonts.black, fontSize: 15, lineHeight: 19, letterSpacing: -0.3, color: colors.ink },
+  bubbleTrades: { fontFamily: fonts.regular, fontSize: 11, lineHeight: 15, color: 'rgba(22,19,29,0.6)' },
+  bubbleEmpty: { paddingVertical: 4, fontFamily: fonts.regular, fontSize: 12, lineHeight: 16, color: 'rgba(22,19,29,0.6)' },
 })
