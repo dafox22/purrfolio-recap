@@ -291,7 +291,7 @@ Share:
 - **The record: a tap in two steps** (Foxy, 10 Dec). A tap on the tucked record only brings the pill out; the music is muted only by a tap while the pill is out. Checked on the Seeker with the player state after each tap, playing and muted.
 - **The Solana song starts on the ready line** (Foxy, 10 Dec). The loading screen asks for the song as soon as "Sniffed through everything. It's ready." shows; the elevator track fades out in 0.3 s. Leaving the recap still fades in 1 s.
 - **Loading takes at least 5.75 s** (Foxy, 10 Dec). Also when the recap is already there, the ready line comes after 5.75 s at the earliest (before: 4.8 s, one loop of Mittens). Then the ready line (1.5 s) and the lift (0.5 s) as before.
-- **The pill of the Solana song waits 1.3 s** (Foxy, 10 Dec). The song starts on the ready line, its name slides out 1.3 s later. The elevator track still shows its name at once. The wait is a field of the track in `mobile/features/music/tracks.ts`.
+- **The pill of the Solana song waits 0.35 s** (Foxy, 10 Dec; first 1.3 s, which was too long). The song starts on the ready line, its name slides out 0.35 s later. The elevator track still shows its name at once. The wait is a field of the track in `mobile/features/music/tracks.ts`.
 
 ## Waiting on Foxy
 
