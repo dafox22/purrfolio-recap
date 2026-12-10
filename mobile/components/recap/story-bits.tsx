@@ -10,23 +10,41 @@ import { colors, easeOut, fonts } from '@/constants/theme'
 const ROOMY = 1.3
 const LEADING = 0.8
 
-// Counts from 0 up to the target, fast at first and slowing down (1.1 s on the boards).
-export function useCountUp(target: number, ms = 1100) {
+// The giant number of a part starts to rise this long after the part is built (the wait of the
+// part, then the wait of the rise).
+const NUMBER_SHOWS_MS = 300
+
+// Counts from 0 up to the target, fast at first and slowing down (1.1 s on the boards). It
+// starts after `wait`, when its number comes into view: started with the part, most of the
+// count ran before anything showed and only its end was seen.
+export function useCountUp(target: number, ms = 1100, wait = NUMBER_SHOWS_MS) {
   const still = useReducedMotion()
   const [shown, setShown] = useState(still ? target : 0)
   useEffect(() => {
     if (still) return
     let frame = 0
-    const started = Date.now()
+    let started = 0
     const tick = () => {
       const share = Math.min(1, (Date.now() - started) / ms)
       setShown(Math.round(target * (1 - Math.pow(1 - share, 3))))
       if (share < 1) frame = requestAnimationFrame(tick)
     }
-    frame = requestAnimationFrame(tick)
-    return () => cancelAnimationFrame(frame)
-  }, [ms, still, target])
+    const timer = setTimeout(() => {
+      started = Date.now()
+      frame = requestAnimationFrame(tick)
+    }, wait)
+    return () => {
+      clearTimeout(timer)
+      cancelAnimationFrame(frame)
+    }
+  }, [ms, still, target, wait])
   return still ? target : shown
+}
+
+const DIGITS = '0123456789'.split('')
+// How wide a number is at the full size, from the widths of its digits.
+function widthOf(text: string, digits: number[]) {
+  return text.split('').reduce((sum, letter) => sum + (digits[Number(letter)] ?? 0), 0)
 }
 
 interface BigTextProps {
@@ -45,22 +63,44 @@ interface BigTextProps {
 
 // The one giant word or number of a story screen, on one row.
 export function BigText({ text, fitText, tail, tailRatio = 0.5, size, width, color = colors.milk, label }: BigTextProps) {
-  const [fit, setFit] = useState<number | null>(null)
-  const shown = fit ?? size
+  // The width of the widest text at the full size.
+  const [measured, setMeasured] = useState<number | null>(null)
+  // The width of each digit at the full size, for a number that counts up.
+  const [digits, setDigits] = useState<number[] | null>(null)
+  const shown = measured === null ? size : Math.floor(size * Math.min(1, width / measured))
   const font = { fontFamily: fonts.black, includeFontPadding: false, color }
+  // The size is settled for the end of the count. A number on the way can be wider than the end
+  // (340 is wider than 341): it is pressed together for that moment, so it does not run off the
+  // screen and the end keeps its size.
+  let squeeze = 1
+  if (fitText !== undefined && text !== fitText && measured !== null && digits) {
+    const wide = ((measured + widthOf(text, digits) - widthOf(fitText, digits)) * shown) / size
+    if (wide > width) squeeze = width / wide
+  }
   return (
     <View accessible accessibilityRole="header" accessibilityLabel={label ?? `${text}${tail ?? ''}`}>
       {/* Measured once at full size on a row that never wraps. */}
       <Text
         style={[font, styles.measure, { fontSize: size, letterSpacing: size * -0.06, lineHeight: size * ROOMY }]}
         onTextLayout={(event) => {
-          const measured = event.nativeEvent.lines[0]?.width
-          if (measured) setFit(Math.floor(size * Math.min(1, width / measured)))
+          const line = event.nativeEvent.lines[0]?.width
+          if (line) setMeasured(line)
         }}
       >
         {fitText ?? text}
         {tail ? <Text style={{ fontSize: size * tailRatio, letterSpacing: size * tailRatio * -0.06 }}>{tail}</Text> : null}
       </Text>
+      {fitText !== undefined ? (
+        <Text
+          style={[font, styles.measure, { fontSize: size, letterSpacing: size * -0.06, lineHeight: size * ROOMY }]}
+          onTextLayout={(event) => {
+            const lines = event.nativeEvent.lines
+            if (lines.length === DIGITS.length) setDigits(lines.map((line) => line.width))
+          }}
+        >
+          {DIGITS.join('\n')}
+        </Text>
+      ) : null}
       {/* Android cuts glyphs at a tight line box, so the line is roomy and pulled in by margins. */}
       <Text
         numberOfLines={1}
@@ -72,8 +112,9 @@ export function BigText({ text, fitText, tail, tailRatio = 0.5, size, width, col
             letterSpacing: shown * -0.06,
             lineHeight: shown * ROOMY,
             marginVertical: (shown * (LEADING - ROOMY)) / 2,
-            opacity: fit === null ? 0 : 1,
+            opacity: measured === null ? 0 : 1,
           },
+          squeeze < 1 && { transformOrigin: 'left center', transform: [{ scaleX: squeeze }] },
         ]}
       >
         {text}

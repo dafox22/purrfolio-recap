@@ -32,8 +32,9 @@ function DateDisc({ first, size }: { first: FirstTradeData; size: number }) {
   const still = useReducedMotion()
   const start = Date.UTC(YEAR, 0, 1)
   const minutes = Math.max(0, Math.round((Date.UTC(YEAR, first.month, first.day, first.hour, first.minute) - start) / MINUTE_MS))
-  // The disc rolls like a clock from 1 January 00:00 to the moment of the trade.
-  const at = new Date(start + useCountUp(minutes) * MINUTE_MS)
+  // The disc rolls like a clock from 1 January 00:00 to the moment of the trade. It pops in at
+  // 0.75 s: the clock starts with it.
+  const at = new Date(start + useCountUp(minutes, 1100, 750) * MINUTE_MS)
   return (
     <Animated.View
       accessible

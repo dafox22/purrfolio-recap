@@ -21,7 +21,8 @@ const growFrames = { from: { transform: [{ scaleX: 0 }] }, to: { transform: [{ s
 
 function TradesDisc({ trades, size }: { trades: number; size: number }) {
   const still = useReducedMotion()
-  const shown = useCountUp(trades)
+  // The disc pops in at 0.75 s: the count starts with it.
+  const shown = useCountUp(trades, 1100, 750)
   return (
     <Animated.View
       accessible
