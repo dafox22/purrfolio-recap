@@ -6,7 +6,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import Svg, { Circle, Path } from 'react-native-svg'
 import { useScale } from '@/components/recap/screen'
 import { colors, fonts } from '@/constants/theme'
-import { setScene, tapRecord, toggleMute, useMusic } from '@/features/music/music'
+import { setScene, tapRecord, toggleMute, tuckPill, useMusic } from '@/features/music/music'
 import { TRACKS, trackOf } from '@/features/music/tracks'
 
 // The music indicator (boards C70_music_load and C71_music_story): a small record at the top
@@ -85,8 +85,12 @@ export function MusicRecord() {
   const still = useReducedMotion()
   const music = useMusic()
 
-  // The screen on show says which track it wants.
-  useEffect(() => setScene(trackOf(pathname)), [pathname])
+  // The screen on show says which track it wants. A pill that is out goes in with the old
+  // screen, so it does not lie over the first words of the new one.
+  useEffect(() => {
+    tuckPill()
+    setScene(trackOf(pathname))
+  }, [pathname])
 
   // No record on a silent screen, and none for a track without a file.
   if (music.scene === null || music.track === null) return null
