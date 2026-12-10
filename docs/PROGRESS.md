@@ -268,6 +268,7 @@ Share:
 - **Are airdropped spam tokens counted? No.** Checked on Foxy's wallets with $SWAG and $DMC: both were real swaps signed by the wallet (a buy and a sell each). The story is built from swaps only (Coingecko's wallet trades), a token that was only received never shows up.
 - **5 Crypto age: a token is never younger than its first trade.** The launch date is the age of the oldest of the token's top pools today. A token bought in May 2026 whose pools of today were opened in October 2026 was dated October. Now the earlier of the two counts: the oldest pool or the wallet's first trade of the token.
 - **6 DNA: the note "Counted by trades, not by money" is gone** (Foxy, 10 Dec). The corner says only "Powered by Coingecko". The warm line of the mixed case is "Why pick just one?" now (was "You taste everything once.").
+- **6 DNA: a tap on a block of the chart shows its tokens** (Foxy, 10 Dec). A bubble over the month names the group, the month and the three most traded tokens of that block with their logo and their trades in that month. The grey block shows the top three of everything outside the shown groups. A tap on the same block or anywhere outside the chart closes it. No hit area help for small blocks (Foxy: the user has to hit it). No extra Coingecko calls: the server already knows the token, the month and the group of every trade. Story version 8. The bubble is not part of any share image.
 
 ## Waiting on Foxy
 
