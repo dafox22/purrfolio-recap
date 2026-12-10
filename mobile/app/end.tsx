@@ -297,9 +297,10 @@ export default function EndRoute() {
     setPreviewed(preview)
     setSlide(preview === 'sealed' || preview === 'unsealed' ? 'promise' : 'goal')
   }
-  // The goal that was set before is picked again when the screen opens. The first time nothing
-  // is picked: the choice is the user's.
-  const choice = picked ?? goal?.id ?? null
+  // Nothing is picked when the screen opens, also when a goal was set before (Foxy, 10 Dec):
+  // a seal is for good, so the choice is made by a tap every time. Words typed under "Other"
+  // before are kept in its field.
+  const choice = picked
   const own = typed ?? goal?.own ?? ''
   const text = choice ? goalText({ id: choice, own }) : null
   const sealView: SealView = previewing
