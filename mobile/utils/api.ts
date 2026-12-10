@@ -125,6 +125,8 @@ export type DnaGroup = 'cats' | 'memes' | 'depin' | 'ai' | 'rwa' | 'gaming' | 'i
 export interface JobState {
   jobId: string
   status: JobStatus
+  // For a job that is not finished: how many recaps are in line before it. Left out when the server does not know.
+  ahead?: number
   wallets: number
   // With status bot: the wallet that hit the cap.
   botWallet?: string

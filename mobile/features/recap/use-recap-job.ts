@@ -5,13 +5,14 @@ import { api, ApiError, JobStatus } from '@/utils/api'
 
 // Follows the recap job on the server (build notes, section 16).
 // - a failed request shows the error hint and is tried again after 2 s, 5 s and 15 s
-// - after 30 s, or after the three retries failed, the screen turns to the slow state
+// - after 15 s (Foxy, 10 Dec; 30 s before), or after the three retries failed, the screen turns to the slow state
+// - every answer about a job that is not finished carries its place in line, when the server knows it
 // - the job keeps running on the server either way
 
 // Foxy, 9 Dec: poll every 2 s while loading and stop when the job is done (keeps server usage low).
 const POLL_MS = 2000
 const RETRY_MS = [2000, 5000, 15000]
-const SLOW_AFTER_MS = 30_000
+const SLOW_AFTER_MS = 15_000
 
 export type Outcome = Extract<JobStatus, 'ready' | 'not_enough_data' | 'bot'>
 
@@ -19,6 +20,10 @@ export interface RecapJobView {
   slow: boolean
   retrying: boolean
   outcome: Outcome | null
+  // How many recaps are in line before this one, from the last answer of the server. 0: it is
+  // this one's turn. Null: not known (no answer yet, the last request failed, or a server that
+  // does not say it). The screen then shows no place.
+  ahead: number | null
   // With the outcome bot: the wallet that trades like a bot.
   botWallet: string | null
   // True when the session was refused: the user has to sign in again.
@@ -26,7 +31,7 @@ export interface RecapJobView {
 }
 
 export function useRecapJob(token: string | null, wallets: string[], enabled: boolean): RecapJobView {
-  const [view, setView] = useState<RecapJobView>({ slow: false, retrying: false, outcome: null, botWallet: null, signedOut: false })
+  const [view, setView] = useState<RecapJobView>({ slow: false, retrying: false, outcome: null, ahead: null, botWallet: null, signedOut: false })
   // The wallet list as one string, so the effect below restarts only when the set really changes.
   const walletsKey = wallets.join(',')
   const queryClient = useQueryClient()
@@ -44,6 +49,8 @@ export function useRecapJob(token: string | null, wallets: string[], enabled: bo
     const slowTimer = setTimeout(() => patch({ slow: true }), SLOW_AFTER_MS)
 
     function failed() {
+      // The place is as old as the last answer: without an answer it is not known.
+      patch({ ahead: null })
       if (failures < RETRY_MS.length) {
         patch({ retrying: true })
         later(RETRY_MS[failures])
@@ -74,7 +81,7 @@ export function useRecapJob(token: string | null, wallets: string[], enabled: bo
           patch({ retrying: false, outcome: job.status, botWallet: job.botWallet ?? null })
           return
         }
-        patch({ retrying: false })
+        patch({ retrying: false, ahead: typeof job.ahead === 'number' && job.ahead >= 0 ? Math.floor(job.ahead) : null })
         later(POLL_MS)
       } catch (error) {
         if (!alive) return
