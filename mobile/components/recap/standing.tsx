@@ -24,6 +24,10 @@ const COUNT_MS = 450
 // Columns to try, from the 12 of the board. More picks get smaller dots.
 const GRIDS = [12, 16, 20, 24, 30, 36, 48]
 const MAX_HEIGHT = 170
+// The most dots that fit: 48 columns of 23. With more picks one dot stands for several tokens.
+const MAX_DOTS = 48 * 23
+// From this many dots on the gone ones blink as one layer, not each on its own.
+const MANY_DOTS = 300
 
 const blinkFrames = {
   '0%': { opacity: 1, transform: [{ scale: 1 }] },
@@ -34,6 +38,7 @@ const blinkFrames = {
   '72%': { opacity: 1, transform: [{ scale: 1 }] },
   '100%': { opacity: 0, transform: [{ scale: 0.4 }] },
 }
+const blinkTogetherFrames = { '0%': { opacity: 1 }, '14%': { opacity: 0.1 }, '28%': { opacity: 1 }, '42%': { opacity: 0.1 }, '56%': { opacity: 1 }, '72%': { opacity: 1 }, '100%': { opacity: 0 } }
 
 function warmLine(share: number): string {
   if (share >= 0.6) return 'You pick survivors.'
@@ -111,15 +116,26 @@ function TokenBubble({ token, center, bottom, width }: { token: Token; center: n
 function Dots({ data, width, picked, onPick }: { data: StandingData; width: number; picked: number | null; onPick: (index: number | null) => void }) {
   const still = useReducedMotion()
   const unit = width / CONTENT_WIDTH
-  const grid = gridFor(data.picks)
-  const dot = grid.dot * unit
   const gone = data.picks - data.alive
+  // How many tokens one dot stands for. The numbers on the screen stay the real ones.
+  const per = Math.ceil(data.picks / MAX_DOTS)
+  const count = Math.ceil(data.picks / per)
+  let aliveDots = per === 1 ? data.alive : Math.round(data.alive / per)
+  if (per > 1) {
+    // Some alive and some gone always show as at least one dot each.
+    if (data.alive > 0) aliveDots = Math.max(1, aliveDots)
+    if (gone > 0) aliveDots = Math.min(count - 1, aliveDots)
+  }
+  const many = count > MANY_DOTS
+  const grid = gridFor(count)
+  const dot = grid.dot * unit
   const shownGone = useLateCount(gone)
   const height = ((grid.rows - 1) * grid.step + grid.dot) * unit
   const border = Math.max(1, dot * 0.1)
   // The room around a dot that still counts as a touch on it.
   const slop = Math.max(0, (grid.step * unit - dot) / 2)
-  const tokens = data.tokens && data.tokens.length === data.picks ? data.tokens : null
+  // A dot names its token only while one dot is one token.
+  const tokens = per === 1 && data.tokens && data.tokens.length === data.picks ? data.tokens : null
   const leftOf = (index: number) => (index % grid.columns) * ((width - dot) / (grid.columns - 1))
   const topOf = (index: number) => Math.floor(index / grid.columns) * grid.step * unit
   const token = tokens && picked !== null ? tokens[picked] : null
@@ -130,12 +146,12 @@ function Dots({ data, width, picked, onPick }: { data: StandingData; width: numb
         <Text style={[styles.label, { color: colors.quiet }]}>Gone</Text>
       </View>
       <Fade delay={550} style={{ height, marginTop: 12 }}>
-        {Array.from({ length: data.picks }, (_, index) => {
+        {Array.from({ length: count }, (_, index) => {
           const place = { position: 'absolute' as const, left: leftOf(index), top: topOf(index), width: dot, height: dot, borderRadius: dot / 2 }
           const mine = picked === index
           // The other dots step back while one is picked.
           const shade = picked !== null && !mine ? { opacity: 0.4 } : null
-          const alive = index < data.alive
+          const alive = index < aliveDots
           return (
             <Pressable
               key={index}
@@ -146,7 +162,7 @@ function Dots({ data, width, picked, onPick }: { data: StandingData; width: numb
               onPress={() => onPick(mine ? null : index)}
               style={[place, alive ? { backgroundColor: colors.gold } : { borderWidth: border, borderColor: mine ? colors.milk : 'rgba(255,248,231,0.45)' }, shade]}
             >
-              {alive || still ? null : (
+              {alive || still || many ? null : (
                 <Animated.View
                   pointerEvents="none"
                   style={{
@@ -168,9 +184,22 @@ function Dots({ data, width, picked, onPick }: { data: StandingData; width: numb
             </Pressable>
           )
         })}
+        {many && !still && aliveDots < count ? (
+          <Animated.View
+            pointerEvents="none"
+            style={[StyleSheet.absoluteFill, { animationName: blinkTogetherFrames, animationDuration: `${BLINK_MS}ms`, animationDelay: `${BLINK_AT}ms`, animationTimingFunction: 'linear', animationFillMode: 'both' }]}
+          >
+            {Array.from({ length: count - aliveDots }, (_, index) => (
+              <View key={index} style={{ position: 'absolute', left: leftOf(aliveDots + index), top: topOf(aliveDots + index), width: dot, height: dot, borderRadius: dot / 2, backgroundColor: colors.gold }} />
+            ))}
+          </Animated.View>
+        ) : null}
         {token && picked !== null ? <TokenBubble key={picked} token={token} center={leftOf(picked) + dot / 2} bottom={height - topOf(picked) + 12} width={width} /> : null}
       </Fade>
-      <Text style={styles.gone}>{gone > 0 ? shownGone : ' '}</Text>
+      <View style={styles.under}>
+        <Text style={[styles.gone, { flex: 1 }]}>{per > 1 ? `One dot is ${per} tokens` : ' '}</Text>
+        <Text style={styles.gone}>{gone > 0 ? shownGone : ' '}</Text>
+      </View>
     </View>
   )
 }
@@ -180,6 +209,9 @@ export function Standing({ standing }: { standing: StandingData }) {
   const width = CONTENT_WIDTH * scale
   const shown = useCountUp(standing.alive)
   const [picked, setPicked] = useState<number | null>(null)
+  // A number of three digits fills the row: the disc then sits under it, beside the words (like
+  // on the longest hold), not over its last digit.
+  const wide = standing.alive >= 100
   return (
     <>
       <Voice text={voiceLine(standing)} size={31} delay={100} style={{ marginTop: 34 }} />
@@ -187,7 +219,7 @@ export function Standing({ standing }: { standing: StandingData }) {
         <Rise delay={250} style={{ marginLeft: -8 }}>
           <BigText text={String(shown)} fitText={String(standing.alive)} label={`${standing.alive} of ${standing.picks} picks still trade today`} size={236 * scale} width={width + 8} />
         </Rise>
-        <View style={{ position: 'absolute', right: 4, top: 84 * scale }}>
+        <View style={{ position: 'absolute', right: 4, top: (wide ? 170 : 84) * scale }}>
           <Disc size={124 * scale} label={`out of ${standing.picks} picks`}>
             <DiscLabel text="out of" />
             <Text numberOfLines={1} adjustsFontSizeToFit style={[styles.picks, { fontSize: 46 * scale, lineHeight: 48 * scale, maxWidth: 104 * scale }]}>
@@ -197,7 +229,7 @@ export function Standing({ standing }: { standing: StandingData }) {
           </Disc>
         </View>
       </View>
-      <SerifLine text={standing.alive === 1 ? 'still trades today' : 'still trade today'} size={44 * scale} style={{ marginTop: 22 }} />
+      <SerifLine text={standing.alive === 1 ? 'still trades today' : 'still trade today'} size={44 * scale} style={{ marginTop: 22, maxWidth: wide ? width - 132 * scale : undefined }} />
       <WarmLine text={warmLine(standing.alive / standing.picks)} />
       {/* A tap anywhere outside the dots lets the picked one go. */}
       {picked !== null ? <Pressable accessible={false} onPress={() => setPicked(null)} style={StyleSheet.absoluteFill} /> : null}
@@ -219,5 +251,6 @@ const styles = StyleSheet.create({
   bubbleLetter: { fontFamily: fonts.black, fontSize: 14, color: colors.milk },
   bubbleSymbol: { fontFamily: fonts.black, fontSize: 17, lineHeight: 21, letterSpacing: -0.4, color: colors.ink },
   bubbleName: { fontFamily: fonts.regular, fontSize: 11, lineHeight: 15, color: 'rgba(22,19,29,0.6)' },
-  gone: { marginTop: 8, textAlign: 'right', fontFamily: fonts.regular, fontSize: 12, lineHeight: 16, color: colors.quiet },
+  under: { marginTop: 8, flexDirection: 'row', justifyContent: 'space-between', gap: 12 },
+  gone: { fontFamily: fonts.regular, fontSize: 12, lineHeight: 16, color: colors.quiet },
 })
