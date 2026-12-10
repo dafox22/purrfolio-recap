@@ -330,7 +330,9 @@ test('with categories and holders the story has a DNA and "You were early"', asy
   // Bought in the first days of January at about 400 holders, 5,000 today.
   assert.equal(job.story?.early?.times, 12)
   assert.deepEqual([job.story?.early?.from, job.story?.early?.to], [400, 5000])
-  assert.deepEqual(job.story?.standing, { picks: 5, alive: 5 })
+  assert.deepEqual([job.story?.standing?.picks, job.story?.standing?.alive], [5, 5])
+  assert.equal(job.story?.standing?.tokens.length, 5)
+  assert.ok(job.story?.standing?.tokens.every((token) => token.alive && token.symbol))
   // Five token infos and five holder charts on top of the trades and the token facts.
   assert.equal(job.calls, yearWindows(2026, NOW).length + TOKEN_CALLS + 10)
   assert.equal(lines.some((line) => line.includes('not loaded')), false)

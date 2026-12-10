@@ -197,6 +197,7 @@ export class RecapJobs {
       now: Math.floor(this.now() / 1000),
       launchOf: (token) => facts.get(token)?.poolCreatedAt ?? null,
       imageOf: (token) => facts.get(token)?.imageUrl ?? null,
+      nameOf: (token) => facts.get(token)?.name ?? null,
       ...taste,
     })
   }

@@ -88,7 +88,8 @@ export interface Story {
   // The launch years of the traded tokens: the rounded average, the oldest and the youngest.
   age: { year: number; tokens: number; oldest: { symbol: string; year: number; image?: string | null }; youngest: { symbol: string; year: number; image?: string | null } } | null
   // The tokens bought this year, and how many of them still trade.
-  standing: { picks: number; alive: number } | null
+  // `tokens`: one entry per pick, the ones that still trade first.
+  standing: { picks: number; alive: number; tokens?: { symbol: string | null; name: string | null; image: string | null; alive: boolean }[] } | null
   // The groups of tokens the trades went to: the three biggest, the trades of everything else,
   // the same per month (the groups in order, then the rest), and the eras of the year.
   dna: {

@@ -16,7 +16,7 @@ import { SOL_MINTS } from './tokens.ts'
 
 // Raised whenever the story gains or changes a field, so a stored recap of an older shape is
 // computed again instead of being shown with holes.
-export const STORY_VERSION = 11
+export const STORY_VERSION = 12
 
 export interface FirstTrade {
   // The ticker without the "$". The app adds it.
@@ -118,7 +118,19 @@ export interface Age {
 export interface Standing {
   picks: number
   alive: number
+  // One entry per pick, for its dot: the ones that still trade first, each part in the order of
+  // the first buy. `symbol` is null for a token Coingecko has no ticker for.
+  tokens: StandingToken[]
 }
+
+export interface StandingToken {
+  symbol: string | null
+  name: string | null
+  image: string | null
+  alive: boolean
+}
+
+const MAX_NAME_LENGTH = 40
 
 // Screen 9: the type of the wallets, the title of the year card (build notes, section 15).
 export type TypeName = 'diamond' | 'scout' | 'survivor' | 'hopper' | 'night' | 'zoomies' | 'loaf'
@@ -191,6 +203,8 @@ export interface StoryInput {
   launchOf: (token: string) => number | null
   // The logo of a token on Coingecko's image servers.
   imageOf?: (token: string) => string | null
+  // The full name of a token on Coingecko, like "Jupiter".
+  nameOf?: (token: string) => string | null
   // The DNA group of a token. Without it the story has no DNA.
   groupOf?: (token: string) => DnaResult
   // Holders of a token today and over time. Without it the story has no "You were early".
@@ -492,7 +506,13 @@ function age(input: StoryInput): Age | null {
 function standing(input: StoryInput): Standing | null {
   const picks = tradedTokens(input, 'bought')
   if (picks.length < MIN_PICKS) return null
-  return { picks: picks.length, alive: picks.filter((token) => input.aliveOf(token)).length }
+  const tokens = picks.map((token): StandingToken => {
+    const name = (input.nameOf?.(token) ?? '').trim().slice(0, MAX_NAME_LENGTH).trim()
+    return { symbol: cleanSymbol(input.symbolOf(token)), name: name.length > 0 ? name : null, image: input.imageOf?.(token) ?? null, alive: input.aliveOf(token) }
+  })
+  // The sort is stable: inside each part the order of the first buy stays.
+  tokens.sort((a, b) => Number(b.alive) - Number(a.alive))
+  return { picks: picks.length, alive: tokens.filter((token) => token.alive).length, tokens }
 }
 
 // Screen 6: every trade of a token this year, with the token's group.

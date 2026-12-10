@@ -30,6 +30,7 @@ const base = (decisions: Decision[], timeZone = 'UTC', moods = {}) => ({
   aliveOf: (token: string) => !dead.has(token),
   launchOf: (token: string) => launches[token] ?? null,
   imageOf: (token: string) => images[token] ?? null,
+  nameOf: (token: string) => (token === 'jup' ? ' Jupiter ' : null),
 })
 const story = (decisions: Decision[], timeZone = 'UTC', moods = {}) => buildStory(base(decisions, timeZone, moods))
 // A trade with token amounts, for the holds.
@@ -235,7 +236,12 @@ test('still standing: the tokens bought this year that still trade', () => {
   const decisions = [buy('jup', 1), buy('wif', 2), buy('bonk', 3), buy('rug', 4), buy('nameless', 5), buy('jup', 6), decision('sell', at(0, 7), [['old', 50]], [[WSOL, 50]])]
   dead.add('rug')
   dead.add('nameless')
-  assert.deepEqual(story(decisions).standing, { picks: 5, alive: 3 })
+  const standing = story(decisions).standing!
+  assert.deepEqual([standing.picks, standing.alive], [5, 3])
+  // One entry per dot: the ones that still trade first, in the order of the first buy. A token
+  // without a ticker has no name to show.
+  assert.deepEqual(standing.tokens.map((token) => [token.symbol, token.alive]), [['JUP', true], ['WIF', true], ['Bonk', true], ['RUG', false], [null, false]])
+  assert.deepEqual(standing.tokens[0], { symbol: 'JUP', name: 'Jupiter', image: null, alive: true })
   assert.equal(story(decisions.slice(0, 4)).standing, null)
   dead.clear()
 })

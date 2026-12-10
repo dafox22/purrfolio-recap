@@ -1,16 +1,19 @@
 import { useEffect, useState } from 'react'
-import { StyleSheet, Text, View } from 'react-native'
+import { Pressable, StyleSheet, Text, View } from 'react-native'
 import Animated, { useReducedMotion } from 'react-native-reanimated'
 import { Fade, Rise, Voice } from '@/components/recap/motion'
 import { useScale } from '@/components/recap/screen'
 import { BigText, Disc, DiscLabel, SerifLine, useCountUp, WarmLine } from '@/components/recap/story-bits'
-import { colors, DESIGN_WIDTH, fonts } from '@/constants/theme'
+import { TokenLogo } from '@/components/recap/token-logo'
+import { colors, DESIGN_WIDTH, easeOut, fonts } from '@/constants/theme'
 import type { Story } from '@/utils/api'
 
 // Story screen 8 (board F02_Standing): how many of the tokens bought this year still trade. One
 // dot per token. They all start gold, then the dead ones blink twice together and go out.
+// A tap on a dot names its token.
 
 type StandingData = NonNullable<Story['standing']>
+type Token = NonNullable<StandingData['tokens']>[number]
 
 const CONTENT_WIDTH = DESIGN_WIDTH - 48
 // The dots fill in, stay full for a moment, then the dead ones blink and fade (1 s in all).
@@ -74,7 +77,38 @@ function useLateCount(target: number) {
   return still ? target : shown
 }
 
-function Dots({ data, width }: { data: StandingData; width: number }) {
+const popFrames = { from: { opacity: 0, transform: [{ translateY: 6 }, { scale: 0.96 }] }, to: { opacity: 1, transform: [{ translateY: 0 }, { scale: 1 }] } }
+const BUBBLE_WIDTH = 196
+
+// The bubble over the picked dot: does the token still trade, its logo, ticker and name.
+function TokenBubble({ token, center, bottom, width }: { token: Token; center: number; bottom: number; width: number }) {
+  const still = useReducedMotion()
+  const left = Math.min(Math.max(center - BUBBLE_WIDTH / 2, 0), width - BUBBLE_WIDTH)
+  return (
+    <Animated.View
+      pointerEvents="none"
+      accessibilityLiveRegion="polite"
+      style={[styles.bubble, { left, bottom, width: BUBBLE_WIDTH }, !still && { animationName: popFrames, animationDuration: '180ms', animationTimingFunction: easeOut, animationFillMode: 'both' }]}
+    >
+      <View style={[styles.tip, { left: Math.min(BUBBLE_WIDTH - 22, Math.max(10, center - left - 6)) }]} />
+      <Text style={[styles.bubbleState, !token.alive && { color: 'rgba(22,19,29,0.55)' }]}>{token.alive ? 'Still trading' : 'Gone'}</Text>
+      <View style={styles.bubbleRow}>
+        <TokenLogo symbol={token.symbol ?? '?'} image={token.image} size={34} backgroundColor={colors.ink} letterStyle={styles.bubbleLetter} />
+        <View style={{ flex: 1 }}>
+          <Text numberOfLines={1} style={styles.bubbleSymbol}>
+            {token.symbol ? `$${token.symbol}` : 'Unknown token'}
+          </Text>
+          <Text numberOfLines={1} style={styles.bubbleName}>
+            {token.symbol ? (token.name ?? ' ') : 'Coingecko has no name for it'}
+          </Text>
+        </View>
+      </View>
+    </Animated.View>
+  )
+}
+
+// One dot per pick. A tap on a dot names its token, a tap on it again lets it go.
+function Dots({ data, width, picked, onPick }: { data: StandingData; width: number; picked: number | null; onPick: (index: number | null) => void }) {
   const still = useReducedMotion()
   const unit = width / CONTENT_WIDTH
   const grid = gridFor(data.picks)
@@ -83,26 +117,38 @@ function Dots({ data, width }: { data: StandingData; width: number }) {
   const shownGone = useLateCount(gone)
   const height = ((grid.rows - 1) * grid.step + grid.dot) * unit
   const border = Math.max(1, dot * 0.1)
+  // The room around a dot that still counts as a touch on it.
+  const slop = Math.max(0, (grid.step * unit - dot) / 2)
+  const tokens = data.tokens && data.tokens.length === data.picks ? data.tokens : null
+  const leftOf = (index: number) => (index % grid.columns) * ((width - dot) / (grid.columns - 1))
+  const topOf = (index: number) => Math.floor(index / grid.columns) * grid.step * unit
+  const token = tokens && picked !== null ? tokens[picked] : null
   return (
-    <View
-      accessible
-      accessibilityRole="image"
-      accessibilityLabel={`${data.picks} dots for the ${data.picks} tokens you picked. ${data.alive} still trade today, ${gone} are gone.`}
-    >
+    <View accessibilityLabel={`${data.picks} dots for the ${data.picks} tokens you picked. ${data.alive} still trade today, ${gone} are gone.`}>
       <View style={styles.labels}>
         <Text style={[styles.label, { color: colors.gold }]}>Still trading</Text>
         <Text style={[styles.label, { color: colors.quiet }]}>Gone</Text>
       </View>
       <Fade delay={550} style={{ height, marginTop: 12 }}>
         {Array.from({ length: data.picks }, (_, index) => {
-          const left = (index % grid.columns) * ((width - dot) / (grid.columns - 1))
-          const top = Math.floor(index / grid.columns) * grid.step * unit
-          const place = { position: 'absolute' as const, left, top, width: dot, height: dot, borderRadius: dot / 2 }
-          if (index < data.alive) return <View key={index} style={[place, { backgroundColor: colors.gold }]} />
+          const place = { position: 'absolute' as const, left: leftOf(index), top: topOf(index), width: dot, height: dot, borderRadius: dot / 2 }
+          const mine = picked === index
+          // The other dots step back while one is picked.
+          const shade = picked !== null && !mine ? { opacity: 0.4 } : null
+          const alive = index < data.alive
           return (
-            <View key={index} style={[place, { borderWidth: border, borderColor: 'rgba(255,248,231,0.45)' }]}>
-              {still ? null : (
+            <Pressable
+              key={index}
+              disabled={!tokens}
+              accessibilityRole="button"
+              accessibilityLabel={tokens ? `${tokens[index].symbol ? `$${tokens[index].symbol}` : 'Unknown token'}, ${alive ? 'still trading' : 'gone'}` : undefined}
+              hitSlop={slop}
+              onPress={() => onPick(mine ? null : index)}
+              style={[place, alive ? { backgroundColor: colors.gold } : { borderWidth: border, borderColor: mine ? colors.milk : 'rgba(255,248,231,0.45)' }, shade]}
+            >
+              {alive || still ? null : (
                 <Animated.View
+                  pointerEvents="none"
                   style={{
                     position: 'absolute',
                     left: -border,
@@ -119,9 +165,10 @@ function Dots({ data, width }: { data: StandingData; width: number }) {
                   }}
                 />
               )}
-            </View>
+            </Pressable>
           )
         })}
+        {token && picked !== null ? <TokenBubble key={picked} token={token} center={leftOf(picked) + dot / 2} bottom={height - topOf(picked) + 12} width={width} /> : null}
       </Fade>
       <Text style={styles.gone}>{gone > 0 ? shownGone : ' '}</Text>
     </View>
@@ -132,6 +179,7 @@ export function Standing({ standing }: { standing: StandingData }) {
   const scale = useScale()
   const width = CONTENT_WIDTH * scale
   const shown = useCountUp(standing.alive)
+  const [picked, setPicked] = useState<number | null>(null)
   return (
     <>
       <Voice text={voiceLine(standing)} size={31} delay={100} style={{ marginTop: 34 }} />
@@ -151,8 +199,10 @@ export function Standing({ standing }: { standing: StandingData }) {
       </View>
       <SerifLine text={standing.alive === 1 ? 'still trades today' : 'still trade today'} size={44 * scale} style={{ marginTop: 22 }} />
       <WarmLine text={warmLine(standing.alive / standing.picks)} />
+      {/* A tap anywhere outside the dots lets the picked one go. */}
+      {picked !== null ? <Pressable accessible={false} onPress={() => setPicked(null)} style={StyleSheet.absoluteFill} /> : null}
       <View style={{ marginTop: 'auto' }}>
-        <Dots data={standing} width={width} />
+        <Dots data={standing} width={width} picked={picked} onPick={setPicked} />
       </View>
     </>
   )
@@ -162,5 +212,12 @@ const styles = StyleSheet.create({
   picks: { fontFamily: fonts.black, letterSpacing: -2.3, color: colors.ink, includeFontPadding: false, marginTop: 2 },
   labels: { flexDirection: 'row', justifyContent: 'space-between' },
   label: { fontFamily: fonts.bold, fontSize: 11, letterSpacing: 1.1, textTransform: 'uppercase' },
+  bubble: { position: 'absolute', paddingHorizontal: 12, paddingTop: 9, paddingBottom: 10, borderRadius: 14, backgroundColor: colors.milk, boxShadow: '0 12px 28px rgba(0,0,0,0.45)' },
+  tip: { position: 'absolute', bottom: -5, width: 12, height: 12, borderRadius: 2, backgroundColor: colors.milk, transform: [{ rotate: '45deg' }] },
+  bubbleState: { fontFamily: fonts.bold, fontSize: 10, lineHeight: 14, letterSpacing: 0.8, textTransform: 'uppercase', color: '#9A6B00' },
+  bubbleRow: { marginTop: 6, flexDirection: 'row', alignItems: 'center', gap: 10 },
+  bubbleLetter: { fontFamily: fonts.black, fontSize: 14, color: colors.milk },
+  bubbleSymbol: { fontFamily: fonts.black, fontSize: 17, lineHeight: 21, letterSpacing: -0.4, color: colors.ink },
+  bubbleName: { fontFamily: fonts.regular, fontSize: 11, lineHeight: 15, color: 'rgba(22,19,29,0.6)' },
   gone: { marginTop: 8, textAlign: 'right', fontFamily: fonts.regular, fontSize: 12, lineHeight: 16, color: colors.quiet },
 })
