@@ -366,13 +366,13 @@ Share:
   - `docs/legal/recap-web-prompt.md`: the terms, the privacy page and the page `/recap` for purrfolioapp.com, as one prompt for the AI that edits the website. See build notes, legal pages.
 
 - **Before the Recap website and the store (Foxy's list, 10 Dec, night). Nothing pushed, nothing live.**
-  - Opener: the line "By signing in you agree to the Terms. Privacy." with two links to the live pages (both answered 200 first); a signed in user sees "Terms. Privacy." Seen on the Seeker: the buttons did not move, both links open the right page in the browser.
+  - Opener: the line "By signing in you agree to the Terms and Privacy." with two links to the live pages (both answered 200 first); a signed in user sees "Terms and Privacy." The "and" is Foxy's wording. Seen on the Seeker: the buttons did not move, both links open the right page in the browser.
   - Goal screen: under the "Other" field, "Don't write anything personal. It stays public on Solana forever.", only where sealing is on. Seen on the Seeker with the keyboard up and down.
-  - `daily_cleanup`: the note of a sealed goal goes on 1 April two years after its recap year, the counter with it. Tested in a local Postgres, 16 checks. Not live until the function is run in Supabase.
-  - `docs/legal/recap-web-prompt.md`, privacy section 8, one sentence: the note and the counter "are kept until 31 March 2028 and removed in the first days of April 2028, or earlier if you ask" (the clean-up runs once a day, so "deleted on 31 March" would not be exact).
+  - `daily_cleanup`: the note of a sealed goal is kept to the end of the year after its recap year (2026: removed from 1 January 2028), the counter with it. Foxy picked the end of 2027 over the 1 April 2028 of his list. Tested in a local Postgres, 16 checks. Not live until the function is run in Supabase.
+  - `docs/legal/recap-web-prompt.md`, privacy section 8, one sentence: the note and the counter "are kept until 31 December 2027 and removed in the first days of January 2028, or earlier if you ask". The same words as on the live page.
   - `LICENSE` at the root (Apache 2.0, no copyright line yet) and a License section in the README.
   - Logs and backups of Vercel (Hobby) and Supabase (Free): build notes, section 18.
-  - Website: the three pages were already live when this list came. The live privacy page says the seal note is kept "until 31 December 2027"; this list says 31 March 2028. **The two do not match, Foxy decides which day holds.** The drafts with the other design (outside this repo) now carry PAGE 1, 2 and 3 word for word; their route patch no longer fits the website's code, because the website got its own Recap pages in the meantime.
+  - Website: the three pages were already live when this list came. Their words and this repo's legal file are the same again, checked block by block (74 and 78). The drafts with the other design (outside this repo) carry PAGE 1, 2 and 3 word for word; their route patch no longer fits the website's code, because the website got its own Recap pages in the meantime.
   - Details: build notes, section 18.
 
 ## Waiting on Foxy
@@ -389,7 +389,7 @@ Share:
 10. Still standing, what counts as "gone": today a token is gone when its pools hold under 1,000 USD or nobody traded it in the last 24 hours. A token with money in its pools and one quiet day is named "Gone" too. Keep the rule, or count a token as gone only when the money is gone?
 
 11. For "Seal it onchain" (build notes 8b), in this order: put the key of the shared Purrfolio wallet (Foxy's pick for the fee payer) into this project on Vercel as `SEAL_FEE_PAYER_KEY`, by himself, never pasted into the chat; run `backend/supabase/schema.sql` once more in the Supabase SQL editor (it adds two tables); say yes to the push. Then the tests on the Seeker, in this order because a wallet seals once: close the wallet, airplane mode during sending, then the real seal, and the Fake Wallet.
-12. The legal pages are live and the links are in the app (10 Dec). Open: which day the seal note ends (website: 31 Dec 2027, Foxy's list and this repo: 31 Mar 2028); then run `daily_cleanup` from `backend/supabase/schema.sql` in the Supabase SQL editor and bring the website's privacy page in line. The copyright line for `LICENSE`. Whether the website keeps its pages or takes the drafts with the other design. The push.
+12. The legal pages are live and the links are in the app (10 Dec). Open: run `daily_cleanup` from `backend/supabase/schema.sql` in the Supabase SQL editor (Foxy, or Claude when he says so). Section 3 of the terms against the opener line (the line says "agree to the Terms and Privacy", the terms say nobody has to agree to the privacy page). The copyright line for `LICENSE`. Whether the website keeps its pages or takes the drafts with the other design. The push.
 
 ## Next steps
 

@@ -257,7 +257,7 @@ Email us if you want a copy of these safeguards.
 ## 8. How long it stays
 
 - **Your recap.** The newest finished recap of each set of wallets is kept until 31 December 2026 and removed in the first days of January 2027. A recap made after that is removed within 3 days. Older copies of the same recap, and recaps that failed, did not finish or had no story, are removed within 3 days.
-- **Your sealed goal** on Solana stays for good. The note of it on our server, and the counter next to it, are kept until 31 March 2028 and removed in the first days of April 2028, or earlier if you ask.
+- **Your sealed goal** on Solana stays for good. The note of it on our server, and the counter next to it, are kept until 31 December 2027 and removed in the first days of January 2028, or earlier if you ask.
 - **Sign-in codes** work for 5 minutes and are removed within a day.
 - **Your sign-in** on the phone ends after 30 days. Then the app asks for a new signature.
 - **Request logs** at Vercel and Supabase are kept for a short time set by their plans, at most a few days. The lines our own server writes to the log carry counts only, never a wallet address.

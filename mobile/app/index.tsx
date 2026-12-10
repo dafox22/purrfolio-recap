@@ -110,14 +110,14 @@ export default function Opener() {
           note={`${session.walletCount} of ${MAX_WALLETS}`}
           onPress={() => leave(() => router.push('/wallets'))}
         />
-        {/* Signing in is agreeing to the terms. The privacy page only informs, so the line does
-            not say the user agrees to it. A signed in user gets the two links alone. */}
+        {/* Foxy's wording (10 Dec): the line names both pages with "and". A signed in user gets
+            the two links alone. */}
         <View style={styles.legal}>
           {session.ready ? (
             <>
               {agrees ? <Text style={styles.legalText}>By signing in you agree to the </Text> : null}
               <LegalLink label="Terms" url={AppConfig.legal.terms} />
-              <Text style={styles.legalText}>. </Text>
+              <Text style={styles.legalText}> and </Text>
               <LegalLink label="Privacy" url={AppConfig.legal.privacy} />
               <Text style={styles.legalText}>.</Text>
             </>
