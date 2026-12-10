@@ -1,0 +1,130 @@
+import { usePathname } from 'expo-router'
+import { useEffect } from 'react'
+import { Pressable, StyleSheet, Text } from 'react-native'
+import Animated, { useReducedMotion } from 'react-native-reanimated'
+import { useSafeAreaInsets } from 'react-native-safe-area-context'
+import Svg, { Circle, Path } from 'react-native-svg'
+import { useScale } from '@/components/recap/screen'
+import { colors, fonts } from '@/constants/theme'
+import { setScene, toggleMute, useMusic } from '@/features/music/music'
+import { TRACKS, trackOf } from '@/features/music/tracks'
+
+// The music indicator (boards C70_music_load and C71_music_story): a small record at the top
+// right of every screen with music. It sits mostly off the right edge. When a track starts it
+// slides out as a pill with the song name, and slides back after about 3 s. A tap mutes.
+// It is drawn once, above all screens, so it stays in place while screens and parts change.
+
+const DISC = 30
+// The record turns once in this time while music plays.
+const TURN_MS = 2400
+// The touch area around the disc: 30 + 2 x 7 = 44.
+const TOUCH = 7
+// Tucked in, this much of the disc is past the right edge of the screen (13 of 30 px show).
+const HIDDEN = 17
+// The pill moves this far to the left when it comes out.
+const SLIDE = 66
+const SLIDE_MS = 600
+
+const spinFrames = { from: { transform: [{ rotate: '0deg' }] }, to: { transform: [{ rotate: '360deg' }] } }
+const comeFrames = { from: { opacity: 0 }, to: { opacity: 1 } }
+
+const C = DISC / 2
+const at = (angle: number, radius: number) => {
+  const turn = (angle * Math.PI) / 180
+  return `${(C + radius * Math.sin(turn)).toFixed(2)} ${(C - radius * Math.cos(turn)).toFixed(2)}`
+}
+// Two soft shine wedges on opposite sides, each 56 degrees wide and brightest in its middle
+// (20% milk). They make the spin visible. Drawn as thin slices, each a little brighter or darker.
+const SLICE = 4
+const SHINE = [20, 200].flatMap((start) =>
+  Array.from({ length: 56 / SLICE }, (_, index) => {
+    const from = start + index * SLICE
+    const middle = index * SLICE + SLICE / 2
+    return { d: `M ${C} ${C} L ${at(from, C)} A ${C} ${C} 0 0 1 ${at(from + SLICE, C)} Z`, opacity: 0.2 * (1 - Math.abs(middle - 28) / 28) }
+  }),
+)
+// Fine grooves like an LP: a thin ring every 2.2 px. The ones under the label are left out.
+const GROOVES = [8.55, 10.75, 12.95]
+
+// Only ink, milk and gold: a black disc with grooves, a thin gold rim, the shine, and a small
+// milk label in the exact middle with a gold ring around it. No hole dot.
+function Disc({ size }: { size: number }) {
+  return (
+    <Svg width={size} height={size} viewBox={`0 0 ${DISC} ${DISC}`}>
+      <Circle cx={C} cy={C} r={C} fill="#0B0A0F" />
+      {GROOVES.map((radius) => (
+        <Circle key={radius} cx={C} cy={C} r={radius} fill="none" stroke={colors.milk} strokeOpacity={0.1} strokeWidth={0.5} />
+      ))}
+      {SHINE.map((slice) => (
+        <Path key={slice.d} d={slice.d} fill={colors.milk} fillOpacity={slice.opacity} />
+      ))}
+      <Circle cx={C} cy={C} r={C - 0.5} fill="none" stroke={colors.gold} strokeWidth={1} />
+      <Circle cx={C} cy={C} r={5.75} fill="none" stroke={colors.gold} strokeWidth={1.5} />
+      <Circle cx={C} cy={C} r={5} fill={colors.milk} />
+    </Svg>
+  )
+}
+
+export function MusicRecord() {
+  const pathname = usePathname()
+  const insets = useSafeAreaInsets()
+  const scale = useScale()
+  const still = useReducedMotion()
+  const music = useMusic()
+
+  // The screen on show says which track it wants.
+  useEffect(() => setScene(trackOf(pathname)), [pathname])
+
+  // No record on a silent screen, and none for a track without a file.
+  if (music.scene === null || music.track === null) return null
+  const { muted, out } = music
+  // Hard spaces: Android can drop the last word of a text that sets its own width in a row.
+  const title = TRACKS[music.track].title.replace(/ /g, ' ')
+  // With reduced motion the pill does not slide, it only fades.
+  const show = { opacity: out ? 1 : 0, transitionProperty: 'opacity' as const, transitionDuration: still ? 300 : SLIDE_MS - 150 }
+  return (
+    // 17 px under the line at the top of the content: the pill's top edge is 40 px down the board.
+    <Animated.View
+      pointerEvents="box-none"
+      style={[styles.place, { top: insets.top + 20 + 19 * scale, right: -(HIDDEN + TOUCH) * scale }, { animationName: comeFrames, animationDuration: '400ms', animationFillMode: 'both' }]}
+    >
+      <Animated.View
+        pointerEvents="box-none"
+        style={[styles.row, !still && { transform: [{ translateX: out ? -SLIDE * scale : 0 }], transitionProperty: 'transform', transitionDuration: SLIDE_MS, transitionTimingFunction: 'ease-in-out' }]}
+      >
+        <Animated.View pointerEvents="none" style={[styles.pill, { top: scale, bottom: scale, right: scale }, show]} />
+        <Animated.View pointerEvents="none" style={[{ paddingLeft: 15 * scale, marginRight: 3 * scale }, show]}>
+          <Text style={[styles.state, { fontSize: 9 * scale, letterSpacing: 1.08 * scale }]}>{muted ? 'MUTED' : 'NOW PLAYING'}</Text>
+          <Text numberOfLines={1} style={[styles.title, { fontSize: 13 * scale, maxWidth: 252 * scale }]}>
+            {title}
+          </Text>
+        </Animated.View>
+        {/* The record takes its own touches: a tap here is not a swipe and does not reach the screen. */}
+        <Pressable
+          onPress={toggleMute}
+          accessibilityRole="button"
+          accessibilityLabel={muted ? 'Play music' : 'Mute music'}
+          accessibilityHint={TRACKS[music.track].title}
+          style={{ padding: TOUCH * scale }}
+        >
+          <Animated.View
+            style={[
+              { opacity: muted ? 0.45 : 1 },
+              !still && { animationName: spinFrames, animationDuration: `${TURN_MS}ms`, animationTimingFunction: 'linear', animationIterationCount: 'infinite', animationPlayState: muted ? 'paused' : 'running' },
+            ]}
+          >
+            <Disc size={DISC * scale} />
+          </Animated.View>
+        </Pressable>
+      </Animated.View>
+    </Animated.View>
+  )
+}
+
+const styles = StyleSheet.create({
+  place: { position: 'absolute' },
+  row: { flexDirection: 'row', alignItems: 'center' },
+  pill: { position: 'absolute', left: 0, borderRadius: 30, borderWidth: 1, borderColor: 'rgba(255,200,87,0.45)', backgroundColor: 'rgba(22,19,29,0.92)' },
+  state: { fontFamily: fonts.regular, color: colors.muted, includeFontPadding: false },
+  title: { fontFamily: fonts.bold, color: colors.milk, includeFontPadding: false, marginTop: 2 },
+})

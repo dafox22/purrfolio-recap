@@ -77,3 +77,5 @@ adb reverse tcp:8787 tcp:8787
 ## Credits
 
 Data: [Coingecko API](https://www.coingecko.com/en/api). Built on the [Solana Mobile](https://docs.solanamobile.com) stack. Mittens and Purrfolio: [purrfolioapp.com](https://purrfolioapp.com).
+
+Music: the two audio files in `mobile/assets/music` are not covered by the license of this repo and stay with their authors. Loading screen: "Elevator music" by Nassau of Lyrailie. Recap: "Solana summer theme song" by Maurice.

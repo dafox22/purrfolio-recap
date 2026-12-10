@@ -12,6 +12,7 @@ import { StatusBar } from 'expo-status-bar'
 import { View } from 'react-native'
 import 'react-native-reanimated'
 import { AppProviders } from '@/components/app-providers'
+import { MusicRecord } from '@/components/recap/music-record'
 import { Backdrop } from '@/components/recap/screen'
 import { colors } from '@/constants/theme'
 import { SessionProvider } from '@/features/session/session-provider'
@@ -34,6 +35,8 @@ export default function RootLayout() {
         <View style={{ flex: 1, backgroundColor: colors.ink, overflow: 'hidden' }}>
           <Backdrop />
           <Stack screenOptions={{ headerShown: false, animation: 'fade', contentStyle: { backgroundColor: 'transparent' } }} />
+          {/* The music and its record, above all screens. */}
+          <MusicRecord />
         </View>
         <StatusBar style="light" />
       </SessionProvider>
