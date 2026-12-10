@@ -16,7 +16,7 @@ import { SOL_MINTS } from './tokens.ts'
 
 // Raised whenever the story gains or changes a field, so a stored recap of an older shape is
 // computed again instead of being shown with holes.
-export const STORY_VERSION = 6
+export const STORY_VERSION = 7
 
 export interface FirstTrade {
   // The ticker without the "$". The app adds it.
@@ -76,6 +76,8 @@ export interface Activity {
 export interface TopToken {
   symbol: string
   trades: number
+  // The logo of the token, when Coingecko has one.
+  image: string | null
 }
 
 export interface TopTokens {
@@ -100,6 +102,7 @@ export interface Hold {
 export interface AgeToken {
   symbol: string
   year: number
+  image: string | null
 }
 
 // Screen 5: how old the traded tokens are.
@@ -186,6 +189,8 @@ export interface StoryInput {
   aliveOf: (token: string) => boolean
   // UNIX seconds: when the token was launched, as far as Coingecko knows.
   launchOf: (token: string) => number | null
+  // The logo of a token on Coingecko's image servers.
+  imageOf?: (token: string) => string | null
   // The DNA group of a token. Without it the story has no DNA.
   groupOf?: (token: string) => DnaResult
   // Holders of a token today and over time. Without it the story has no "You were early".
@@ -347,6 +352,7 @@ function dayIndex(seconds: number, year: number, timeZone: string): number {
 interface Ranked {
   token: string
   symbol: string
+  image: string | null
   trades: number
   first: number
   days: number[]
@@ -366,7 +372,7 @@ function rankTokens(input: StoryInput): Ranked[] {
       const symbol = cleanSymbol(input.symbolOf(token))
       if (!symbol) continue
       let entry = seen.get(token)
-      if (!entry) seen.set(token, (entry = { token, symbol, trades: 0, first: decision.time, days: new Array(length).fill(0) }))
+      if (!entry) seen.set(token, (entry = { token, symbol, image: input.imageOf?.(token) ?? null, trades: 0, first: decision.time, days: new Array(length).fill(0) }))
       entry.trades++
       entry.days[index]++
     }
@@ -378,7 +384,7 @@ function rankTokens(input: StoryInput): Ranked[] {
 // Screen 3: which tokens the wallets traded most.
 function topTokens(ranked: Ranked[]): TopTokens | null {
   if (ranked.length < MIN_TOP_TOKENS || ranked[0].trades < MIN_TOP_TRADES) return null
-  return { tokens: ranked.slice(0, TOP_LIST).map(({ symbol, trades }) => ({ symbol, trades })), days: ranked[0].days }
+  return { tokens: ranked.slice(0, TOP_LIST).map(({ symbol, trades, image }) => ({ symbol, trades, image })), days: ranked[0].days }
 }
 
 interface Span {
@@ -456,12 +462,19 @@ function tradedTokens(input: StoryInput, side: 'any' | 'bought'): string[] {
 // Screen 5: the launch years of the traded tokens. A token without a launch date or a ticker is
 // left out.
 function age(input: StoryInput): Age | null {
-  const dated: { symbol: string; launch: number; year: number }[] = []
+  // The first trade of every token. A token cannot be younger than that, even when all the pools
+  // it trades in today were opened later.
+  const firstTrade = new Map<string, number>()
+  for (const decision of input.decisions) {
+    for (const leg of [...decision.sold, ...decision.bought]) firstTrade.set(leg.token, Math.min(firstTrade.get(leg.token) ?? Infinity, decision.time))
+  }
+  const dated: { symbol: string; image: string | null; launch: number; year: number }[] = []
   for (const token of tradedTokens(input, 'any')) {
-    const launch = input.launchOf(token)
+    const pool = input.launchOf(token)
     const symbol = cleanSymbol(input.symbolOf(token))
-    if (launch === null || !symbol) continue
-    dated.push({ symbol, launch, year: new Date(launch * 1000).getUTCFullYear() })
+    if (pool === null || !symbol) continue
+    const launch = Math.min(pool, firstTrade.get(token) ?? pool)
+    dated.push({ symbol, image: input.imageOf?.(token) ?? null, launch, year: new Date(launch * 1000).getUTCFullYear() })
   }
   if (dated.length < MIN_AGE_TOKENS) return null
   dated.sort((a, b) => a.launch - b.launch)
@@ -470,8 +483,8 @@ function age(input: StoryInput): Age | null {
   return {
     year: Math.round(dated.reduce((sum, token) => sum + token.year, 0) / dated.length),
     tokens: dated.length,
-    oldest: { symbol: oldest.symbol, year: oldest.year },
-    youngest: { symbol: youngest.symbol, year: youngest.year },
+    oldest: { symbol: oldest.symbol, year: oldest.year, image: oldest.image },
+    youngest: { symbol: youngest.symbol, year: youngest.year, image: youngest.image },
   }
 }
 

@@ -28,6 +28,8 @@ export interface TokenFacts {
   name: string | null
   // The id of the coin on Coingecko, when it is listed there.
   coinId: string | null
+  // The token's logo on Coingecko's image servers, when it has one.
+  imageUrl: string | null
   priceUsd: number | null
   // Money in all its pools, and what traded in the last 24 hours. Both say if it "still trades".
   liquidityUsd: number | null
@@ -56,7 +58,8 @@ export class Tokens {
     const wanted = [...new Set(addresses)]
     const cached = await this.store.getMany<TokenFacts>(wanted.map(tokenKey))
     const found = new Map<string, TokenFacts>()
-    for (const facts of cached.values()) found.set(facts.address, facts)
+    // Facts kept before the logo was read are asked for again.
+    for (const facts of cached.values()) if (facts.imageUrl !== undefined) found.set(facts.address, facts)
 
     const missing = wanted.filter((address) => !found.has(address))
     const batches: string[][] = []
@@ -88,6 +91,7 @@ export class Tokens {
         symbol: text(a.symbol),
         name: text(a.name),
         coinId: text(a.coingecko_coin_id),
+        imageUrl: imageUrl(a.image_url),
         priceUsd: number(a.price_usd),
         liquidityUsd: number(a.total_reserve_in_usd),
         volume24hUsd: number(a.volume_usd?.h24),
@@ -146,7 +150,12 @@ export function kindFinder(facts: Map<string, TokenFacts>, kinds: Kinds): (addre
 const tokenKey = (address: string) => `token:${address}`
 
 function unknown(address: string): TokenFacts {
-  return { address, known: false, symbol: null, name: null, coinId: null, priceUsd: null, liquidityUsd: null, volume24hUsd: null, poolCreatedAt: null }
+  return { address, known: false, symbol: null, name: null, coinId: null, imageUrl: null, priceUsd: null, liquidityUsd: null, volume24hUsd: null, poolCreatedAt: null }
+}
+
+// Coingecko answers "missing.png" for a token without a logo: only a full https address counts.
+function imageUrl(value: unknown): string | null {
+  return typeof value === 'string' && value.startsWith('https://') && !value.includes('missing') ? value : null
 }
 
 function text(value: unknown): string | null {

@@ -3,6 +3,7 @@ import Animated, { useReducedMotion } from 'react-native-reanimated'
 import { Fade, Rise, Voice } from '@/components/recap/motion'
 import { useScale } from '@/components/recap/screen'
 import { BigText, SerifLine, WarmLine } from '@/components/recap/story-bits'
+import { TokenLogo } from '@/components/recap/token-logo'
 import { colors, DESIGN_WIDTH, easeOut, fonts } from '@/constants/theme'
 import type { Story } from '@/utils/api'
 
@@ -55,9 +56,7 @@ function TokenCard({ label, token, gold, tilt, delay, scale }: { label: string; 
             <View style={styles.middle}>
               <View style={[styles.ring, { width: 114, height: 114, borderRadius: 57, opacity: 0.6 }]} />
               <View style={[styles.ring, { width: 86, height: 86, borderRadius: 43 }]} />
-              <View style={styles.coin}>
-                <Text style={[styles.coinLetter, { color: paper }]}>{token.symbol.slice(0, 1).toUpperCase()}</Text>
-              </View>
+              <TokenLogo symbol={token.symbol} image={token.image} size={58} backgroundColor={colors.ink} letterStyle={[styles.coinLetter, { color: paper }]} />
             </View>
             <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.5} style={styles.name}>
               ${token.symbol}
@@ -120,7 +119,6 @@ const styles = StyleSheet.create({
   cardYear: { fontFamily: fonts.bold, fontSize: 11, color: colors.ink },
   middle: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   ring: { position: 'absolute', borderWidth: 1, borderColor: FRAME },
-  coin: { width: 58, height: 58, borderRadius: 29, backgroundColor: colors.ink, alignItems: 'center', justifyContent: 'center' },
   coinLetter: { fontFamily: fonts.black, fontSize: 26, includeFontPadding: false },
   name: { fontFamily: fonts.black, fontSize: 28, lineHeight: 32, letterSpacing: -1.1, color: colors.ink, includeFontPadding: false },
   ageRow: { marginTop: 6, paddingTop: 7, borderTopWidth: 1, borderTopColor: FRAME, flexDirection: 'row', justifyContent: 'space-between' },

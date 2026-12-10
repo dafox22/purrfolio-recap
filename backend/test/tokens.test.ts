@@ -18,7 +18,7 @@ function setup() {
         data: addresses
           .filter((address) => !address.startsWith('ghost'))
           .map((address) => ({
-            attributes: { address, symbol: address.toUpperCase(), name: `Token ${address}`, coingecko_coin_id: address === 'jito' ? 'jito-staked-sol' : null, price_usd: '2.5', total_reserve_in_usd: '1000.5', volume_usd: { h24: '40' } },
+            attributes: { address, symbol: address.toUpperCase(), name: `Token ${address}`, coingecko_coin_id: address === 'jito' ? 'jito-staked-sol' : null, image_url: address === 't8' ? 'missing.png' : `https://images.test/${address}.png`, price_usd: '2.5', total_reserve_in_usd: '1000.5', volume_usd: { h24: '40' } },
             relationships: { top_pools: { data: [{ id: `pool_${address}`, type: 'pool' }] } },
           })),
         included: addresses.map((address) => ({ id: `pool_${address}`, attributes: { pool_created_at: '2024-03-19T03:11:43Z' } })),
@@ -48,11 +48,14 @@ test('tokens are asked for 50 at a time and their facts are read', async () => {
     symbol: 'T7',
     name: 'Token t7',
     coinId: null,
+    imageUrl: 'https://images.test/t7.png',
     priceUsd: 2.5,
     liquidityUsd: 1000.5,
     volume24hUsd: 40,
     poolCreatedAt: Date.UTC(2024, 2, 19, 3, 11, 43) / 1000,
   })
+  // A token without a logo: Coingecko says "missing.png".
+  assert.equal(facts.get('t8')!.imageUrl, null)
 })
 
 test('cached tokens cost no call, until they are 12 hours old', async () => {

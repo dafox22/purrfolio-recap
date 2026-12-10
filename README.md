@@ -23,7 +23,7 @@ All recap data comes from the Coingecko API (onchain endpoints on network `solan
 | Intro | the $SOL price chart of the year |
 | First trade, days on-chain, most traded, longest hold | wallet trades for the year, in 30 day windows |
 | Market mood | the Fear & Greed index, day by day |
-| Crypto age, still standing | token facts (`tokens/multi`): symbol, liquidity, volume, the age of the oldest pool |
+| Crypto age, still standing | token facts (`tokens/multi`): symbol, logo, liquidity, volume, the age of the oldest pool |
 | Your 2026 DNA | Token Info tags and coin categories |
 | You were early | the holders chart of a token |
 | Your type and the year card | all of the above |

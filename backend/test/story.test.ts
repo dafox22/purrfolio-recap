@@ -18,7 +18,19 @@ const at = (month: number, day: number, hour = 12, minute = 0) => Date.UTC(2026,
 const dead = new Set<string>()
 const launches: Record<string, number> = {}
 const NOW = Date.UTC(2026, 11, 9, 12) / 1000
-const base = (decisions: Decision[], timeZone = 'UTC', moods = {}) => ({ year: 2026, decisions, timeZone, symbolOf, kindOf, moods, now: NOW, aliveOf: (token: string) => !dead.has(token), launchOf: (token: string) => launches[token] ?? null })
+const images: Record<string, string> = {}
+const base = (decisions: Decision[], timeZone = 'UTC', moods = {}) => ({
+  year: 2026,
+  decisions,
+  timeZone,
+  symbolOf,
+  kindOf,
+  moods,
+  now: NOW,
+  aliveOf: (token: string) => !dead.has(token),
+  launchOf: (token: string) => launches[token] ?? null,
+  imageOf: (token: string) => images[token] ?? null,
+})
 const story = (decisions: Decision[], timeZone = 'UTC', moods = {}) => buildStory(base(decisions, timeZone, moods))
 // A trade with token amounts, for the holds.
 const amounts = (type: DecisionType, time: number, sold: [string, number][], bought: [string, number][]): Decision => {
@@ -143,6 +155,7 @@ test('no index at all gives no mood days, and days follow the phone calendar', (
 })
 
 test('the most traded tokens: SOL and dollars are not ranked, a swap counts for both tokens', () => {
+  images.jup = 'https://images.test/jup.png'
   const decisions = [
     decision('buy', at(0, 5), [[WSOL, 50]], [['wif', 50]]),
     decision('buy', at(0, 6), [['usdc', 50]], [['jup', 50]]),
@@ -155,7 +168,13 @@ test('the most traded tokens: SOL and dollars are not ranked, a swap counts for 
   ]
   symbols.bonk = 'Bonk'
   const top = story(decisions).top!
-  assert.deepEqual(top.tokens, [{ symbol: 'JUP', trades: 3 }, { symbol: 'WIF', trades: 2 }, { symbol: 'Bonk', trades: 1 }])
+  // JUP has a logo on Coingecko, the others have none.
+  assert.deepEqual(top.tokens, [
+    { symbol: 'JUP', trades: 3, image: 'https://images.test/jup.png' },
+    { symbol: 'WIF', trades: 2, image: null },
+    { symbol: 'Bonk', trades: 1, image: null },
+  ])
+  delete images.jup
   assert.equal(top.days.length, 365)
   assert.equal(top.days[5], 2)
   assert.equal(top.days[31], 1)
@@ -197,8 +216,18 @@ test('crypto age: the average launch year with the oldest and the youngest token
   const buy = (token: string, day: number) => decision('buy', at(0, day), [[WSOL, 50]], [[token, 50]])
   const result = story([buy('jup', 1), buy('wif', 2), buy('bonk', 3), buy('rug', 4), buy('nameless', 5), buy('unknown', 6)])
   // SOL, a token without a ticker and one without a launch date are left out.
-  assert.deepEqual(result.age, { year: 2024, tokens: 4, oldest: { symbol: 'Bonk', year: 2022 }, youngest: { symbol: 'RUG', year: 2026 } })
+  assert.deepEqual(result.age, { year: 2024, tokens: 4, oldest: { symbol: 'Bonk', year: 2022, image: null }, youngest: { symbol: 'RUG', year: 2026, image: null } })
   assert.equal(story([buy('jup', 1), buy('wif', 2)]).age, null)
+})
+
+test('crypto age: a token is never younger than its first trade', () => {
+  const year = (value: number, month = 5) => Date.UTC(value, month, 1) / 1000
+  // The pools WIF trades in today were opened in 2027, long after the buy in January 2026.
+  Object.assign(launches, { jup: year(2024), wif: year(2027), bonk: year(2022) })
+  const buy = (token: string, day: number) => decision('buy', at(0, day), [[WSOL, 50]], [[token, 50]])
+  const age = story([buy('jup', 1), buy('wif', 2), buy('bonk', 3)]).age!
+  assert.deepEqual(age.youngest, { symbol: 'WIF', year: 2026, image: null })
+  assert.equal(age.year, 2024)
 })
 
 test('still standing: the tokens bought this year that still trade', () => {

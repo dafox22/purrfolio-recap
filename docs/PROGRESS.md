@@ -264,6 +264,9 @@ Share:
 ## Decisions by Foxy (10 Dec)
 
 - **2b Mood gauge is a fixed scale now.** With blocks sized by share the fear block could lie across the middle, so the needle stood right of the middle while the line said "fear days". Now: five equal blocks from extreme fear to extreme greed, the needle in the middle of the mood with the most days, the share as the number inside each block and as its colour (gold for the biggest). A mood without an active day stays dim. Build notes (the gauge rule) still say "sized by share".
+- **Token logos.** The circles on the most traded list (3b) and on the two age cards (5) show the token's logo from Coingecko (`image_url` of `tokens/multi`, loaded by the phone from Coingecko's image servers). The first letter of the ticker stays as the stand in when a token has no logo or the picture does not load. Story version 7, token facts kept without a logo are asked for again.
+- **Are airdropped spam tokens counted? No.** Checked on Foxy's wallets with $SWAG and $DMC: both were real swaps signed by the wallet (a buy and a sell each). The story is built from swaps only (Coingecko's wallet trades), a token that was only received never shows up.
+- **5 Crypto age: a token is never younger than its first trade.** The launch date is the age of the oldest of the token's top pools today. A token bought in May 2026 whose pools of today were opened in October 2026 was dated October. Now the earlier of the two counts: the oldest pool or the wallet's first trade of the token.
 
 ## Waiting on Foxy
 

@@ -78,14 +78,15 @@ export interface Story {
   } | null
   top: {
     // The most traded tokens, the winner first, five at most.
-    tokens: { symbol: string; trades: number }[]
+    // `image`: the logo of the token on Coingecko, when it has one.
+    tokens: { symbol: string; trades: number; image?: string | null }[]
     // Trades of the winner on each day of the year.
     days: number[]
   } | null
   // The longest hold the trades of this year show. `held`: no full sale was seen.
   hold: { symbol: string; days: number; month: number; endMonth: number; held: boolean } | null
   // The launch years of the traded tokens: the rounded average, the oldest and the youngest.
-  age: { year: number; tokens: number; oldest: { symbol: string; year: number }; youngest: { symbol: string; year: number } } | null
+  age: { year: number; tokens: number; oldest: { symbol: string; year: number; image?: string | null }; youngest: { symbol: string; year: number; image?: string | null } } | null
   // The tokens bought this year, and how many of them still trade.
   standing: { picks: number; alive: number } | null
   // The groups of tokens the trades went to: the three biggest, the trades of everything else,

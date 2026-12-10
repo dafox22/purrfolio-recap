@@ -4,6 +4,7 @@ import { Heatmap } from '@/components/recap/heatmap'
 import { Fade, Rise, Voice } from '@/components/recap/motion'
 import { useScale } from '@/components/recap/screen'
 import { BigText, useCountUp } from '@/components/recap/story-bits'
+import { TokenLogo } from '@/components/recap/token-logo'
 import { colors, DESIGN_WIDTH, easeOut, fonts } from '@/constants/theme'
 import type { Story } from '@/utils/api'
 
@@ -43,14 +44,12 @@ function TradesDisc({ trades, size }: { trades: number; size: number }) {
   )
 }
 
-function Row({ place, symbol, trades, share, delay, last }: { place: number; symbol: string; trades: number; share: number; delay: number; last: boolean }) {
+function Row({ place, symbol, image, trades, share, delay, last }: { place: number; symbol: string; image?: string | null; trades: number; share: number; delay: number; last: boolean }) {
   const still = useReducedMotion()
   return (
     <Fade delay={delay} style={[styles.row, !last && styles.rowLine]}>
       <Text style={styles.place}>{place}</Text>
-      <View style={styles.avatar}>
-        <Text style={styles.avatarLetter}>{symbol.slice(0, 1).toUpperCase()}</Text>
-      </View>
+      <TokenLogo symbol={symbol} image={image} size={32} backgroundColor="#2E2B3A" letterStyle={styles.avatarLetter} />
       <View style={{ flex: 1, marginLeft: 14, marginRight: 52 }}>
         <Text numberOfLines={1} style={styles.rowSymbol}>
           ${symbol}
@@ -113,7 +112,7 @@ export function TopTokens({ top }: { top: TopData }) {
       </Fade>
       <View style={{ marginTop: 4 }}>
         {others.map((token, index) => (
-          <Row key={token.symbol + index} place={index + 2} symbol={token.symbol} trades={token.trades} share={token.trades / winner.trades} delay={660 + index * 80} last={index === others.length - 1} />
+          <Row key={token.symbol + index} place={index + 2} symbol={token.symbol} image={token.image} trades={token.trades} share={token.trades / winner.trades} delay={660 + index * 80} last={index === others.length - 1} />
         ))}
       </View>
     </>
@@ -138,7 +137,6 @@ const styles = StyleSheet.create({
   row: { height: 48, flexDirection: 'row', alignItems: 'center' },
   rowLine: { borderBottomWidth: 1, borderBottomColor: 'rgba(255,248,231,0.13)' },
   place: { width: 30, fontFamily: fonts.regular, fontSize: 13, color: colors.quiet },
-  avatar: { width: 32, height: 32, borderRadius: 16, backgroundColor: 'rgba(255,248,231,0.12)', alignItems: 'center', justifyContent: 'center' },
   avatarLetter: { fontFamily: fonts.black, fontSize: 13, color: colors.milk },
   rowSymbol: { fontFamily: fonts.black, fontSize: 20, lineHeight: 24, letterSpacing: -0.8, color: colors.milk, includeFontPadding: false },
   track: { marginTop: 3, height: 2, borderRadius: 1, backgroundColor: 'rgba(255,248,231,0.13)' },
