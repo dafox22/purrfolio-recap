@@ -330,6 +330,12 @@ Share:
   - Opener: the tails of y and g in "Powered by Coingecko" were cut by a tight line box; the box is taller now, the line stands where it stood.
   - "Sometimes the share image is empty": **not reproduced.** 30 phone screenshots across every story part, in the development and the release build, also a fraction of a second after a swipe: the share card in the sheet and the 1080 x 1920 image the app makes were right every time. What can be empty is the phone's own screenshot when it is taken while a part is coming in (the screen is blank for about a second between two parts). Needs Foxy: on which screen, and is it the card in the sheet or the picture after Save, X or Telegram.
   - Checked on the Seeker: captures of the opener, the days screen, the top list in four states, recordings of the quick guess, of the card floating and of the card under a finger.
+- **Longest hold as a month chart, "Longest streak" on the year card, the grass line at 75 days (Foxy, 10 Dec, late afternoon).**
+  - Days: "You touched a lot of grass." now runs to 74 days, "You showed up. A lot." starts at 75.
+  - Longest hold: the squares are gone, the 12 months stand as blocks and the gold sweeps over the days held, with "BOUGHT" and "STILL HELD / today" or "SOLD" at its two ends (spec in the build notes, section 14, 7 Held). Seen on the Seeker with Foxy's own hold (341 days, from Jan 3, still held): sweep, tick, pulsing end mark, labels. No wallet that sold after a short hold was at hand, so the other layouts (sold, short hold with the end label under the letters, a hold at the right edge) were looked at with stand-in dates in the development build only, taken out again.
+  - "Bought before 2026" from the spec is not built: the recap never sees a buy before the year (see the build notes).
+  - Year card and its share image: "Longest streak 341 days" in place of "First trade", with "First trade" as the stand-in for a missing hold screen or a missing mood screen.
+  - The share card question is open: Foxy expected the charts and cards of a screen on the shared image; today the image is by design the plain card (label, serif line, big word, one line). Waiting for his yes before it is rebuilt.
 
 ## Waiting on Foxy
 
