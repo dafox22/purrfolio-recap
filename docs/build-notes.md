@@ -103,12 +103,18 @@ Decision (Foxy, 8 Dec, final): the user controls everything. The recap is a vert
 - Quick guess: a tap on a token answers. A swipe or the arrow skips the guess. Goal screen: "Set my goal" moves on. Intro: the Start button moves on.
 - On the canvas the live boards (row "Live versions") play the parts of one screen: tap or drag up for the next part, drag down for the one before. They loop on the canvas, in the app the last part leads to the next screen.
 
-## 3. Progress line
+## 3. Progress column
 
-- One step per screen that shows, 9 at most (see the screen list; the card is step 9 of 9). A skipped screen (section 12) takes its step away.
-- On a screen with several parts the current step fills in equal pieces: 1 of 3, 2 of 3, 3 of 3.
-- The current step fills like a loading bar while the motion of the part plays (Foxy, 10 Dec): it grows at an even pace from where the part before it ended to where this part ends, in the time the motion of that part takes, and is full when the last thing of the part has come in. Nothing moves on when it is full. A part that is shown again (swipe back) fills again. With reduced motion it is full at once. Built 10 Dec: the times are Claude's, read from the motion of each part (`MOTION_MS` in `mobile/app/story.tsx`): first trade 2.5 s, days 2.2 s, mood 2.5 s, quick guess 1.6 s, top token 1.9 s, longest hold 1.7 s, taste age 1.9 s, DNA question 1.3 s, DNA 1.7 s, early 2.1 s, still standing 3.2 s, pack 2.3 s, card 1.5 s. On the two questions and the pack the step fills to its half and waits there for the answer or the tap.
-- The opener, the intro and the end screen (goal, Purrfolio slide) have no progress line.
+Foxy, 10 Dec: the progress is a vertical column on the right edge, because the recap moves up and down. It replaces the horizontal progress line on top of the story screens. Where older notes below say "progress line", they mean this column; the 3 px of room the line had on top are kept empty, so the gold serif line and everything under it stay where they were.
+
+- One bar per screen that shows, 9 at most (see the screen list; the card is bar 9 of 9). A skipped screen (section 12) takes its bar away.
+- Place: 9 px from the right edge of the screen, centred on the height of the screen, above the content. It takes no touches.
+- Each bar is 3 px wide and 12 px tall, 5 px apart, with fully rounded ends. Done: Warm Milk #FFF8E7. To come: Warm Milk at 22%.
+- The bar of the screen on show is longer, 26 px, with a soft milk glow (radius 8, milk at 35%). Its track is milk at 22% and the fill grows inside it from top to bottom.
+- The fill is a loading bar for the motion of the part on show: it grows at an even pace from where the part before it ended to where this part ends, in the time the motion of that part takes, and is full when the last thing of the part has come in. On a screen with several parts it fills in equal pieces (1 of 2, 2 of 2). Nothing moves on when it is full. A part that is shown again (swipe back) fills again. With reduced motion it is full at once and the bars change size at once. Built 10 Dec: the times are Claude's, read from the motion of each part (`MOTION_MS` in `mobile/app/story.tsx`): first trade 2.5 s, days 2.2 s, mood 2.5 s, quick guess 1.6 s, top token 1.9 s, longest hold 1.7 s, taste age 1.9 s, DNA question 1.3 s, DNA 1.7 s, early 2.1 s, still standing 3.2 s, pack 2.3 s, card 1.5 s. On the two questions and the pack the step fills to its half and waits there for the answer or the tap.
+- When the step changes the old bar shrinks back to 12 px and the new one grows to 26 px (0.35 s, ease out), so the column keeps its height and does not jump.
+- The opener, the intro and the end screen (goal, Purrfolio slide) have no column.
+- Built and checked on the Seeker on 10 Dec, every story screen. Nothing is covered. Close neighbours Foxy saw on a mock and chose to leave as they are ("leave the discs"): the gold disc on the longest hold stands about 2 px from the upper bars and the one on the DNA screen about 4 px; on the early screen the chart line runs to the edge under the two lowest bars. The music record is far above the column.
 
 ## 4. Intro (between the opener and screen 1)
 
