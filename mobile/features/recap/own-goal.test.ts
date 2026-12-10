@@ -13,12 +13,41 @@ describe('own goal filter', () => {
   })
 
   it.each([
+    ['Hold 6 months', 'Hold six months'],
+    ['Only 2 trades a week', 'Only two trades a week'],
+    ['21 calm days', 'twenty-one calm days'],
+    ['Wait 90 days, then 10 more', 'Wait ninety days, then ten more'],
+    ['Zero is 0', 'Zero is zero'],
+    ['A 6-month hold', 'A six-month hold'],
+    ['Top 07', 'Top seven'],
+  ])('turns a number up to 99 into a word: %j', (input, want) => {
+    expect(finalOwn(input)).toBe(want)
+  })
+
+  it.each([
     ['Make 5000 USD', 'Make USD'],
     ['Earn 50% more', 'Earn more'],
     ['Turn 1.5 SOL into 10x', 'Turn SOL into x'],
+    ['Make $50 fast', 'Make $ fast'],
     ['12345 67890', ''],
-  ])('takes out amounts and percentages: %j', (input, want) => {
+    ['Hold 100 days', 'Hold days'],
+  ])('takes out longer numbers, and digits next to letters or signs: %j', (input, want) => {
     expect(finalOwn(input)).toBe(want)
+  })
+
+  it('never leaves a digit in the stored goal', () => {
+    for (const input of ['6', 'Hold 6', '99 99 99 99 99 99 99', 'a1b2c3', '1 2 3 4 5 6 7 8', '7xKXtg2CW87d97TXJSDpbD5jBkheTqA83TZRuJosgAsU']) {
+      expect(finalOwn(input)).not.toMatch(/\d/)
+    }
+  })
+
+  it('keeps a number in digits while it is typed, until it is done', () => {
+    expect(cleanOwn('Hold 6')).toBe('Hold 6')
+    expect(cleanOwn('Hold 60')).toBe('Hold 60')
+    expect(cleanOwn('Hold 60 ')).toBe('Hold sixty ')
+    expect(cleanOwn('Hold 600')).toBe('Hold ')
+    expect(cleanOwn('6')).toBe('6')
+    expect(cleanOwn('a b c d e f 6')).toBe('a b c d e f ')
   })
 
   it.each([
@@ -56,7 +85,7 @@ describe('own goal filter', () => {
   })
 
   it('changes nothing when it runs twice', () => {
-    for (const input of ['Make 5000 USD', 'Send to foxy.sol', 'one two three four five six seven', 'Stake more $SKR']) {
+    for (const input of ['Make 5000 USD', 'Send to foxy.sol', 'one two three four five six seven', 'Stake more $SKR', 'Hold 6 months', '99 99 99 99 99 99 99']) {
       expect(finalOwn(finalOwn(input))).toBe(finalOwn(input))
     }
   })
@@ -69,7 +98,10 @@ describe('own goal filter', () => {
   it('says when something was taken out', () => {
     expect(hasBlocked('Fewer memecoins')).toBe(false)
     expect(hasBlocked('Line\nbreak')).toBe(false)
-    expect(hasBlocked('Make 5 SOL')).toBe(true)
+    expect(hasBlocked('Make 5 SOL')).toBe(false)
+    expect(hasBlocked('Hold 60')).toBe(false)
+    expect(hasBlocked('Make 500 SOL')).toBe(true)
+    expect(hasBlocked('Up 10x')).toBe(true)
     expect(hasBlocked('foxy.sol')).toBe(true)
   })
 })

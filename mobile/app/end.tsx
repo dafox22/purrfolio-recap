@@ -41,6 +41,9 @@ function Goal({ picked, own, onPick, onOwn, onSet }: { picked: GoalId | null; ow
   const [tapped, setTapped] = useState(false)
   // True after the filter took something out of what was typed. The field then says why.
   const [blocked, setBlocked] = useState(false)
+  // The height of the words in the field, measured on a copy of them. The field does not always
+  // grow by itself when the filter rewrites what was typed.
+  const [fieldHeight, setFieldHeight] = useState(0)
   // How far the keyboard covers the page. While it is up the page ends at the keyboard and can
   // move, so the field and the button come into view.
   const [covered, setCovered] = useState(0)
@@ -102,6 +105,14 @@ function Goal({ picked, own, onPick, onOwn, onSet }: { picked: GoalId | null; ow
           </View>
           {picked === 'other' ? (
             <View style={styles.own}>
+              <Text
+                accessible={false}
+                importantForAccessibility="no"
+                style={[styles.ownInput, styles.ownMeasure]}
+                onLayout={(event) => setFieldHeight(Math.ceil(event.nativeEvent.layout.height))}
+              >
+                {own || ' '}
+              </Text>
               <TextInput
                 ref={field}
                 autoFocus={tapped}
@@ -121,10 +132,10 @@ function Goal({ picked, own, onPick, onOwn, onSet }: { picked: GoalId | null; ow
                 returnKeyType="done"
                 submitBehavior="blurAndSubmit"
                 accessibilityLabel="Your own goal for 2027"
-                style={styles.ownInput}
+                style={[styles.ownInput, fieldHeight > 0 && { height: fieldHeight }]}
               />
               <View style={styles.ownRow}>
-                <Text style={[styles.ownNote, blocked && { color: colors.milk }]}>{blocked ? 'Letters only, no numbers or links' : 'Your own words'}</Text>
+                <Text style={[styles.ownNote, blocked && { color: colors.milk }]}>{blocked ? 'Letters and numbers up to 99 only' : 'Your own words'}</Text>
                 <Text style={styles.ownNote}>
                   {ownWords(own)} / {OWN_MAX_WORDS} words
                 </Text>
@@ -270,6 +281,7 @@ const styles = StyleSheet.create({
   choiceText: { flex: 1, fontFamily: fonts.bold, fontSize: 15, lineHeight: 18, color: colors.milk },
   own: { marginTop: 12, paddingTop: 10, paddingBottom: 12, paddingHorizontal: 16, borderRadius: 20, borderWidth: 1, borderColor: 'rgba(255,248,231,0.3)' },
   ownInput: { padding: 0, minHeight: 34, fontFamily: fonts.serif, fontSize: 26, lineHeight: 32, color: colors.gold, textAlignVertical: 'top' },
+  ownMeasure: { position: 'absolute', left: 16, right: 16, top: 10, opacity: 0 },
   ownRow: { marginTop: 6, flexDirection: 'row', justifyContent: 'space-between' },
   ownNote: { fontFamily: fonts.regular, fontSize: 12, lineHeight: 16, color: colors.quiet },
   label: { fontFamily: fonts.bold, fontSize: 11, letterSpacing: 1.1, textTransform: 'uppercase', color: colors.muted },
