@@ -29,8 +29,9 @@ const READY_SHOWN_MS = 1500
 const LEAVE_MS = 520
 const leaveFrames = { from: { opacity: 1, transform: [{ translateY: 0 }, { scale: 1 }] }, to: { opacity: 0, transform: [{ translateY: -48 }, { scale: 1.08 }] } }
 const NOTIFICATIONS = 'android.permission.POST_NOTIFICATIONS'
-// One full loop of the 16 frames.
-const MIN_SHOWN_MS = 4800
+// The loading screen stays at least this long before the ready line, also when the recap is
+// already there (Foxy, 10 Dec: 5.75 s; before it was one loop of the 16 frames, 4.8 s).
+const MIN_SHOWN_MS = 5750
 // Push is cut for now (Foxy, 9 Dec). Set to true when the server can send one: the slow state then
 // offers "Turn on notifications" again. Its text must then promise the notification again too.
 const PUSH_ENABLED = false
@@ -45,7 +46,7 @@ export default function Loading() {
   const slow = previewing ? preview === 'slow' : job.slow
   const still = useReducedMotion()
 
-  // Foxy, 9 Dec: Mittens gets at least one full loop (4.8 s), also when the data is ready earlier.
+  // Mittens sniffs for at least MIN_SHOWN_MS, also when the data is ready earlier.
   const [loopDone, setLoopDone] = useState(false)
   useEffect(() => {
     const timer = setTimeout(() => setLoopDone(true), MIN_SHOWN_MS)

@@ -290,6 +290,7 @@ Share:
 - **The record after Foxy tried it** (10 Dec). Bigger (36 px). On the screens with the brand bar it sits under the line of the bar. Foxy's taps did not open the pill: taps sent by the computer always did, so the likely cause was the small touch area at the very edge of the screen; it is now much bigger. To be confirmed by Foxy's own finger.
 - **The record: a tap in two steps** (Foxy, 10 Dec). A tap on the tucked record only brings the pill out; the music is muted only by a tap while the pill is out. Checked on the Seeker with the player state after each tap, playing and muted.
 - **The Solana song starts on the ready line** (Foxy, 10 Dec). The loading screen asks for the song as soon as "Sniffed through everything. It's ready." shows; the elevator track fades out in 0.3 s. Leaving the recap still fades in 1 s.
+- **Loading takes at least 5.75 s** (Foxy, 10 Dec). Also when the recap is already there, the ready line comes after 5.75 s at the earliest (before: 4.8 s, one loop of Mittens). Then the ready line (1.5 s) and the lift (0.5 s) as before.
 
 ## Waiting on Foxy
 
