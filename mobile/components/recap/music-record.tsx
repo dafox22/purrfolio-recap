@@ -6,13 +6,14 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import Svg, { Circle, Path } from 'react-native-svg'
 import { useScale } from '@/components/recap/screen'
 import { colors, fonts } from '@/constants/theme'
-import { setScene, tapRecord, toggleMute, tuckPill, useMusic } from '@/features/music/music'
+import { setScene, tapRecord, toggleMute, useMusic } from '@/features/music/music'
 import { TRACKS, trackOf } from '@/features/music/tracks'
 
 // The music indicator (boards C70_music_load and C71_music_story): a small record at the top
 // right of every screen with music. It sits mostly off the right edge. When a track starts it
-// slides out as a pill with the song name, and slides back after about 3 s. A tap brings the
-// pill out, a tap on the record while the pill is out mutes.
+// slides out as a pill with the song name and its author under it, and slides back after about
+// 3 s, also when the screen changes meanwhile. A tap brings the pill out, a tap on the record
+// while the pill is out mutes.
 // It is drawn once, above all screens, so it stays in place while screens and parts change.
 
 // The disc is drawn on a 30 px board and shown a little bigger (Foxy, 10 Dec).
@@ -85,10 +86,8 @@ export function MusicRecord() {
   const still = useReducedMotion()
   const music = useMusic()
 
-  // The screen on show says which track it wants. A pill that is out goes in with the old
-  // screen, so it does not lie over the first words of the new one.
+  // The screen on show says which track it wants.
   useEffect(() => {
-    tuckPill()
     setScene(trackOf(pathname))
   }, [pathname])
 
@@ -100,7 +99,8 @@ export function MusicRecord() {
   // The story screens carry the progress line, the others the brand bar.
   const top = pathname === '/story' ? insets.top + 20 + UNDER_PROGRESS * scale : insets.top + UNDER_BAR
   // Hard spaces: Android can drop the last word of a text that sets its own width in a row.
-  const title = TRACKS[music.track].title.replace(/ /g, ' ')
+  const hard = (text: string) => text.replace(/ /g, ' ')
+  const song = TRACKS[music.track]
   // With reduced motion the pill does not slide, it only fades.
   const show = { opacity: out ? 1 : 0, transitionProperty: 'opacity' as const, transitionDuration: still ? 300 : SLIDE_MS - 150 }
   return (
@@ -120,9 +120,12 @@ export function MusicRecord() {
         <Animated.View pointerEvents="none" style={[styles.pill, { top: (TOUCH_UP - PILL_PAD) * scale, bottom: (TOUCH_UP - PILL_PAD) * scale, right: (TOUCH_RIGHT - PILL_PAD) * scale }, show]} />
         {/* 10 px between the name and the disc: the touch area of the disc lies over the gap. */}
         <Animated.View pointerEvents="none" style={[{ paddingLeft: 15 * scale, marginRight: (10 - TOUCH_LEFT) * scale }, show]}>
-          <Text style={[styles.state, { fontSize: 9 * scale, letterSpacing: 1.08 * scale }]}>{muted ? 'MUTED' : 'NOW PLAYING'}</Text>
           <Text numberOfLines={1} style={[styles.title, { fontSize: 13 * scale, maxWidth: 252 * scale }]}>
-            {title}
+            {hard(song.title)}
+          </Text>
+          {/* Under the name: who made it. Muted says so here instead. */}
+          <Text numberOfLines={1} style={[styles.by, { fontSize: 11 * scale, maxWidth: 252 * scale }]}>
+            {hard(muted ? 'Muted' : `by ${song.by}`)}
           </Text>
         </Animated.View>
         {/* The record takes its own touches: a tap here is not a swipe and does not reach the screen. */}
@@ -133,7 +136,7 @@ export function MusicRecord() {
           // A screen reader mutes in one step: it has no use for the pill coming out first.
           accessibilityActions={[{ name: 'activate' }]}
           onAccessibilityAction={toggleMute}
-          accessibilityHint={TRACKS[music.track].title}
+          accessibilityHint={`${song.title} by ${song.by}`}
           style={{ paddingLeft: TOUCH_LEFT * scale, paddingVertical: TOUCH_UP * scale, paddingRight: TOUCH_RIGHT * scale }}
         >
           <Animated.View
@@ -154,6 +157,6 @@ const styles = StyleSheet.create({
   place: { position: 'absolute', top: 0 },
   row: { flexDirection: 'row', alignItems: 'center' },
   pill: { position: 'absolute', left: 0, borderRadius: 30, borderWidth: 1, borderColor: 'rgba(255,200,87,0.45)', backgroundColor: 'rgba(22,19,29,0.92)' },
-  state: { fontFamily: fonts.regular, color: colors.muted, includeFontPadding: false },
-  title: { fontFamily: fonts.bold, color: colors.milk, includeFontPadding: false, marginTop: 2 },
+  title: { fontFamily: fonts.bold, color: colors.milk, includeFontPadding: false },
+  by: { fontFamily: fonts.regular, color: colors.muted, includeFontPadding: false, marginTop: 2 },
 })

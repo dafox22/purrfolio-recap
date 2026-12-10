@@ -113,12 +113,6 @@ function stopPill() {
   coming = null
 }
 
-// The pill goes in now, also one that was about to come out.
-export function tuckPill() {
-  stopPill()
-  set({ out: false })
-}
-
 // The pill comes out, at once or after a wait, and tucks itself in again.
 function announce(wait = 0) {
   stopPill()

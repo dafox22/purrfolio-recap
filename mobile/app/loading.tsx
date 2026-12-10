@@ -6,7 +6,7 @@ import { MittensSniff } from '@/components/recap/mittens-sniff'
 import { Fade } from '@/components/recap/motion'
 import { Attribution, RecapScreen } from '@/components/recap/screen'
 import { colors, fonts } from '@/constants/theme'
-import { QUICK_FADE_MS, setScene, tuckPill } from '@/features/music/music'
+import { QUICK_FADE_MS, setScene } from '@/features/music/music'
 import { useRecapJob } from '@/features/recap/use-recap-job'
 import { useSession } from '@/features/session/session-provider'
 
@@ -84,11 +84,7 @@ export default function Loading() {
   }, [ready])
   useEffect(() => {
     if (!ready) return
-    const lift = setTimeout(() => {
-      setLeaving(true)
-      // The pill with the name of the song goes with the screen, so it does not cover the intro.
-      tuckPill()
-    }, READY_SHOWN_MS)
+    const lift = setTimeout(() => setLeaving(true), READY_SHOWN_MS)
     const go = previewing ? null : setTimeout(() => router.replace('/recap'), READY_SHOWN_MS + (still ? 0 : LEAVE_MS))
     return () => {
       clearTimeout(lift)
