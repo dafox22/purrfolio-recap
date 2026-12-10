@@ -272,6 +272,7 @@ Share:
 - **7 You were early: a finger on the chart reads it** (Foxy, 10 Dec). While a finger rests on the holders chart or moves along it, a thin line, a dot on the curve and a small bubble show the holders and the date under the finger (three digits that count, "Today" at the right end). Lifting the finger hides it, a swipe up or down still moves the story. The server sends the date of every point of the line (`early.dates`), story version 9. No extra Coingecko calls. Known limit: a drag that starts at the very left edge of the screen is Android's own back gesture and leaves the story, as it did before.
 - **7 You were early: the dot and the first number agree now.** The dot was placed by the time of the buy on a line drawn point by point, so after a gap in Coingecko's weekly readings it stood weeks too far right, on a much higher number than "from 180 holders". Now the line is drawn by the dates of its points and the dot sits on the weekly reading the first number comes from (the last one before the buy). A finger close to the dot snaps to it. Story version 10.
 - **7 You were early: the reading closest to the buy counts** (Foxy, 10 Dec). Coingecko has one holders reading a week. The screen took the last one before the buy, which is always the lower one on a growing token. Now it takes the reading closest to the buy, before it or after it (equally far: the earlier one), so the number is always one Coingecko reported and is not always the kind one. Under "Powered by Coingecko" the screen says in small type "Based on the closest weekly snapshot". Story version 11. On Foxy's wallets the screen moved from $KERMIT (5x) to $TTWO (169x): the reading before that buy had 2 holders, under the minimum of 50, so the old rule threw the token out; the closest reading has 1,346.
+- **8 Still standing: a tap on a dot names its token** (Foxy, 10 Dec). A bubble over the dot says "Still trading" or "Gone" and shows the logo, the ticker and the name of the token from Coingecko. A token Coingecko has no ticker for says "Unknown token". A tap on the dot again or anywhere outside closes it. The server sends one entry per dot (`standing.tokens`), story version 12. No extra Coingecko calls. Seen on Foxy's wallets: all five gone tokens have no trade in the last 24 hours, one of them ($RNGR) still has about 53,000 USD in its pools. Now that the dot has a name, "Gone" for such a token may read as wrong (see "Waiting on Foxy").
 
 ## Waiting on Foxy
 
@@ -284,6 +285,7 @@ Share:
 7. The year card image says "Get yours: Purrfolio Recap on the dApp Store" while the app is not in the store yet.
 8. A wallet with many tokens (or a second wallet added), so DNA, You were early and Still standing show with real data.
 9. The wording of the share cards and the choices in "Assumptions made in session 6".
+10. Still standing, what counts as "gone": today a token is gone when its pools hold under 1,000 USD or nobody traded it in the last 24 hours. A token with money in its pools and one quiet day is named "Gone" too. Keep the rule, or count a token as gone only when the money is gone?
 
 ## Next steps
 
