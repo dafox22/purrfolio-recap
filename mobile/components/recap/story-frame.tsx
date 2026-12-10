@@ -1,19 +1,31 @@
 import { ReactNode, useMemo, useRef } from 'react'
 import { GestureResponderEvent, StyleSheet, Text, View } from 'react-native'
 import Animated, { useReducedMotion } from 'react-native-reanimated'
+import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { NextArrow } from '@/components/recap/next-arrow'
 import { Attribution, RecapScreen } from '@/components/recap/screen'
 import { colors, fonts } from '@/constants/theme'
 
-// The frame of every story part (build notes, sections 2 and 3): the thin progress line on top,
-// the part itself, and the footer with the round arrow on the left and the data source on the
-// right. Swipe up or the arrow is the next part, swipe down is one part back.
-// The step of the part on show fills like a loading bar while the motion of the part plays
-// (Foxy, 10 Dec). Nothing moves on when it is full.
+// The frame of every story part (build notes, sections 2 and 3): the part itself, the footer
+// with the round arrow on the left and the data source on the right, and the progress column on
+// the right edge. Swipe up or the arrow is the next part, swipe down is one part back.
+// The progress is a column because the recap moves up and down (Foxy, 10 Dec). The bar of the
+// part on show is longer and fills from top to bottom like a loading bar while the motion of
+// the part plays. Nothing moves on when it is full.
 
 // One step per story screen. A wallet with all of them has 9, the card is step 9.
 const ALL_STEPS = 9
 const SWIPE = 56
+// The progress column: 9 px from the right edge of the screen, bars 3 px wide and 5 px apart.
+// A bar is 12 px tall, the one of the part on show 26 px. A change of step takes GROW_MS.
+const COLUMN_RIGHT = 9
+const BAR = 12
+const BAR_NOW = 26
+const GROW_MS = 350
+// The frame of the screen pads its content by this much on each side (RecapScreen).
+const SIDE = 24
+const PAD_TOP = 20
+const PAD_BOTTOM = 28
 
 // The change between parts, in two steps: the part on show fades out and moves 28 px away
 // (0.2 s), then the new one is built and fades in from 28 px on the other side (0.42 s). Going
@@ -39,12 +51,12 @@ export interface StoryPart {
 // part ends, in the time the motion of the part takes.
 function StepFill({ from, to, ms }: { from: number; to: number; ms: number }) {
   const still = useReducedMotion()
-  const grow = useMemo(() => ({ from: { transform: [{ scaleX: from }] }, to: { transform: [{ scaleX: to }] } }), [from, to])
+  const grow = useMemo(() => ({ from: { transform: [{ scaleY: from }] }, to: { transform: [{ scaleY: to }] } }), [from, to])
   return (
     <Animated.View
       style={[
-        styles.stepDone,
-        { transformOrigin: 'left center', transform: [{ scaleX: to }] },
+        styles.fill,
+        { transformOrigin: 'center top', transform: [{ scaleY: to }] },
         !still && ms > 0 && { animationName: grow, animationDuration: `${ms}ms`, animationDelay: `${ENTER_WAIT_MS}ms`, animationTimingFunction: 'linear', animationFillMode: 'both' },
       ]}
     />
@@ -55,7 +67,7 @@ interface StoryFrameProps {
   // 1 is the first story screen.
   step: number
   // How many story screens this wallet gets: a screen without data is left out, and the
-  // progress line then has one step less, so it is full on the last screen.
+  // progress column then has one bar less, so it is full on the last screen.
   steps?: number
   // For a screen with several parts: which part shows, and how many there are.
   part?: number
@@ -78,6 +90,7 @@ interface StoryFrameProps {
 
 export function StoryFrame({ step, steps = ALL_STEPS, part = 1, parts = 1, fillMs = 0, onNext, onBack, current, leaving, direction, source = true, note }: StoryFrameProps) {
   const still = useReducedMotion()
+  const insets = useSafeAreaInsets()
   // Where the finger went down. It is kept here and not in a swipe object made anew on every
   // change of part: that lost the swipe that was under way, so quick swipes went missing.
   const from = useRef({ x: 0, y: 0 })
@@ -100,14 +113,8 @@ export function StoryFrame({ step, steps = ALL_STEPS, part = 1, parts = 1, fillM
           else if (dy > SWIPE) onBack()
         }}
       >
-        <View style={styles.progress} accessible accessibilityRole="progressbar" accessibilityLabel={`Screen ${step} of ${steps}`}>
-          {Array.from({ length: steps }, (_, index) => (
-            <View key={index} style={styles.step}>
-              {/* The key is the part's own, so the step of a new part fills from its start. */}
-              {index + 1 < step ? <View style={styles.stepDone} /> : index + 1 === step ? <StepFill key={current.key} from={(part - 1) / parts} to={part / parts} ms={fillMs} /> : null}
-            </View>
-          ))}
-        </View>
+        {/* The room of the old progress line on top: kept, so every part stays where it was. */}
+        <View style={styles.room} accessible accessibilityRole="progressbar" accessibilityLabel={`Screen ${step} of ${steps}`} />
         <View style={{ flex: 1 }}>
           {/* The key is the part's own, so a new part is a new view and comes in from the start. */}
           <Animated.View
@@ -139,15 +146,35 @@ export function StoryFrame({ step, steps = ALL_STEPS, part = 1, parts = 1, fillM
             </View>
           ) : null}
         </View>
+        {/* The progress column, above the part and centred on the height of the screen. It takes no touches. */}
+        <View pointerEvents="none" style={[styles.column, { top: -(insets.top + PAD_TOP), bottom: -(insets.bottom + PAD_BOTTOM) }]}>
+          {Array.from({ length: steps }, (_, index) => {
+            const now = index + 1 === step
+            return (
+              // The old bar shrinks while the new one grows, so the column keeps its height and does not jump.
+              <Animated.View key={index} style={[styles.bar, { height: now ? BAR_NOW : BAR }, !still && { transitionProperty: 'height', transitionDuration: GROW_MS, transitionTimingFunction: 'ease-out' }]}>
+                <Animated.View style={[styles.glow, { opacity: now ? 1 : 0 }, !still && { transitionProperty: 'opacity', transitionDuration: GROW_MS, transitionTimingFunction: 'ease-out' }]} />
+                <View style={styles.track}>
+                  {/* The key is the part's own, so the bar of a new part fills from its start. */}
+                  {index + 1 < step ? <View style={styles.fill} /> : now ? <StepFill key={current.key} from={(part - 1) / parts} to={part / parts} ms={fillMs} /> : null}
+                </View>
+              </Animated.View>
+            )
+          })}
+        </View>
       </View>
     </RecapScreen>
   )
 }
 
 const styles = StyleSheet.create({
-  progress: { flexDirection: 'row', gap: 4 },
-  step: { flex: 1, height: 3, borderRadius: 2, backgroundColor: 'rgba(255,248,231,0.22)', overflow: 'hidden' },
-  stepDone: { height: '100%', width: '100%', borderRadius: 2, backgroundColor: colors.milk },
+  room: { height: 3 },
+  column: { position: 'absolute', right: COLUMN_RIGHT - SIDE, justifyContent: 'center', gap: 5 },
+  bar: { width: 3 },
+  // A soft milk light around the bar of the part on show.
+  glow: { ...StyleSheet.absoluteFill, borderRadius: 1.5, boxShadow: '0 0 8px rgba(255,248,231,0.35)' },
+  track: { ...StyleSheet.absoluteFill, borderRadius: 1.5, backgroundColor: 'rgba(255,248,231,0.22)', overflow: 'hidden' },
+  fill: { width: '100%', height: '100%', backgroundColor: colors.milk },
   source: { alignItems: 'flex-end' },
   // The data source row is tall for the finger: the note moves up to sit right under its words.
   note: { marginTop: -12, fontFamily: fonts.regular, fontSize: 11, lineHeight: 14, color: colors.quiet },

@@ -30,13 +30,13 @@ const TOUCH_RIGHT = 7
 const PILL_PAD = 6
 // Tucked in, this much of the disc is past the right edge of the screen (16 of 36 px show).
 const HIDDEN = 20
-// The top edge of the pill. Under the progress line of the story: 17 px below it. On the
+// The top edge of the pill. On the story screens: 17 px under the room on top where the progress line was. On the
 // screens with the brand bar (Foxy, 10 Dec): under the line of the bar, so it does not cross it.
 const UNDER_PROGRESS = 17
 const UNDER_BAR = 58
 const MOVE_MS = 400
 // The pill moves this far to the left when it comes out: its right edge then stands on the
-// side margin of the screens (24 px), in line with the end of the bar and the progress line.
+// side margin of the screens (24 px), in line with the end of the bar.
 const SLIDE = 50
 // Muted, the disc and the words of the pill go grey.
 const MUTED_OPACITY = 0.45
@@ -99,7 +99,7 @@ export function MusicRecord() {
   const { out } = music
   // Stopped from outside looks like muted: the record stands still and a tap plays again.
   const muted = music.muted || music.silenced
-  // The story screens carry the progress line, the others the brand bar.
+  // The story screens have no brand bar (their progress is the column on the right edge).
   const top = pathname === '/story' ? insets.top + 20 + UNDER_PROGRESS * scale : insets.top + UNDER_BAR
   // Hard spaces: Android can drop the last word of a text that sets its own width in a row.
   const hard = (text: string) => text.replace(/ /g, ' ')

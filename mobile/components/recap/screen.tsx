@@ -114,7 +114,7 @@ export function Backdrop() {
 
 // The frame every screen shares: the header row with its line. The ink ground and the lights
 // are behind it, drawn once for the whole app.
-// The story screens pass bar={false}: they carry the progress line instead of the brand bar.
+// The story screens pass bar={false}: they carry the progress column instead of the brand bar.
 // `year` is the label on the right of the brand bar: 2026, or another year as text, or none.
 // `leaving`: the content is on its way out (see useLeave).
 export function RecapScreen({ children, year = true, bar = true, leaving = false }: PropsWithChildren<{ year?: boolean | string; bar?: boolean; leaving?: boolean }>) {

@@ -48,7 +48,7 @@ type PartKey =
 
 interface Part {
   key: PartKey
-  // The story screen this part belongs to (the place on the progress line), and its place in it.
+  // The story screen this part belongs to (the place in the progress column), and its place in it.
   step: number
   part: number
   parts: number
@@ -57,7 +57,7 @@ interface Part {
 // A part that shows no data (a question) carries no data source line.
 const NO_SOURCE: PartKey[] = ['guess', 'dnaQuestion', 'pack']
 // How long the motion of each part takes, from its first line to the last thing that comes in
-// (the count, the chart, the late line). The step on the progress line fills in this time.
+// (the count, the chart, the late line). The bar of the part in the progress column fills in this time.
 // Change it here when the motion of a part gets longer or shorter.
 const MOTION_MS: Record<PartKey, number> = {
   first: 2500,
