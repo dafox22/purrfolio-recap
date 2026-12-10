@@ -9,7 +9,8 @@ import { HeroText } from '@/components/recap/hero-text'
 import { Fade, Rise, Voice } from '@/components/recap/motion'
 import { RecapScreen, useScale } from '@/components/recap/screen'
 import { colors, DESIGN_WIDTH, fonts } from '@/constants/theme'
-import { FIRST_GOAL, GOALS, GoalId, goalText, OWN_MAX_CHARS, OWN_MAX_WORDS, ownWords, trimOwn, useGoal } from '@/features/recap/goal'
+import { GOALS, GoalId, goalText, useGoal } from '@/features/recap/goal'
+import { cleanOwn, hasBlocked, OWN_MAX_CHARS, OWN_MAX_WORDS, ownWords } from '@/features/recap/own-goal'
 import { useStory } from '@/features/recap/use-story'
 import { useSession } from '@/features/session/session-provider'
 import { openPurrfolio } from '@/utils/open-purrfolio'
@@ -31,13 +32,15 @@ function PencilIcon({ color }: { color: string }) {
   )
 }
 
-function Goal({ picked, own, onPick, onOwn, onSet }: { picked: GoalId; own: string; onPick: (id: GoalId) => void; onOwn: (text: string) => void; onSet: () => void }) {
+function Goal({ picked, own, onPick, onOwn, onSet }: { picked: GoalId | null; own: string; onPick: (id: GoalId) => void; onOwn: (text: string) => void; onSet: () => void }) {
   const scale = useScale()
   const scroll = useRef<ComponentRef<typeof ScrollView>>(null)
   const box = useRef<ComponentRef<typeof View>>(null)
   const field = useRef<ComponentRef<typeof TextInput>>(null)
   // The keyboard opens on a tap on "Other", not when the screen opens with "Other" picked before.
   const [tapped, setTapped] = useState(false)
+  // True after the filter took something out of what was typed. The field then says why.
+  const [blocked, setBlocked] = useState(false)
   // How far the keyboard covers the page. While it is up the page ends at the keyboard and can
   // move, so the field and the button come into view.
   const [covered, setCovered] = useState(0)
@@ -104,7 +107,10 @@ function Goal({ picked, own, onPick, onOwn, onSet }: { picked: GoalId; own: stri
                 autoFocus={tapped}
                 multiline
                 value={own}
-                onChangeText={(text) => onOwn(trimOwn(text))}
+                onChangeText={(text) => {
+                  setBlocked(hasBlocked(text))
+                  onOwn(cleanOwn(text))
+                }}
                 placeholder="Write your own goal"
                 placeholderTextColor="rgba(255,200,87,0.45)"
                 selectionColor={colors.gold}
@@ -118,7 +124,7 @@ function Goal({ picked, own, onPick, onOwn, onSet }: { picked: GoalId; own: stri
                 style={styles.ownInput}
               />
               <View style={styles.ownRow}>
-                <Text style={styles.ownNote}>Your own words</Text>
+                <Text style={[styles.ownNote, blocked && { color: colors.milk }]}>{blocked ? 'Letters only, no numbers or links' : 'Your own words'}</Text>
                 <Text style={styles.ownNote}>
                   {ownWords(own)} / {OWN_MAX_WORDS} words
                 </Text>
@@ -127,7 +133,7 @@ function Goal({ picked, own, onPick, onOwn, onSet }: { picked: GoalId; own: stri
           ) : null}
         </Fade>
         <View style={{ marginTop: 'auto', paddingTop: 20 }}>
-          <PrimaryButton label="Set my goal" iconAfter={<ArrowIcon />} onPress={onSet} />
+          <PrimaryButton label="Set my goal" iconAfter={<ArrowIcon />} disabled={!picked} onPress={onSet} />
         </View>
       </ScrollView>
     </View>
@@ -196,9 +202,9 @@ export default function EndRoute() {
   const [picked, setPicked] = useState<GoalId | null>(null)
   const [typed, setTyped] = useState<string | null>(null)
   const [slide, setSlide] = useState<'goal' | 'promise'>('goal')
-  // The goal that was set before is picked again when the screen opens. The first time it is
-  // Stake $SKR.
-  const choice = picked ?? goal?.id ?? FIRST_GOAL
+  // The goal that was set before is picked again when the screen opens. The first time nothing
+  // is picked: the choice is the user's.
+  const choice = picked ?? goal?.id ?? null
   const own = typed ?? goal?.own ?? ''
 
   useEffect(() => {
@@ -235,6 +241,7 @@ export default function EndRoute() {
             onPick={setPicked}
             onOwn={setTyped}
             onSet={() => {
+              if (!choice) return
               Keyboard.dismiss()
               setGoal({ id: choice, own })
               setSlide('promise')
@@ -242,7 +249,7 @@ export default function EndRoute() {
           />
         ) : (
           <PromiseSlide
-            text={goalText({ id: choice, own })}
+            text={choice ? goalText({ id: choice, own }) : null}
             onAgain={() => {
               // Back to the intro of the same recap.
               router.dismissTo('/recap')
