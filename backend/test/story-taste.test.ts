@@ -115,7 +115,10 @@ test('you were early: holders at the week of the buy against today', () => {
   assert.deepEqual(early.line, [2600, 3142, 5000, 9000, 20_000, 38_000, 41_280])
   // Every point of the line has its date, the last one is today.
   assert.deepEqual(early.dates, [week(1), week(2), week(3), week(4), week(5), week(6), NOW])
-  assert.ok(early.you > 0 && early.you < 0.1)
+  // The dot sits on the weekly point the first number was read at.
+  assert.equal(early.you, (week(2) - week(1)) / (NOW - week(1)))
+  assert.equal(early.dates[1], week(2))
+  assert.equal(roundHolders(early.line[1]), early.from)
 })
 
 test('you were early: the rules that keep a token out, and the biggest growth wins', () => {

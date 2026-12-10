@@ -49,15 +49,29 @@ function HoldersLine({ early, width }: { early: EarlyData; width: number }) {
   const high = Math.max(...early.line)
   const span = high - low || 1
   const last = Math.max(1, early.line.length - 1)
-  const x = (index: number) => (index / last) * DESIGN_WIDTH
+  // The points sit where their dates are, so a quiet stretch without a reading is as long as it
+  // was. A story without dates spreads them evenly.
+  const dates = early.dates && early.dates.length === early.line.length ? early.dates : null
+  const time = dates ? dates[last] - dates[0] || 1 : last
+  const x = (index: number) => ((dates ? dates[index] - dates[0] : index) / time) * DESIGN_WIDTH
   const y = (value: number) => BOTTOM - ((value - low) / span) * (BOTTOM - TOP)
   const path = early.line.map((value, index) => `${index === 0 ? 'M' : 'L'}${x(index).toFixed(1)} ${y(value).toFixed(1)}`).join(' ')
-  // The dot sits on the line, between the two points around the buy.
-  const at = early.you * last
-  const before = Math.min(last, Math.floor(at))
-  const after = Math.min(last, before + 1)
-  const youValue = early.line[before] + (early.line[after] - early.line[before]) * (at - before)
-  const youX = Math.min(DESIGN_WIDTH - 24, Math.max(24, x(at)))
+  // What the line says at a place across the chart, between the two points around it.
+  const readAt = (across: number) => {
+    let to = 1
+    while (to < last && x(to) < across) to++
+    const from = to - 1
+    const room = x(to) - x(from)
+    const part = room > 0 ? Math.min(1, Math.max(0, (across - x(from)) / room)) : 0
+    return {
+      value: early.line[from] + (early.line[to] - early.line[from]) * part,
+      date: dates ? dates[from] + (dates[to] - dates[from]) * part : null,
+    }
+  }
+  // The dot sits on the reading the wallets joined at.
+  const youAcross = early.you * DESIGN_WIDTH
+  const youValue = readAt(youAcross).value
+  const youX = Math.min(DESIGN_WIDTH - 24, Math.max(24, youAcross))
   const youY = y(youValue)
 
   // The finger on the chart, in the units of the drawing. Null while nothing touches it.
@@ -77,18 +91,7 @@ function HoldersLine({ early, width }: { early: EarlyData; width: number }) {
       onPanResponderTerminate: stop,
     })
   }, [left, unit])
-  // What the line says under the finger, between the two points around it.
-  const read = (() => {
-    if (finger === null) return null
-    const place = (finger / DESIGN_WIDTH) * last
-    const from = Math.min(last, Math.floor(place))
-    const to = Math.min(last, from + 1)
-    const part = place - from
-    const value = early.line[from] + (early.line[to] - early.line[from]) * part
-    const dates = early.dates
-    const date = dates && dates.length === early.line.length ? dates[from] + (dates[to] - dates[from]) * part : null
-    return { value, date, today: place > last - 0.25 }
-  })()
+  const read = finger === null ? null : { ...readAt(finger), today: finger > DESIGN_WIDTH - 6 }
 
   return (
     <View style={{ width, height: CHART_HEIGHT * unit }} {...touch.panHandlers}>

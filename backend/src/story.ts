@@ -16,7 +16,7 @@ import { SOL_MINTS } from './tokens.ts'
 
 // Raised whenever the story gains or changes a field, so a stored recap of an older shape is
 // computed again instead of being shown with holes.
-export const STORY_VERSION = 9
+export const STORY_VERSION = 10
 
 export interface FirstTrade {
   // The ticker without the "$". The app adds it.

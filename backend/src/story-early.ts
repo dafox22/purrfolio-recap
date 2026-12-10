@@ -16,7 +16,8 @@ export interface Early {
   line: number[]
   // UNIX seconds of every point of the line, so a finger on the chart can read a date.
   dates: number[]
-  // Where on that line the buy sits, 0 is its first point and 1 its last.
+  // Where in the time of that line the wallets joined, 0 is its first point and 1 its last. It is
+  // the weekly point `from` was read at, so the dot sits on the number the screen names.
   you: number
 }
 
@@ -72,7 +73,9 @@ export function buildEarly(candidates: EarlyCandidate[], now: number): Early | n
   const points: HolderPoint[] = [...chart.slice(start), [now, best.today]]
   const span = points[points.length - 1][0] - points[0][0]
   const step = Math.max(1, Math.ceil(points.length / MAX_LINE_POINTS))
-  const kept = points.filter((_, i) => i % step === 0 || i === points.length - 1)
+  // The point of the buy always stays on the line.
+  const joined = best.index - start
+  const kept = points.filter((_, i) => i % step === 0 || i === points.length - 1 || i === joined)
   return {
     symbol: best.candidate.symbol,
     month: best.candidate.month,
@@ -81,6 +84,6 @@ export function buildEarly(candidates: EarlyCandidate[], now: number): Early | n
     to: roundHolders(best.today),
     line: kept.map((point) => point[1]),
     dates: kept.map((point) => point[0]),
-    you: span > 0 ? Math.min(1, Math.max(0, (Math.max(best.candidate.boughtAt, points[0][0]) - points[0][0]) / span)) : 0,
+    you: span > 0 ? (points[joined][0] - points[0][0]) / span : 0,
   }
 }
