@@ -315,6 +315,7 @@ Share:
   - Music: a fade that takes over from another one goes on from the volume it has. When something else stops the player (another app takes the sound), the record stands still and says "MUTED"; a tap on the open pill plays again, and it follows when the sound comes back by itself. Checked on the phone: play, mute, play again, background and back. The case of another app taking the sound is NOT tested on the phone.
   - Bot screen: it keeps the text it opened with while it leaves, and "Remove it and continue" takes one tap only.
   - Left as it is: the share sheet needs Android 14 or newer to notice a screenshot (the Seeker has Android 16). The goal screen forgets a choice that was not set when the user goes back.
+- **The next arrow is dark smoked glass** (Foxy, 10 Dec). One shared component, 48 px, fill rgba(12,10,18,0.42) over a blur (new package `expo-blur`, so the app was built anew), a 1 px Warm Milk ring at 40% on the inner edge, a thin arrow down (23 px, stroke 1.6). The nudge is gone. Pressed: lighter glass and 95%. Checked on the Seeker: the look, the pressed state, the tap. The blur costs about 1 to 2 ms on the median frame and no more slow frames (numbers in the build notes). Under the arrow there is only the soft ground, so with and without the blur the arrow looks almost the same (with it: a fine grain and a little darker). Foxy was told and decides whether the blur stays.
 
 ## Waiting on Foxy
 
