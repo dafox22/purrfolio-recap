@@ -91,7 +91,9 @@ function HoldersLine({ early, width }: { early: EarlyData; width: number }) {
       onPanResponderTerminate: stop,
     })
   }, [left, unit])
-  const read = finger === null ? null : { ...readAt(finger), today: finger > DESIGN_WIDTH - 6 }
+  // Close to the dot the finger snaps to it, so the readout there is the number the screen names.
+  const held = finger !== null && Math.abs(finger - youAcross) < 8 ? youAcross : finger
+  const read = held === null ? null : { ...readAt(held), today: held > DESIGN_WIDTH - 6 }
 
   return (
     <View style={{ width, height: CHART_HEIGHT * unit }} {...touch.panHandlers}>
@@ -117,11 +119,11 @@ function HoldersLine({ early, width }: { early: EarlyData; width: number }) {
         </Svg>
         <Text style={[styles.you, { left: youX * unit - 30, top: (youY + 11) * unit }]}>You</Text>
       </Fade>
-      {finger !== null && read ? (
+      {held !== null && read ? (
         <View pointerEvents="none" style={StyleSheet.absoluteFill}>
-          <View style={[styles.fingerLine, { left: finger * unit - 0.5, top: -8 * unit, height: (BOTTOM + 8) * unit }]} />
-          <View style={[styles.fingerDot, { left: finger * unit - 8, top: y(read.value) * unit - 8 }]} />
-          <View style={[styles.pill, { left: Math.min(width - PILL_WIDTH - 8, Math.max(8, finger * unit - PILL_WIDTH / 2)), top: -50 * unit }]}>
+          <View style={[styles.fingerLine, { left: held * unit - 0.5, top: -8 * unit, height: (BOTTOM + 8) * unit }]} />
+          <View style={[styles.fingerDot, { left: held * unit - 8, top: y(read.value) * unit - 8 }]} />
+          <View style={[styles.pill, { left: Math.min(width - PILL_WIDTH - 8, Math.max(8, held * unit - PILL_WIDTH / 2)), top: -50 * unit }]}>
             <Text numberOfLines={1} style={styles.pillValue}>
               {number(roundHolders(read.value))} holders
             </Text>

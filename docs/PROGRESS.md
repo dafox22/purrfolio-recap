@@ -270,6 +270,7 @@ Share:
 - **6 DNA: the note "Counted by trades, not by money" is gone** (Foxy, 10 Dec). The corner says only "Powered by Coingecko". The warm line of the mixed case is "Why pick just one?" now (was "You taste everything once.").
 - **6 DNA: a tap on a block of the chart shows its tokens** (Foxy, 10 Dec). A bubble over the month names the group, the month and the three most traded tokens of that block with their logo and their trades in that month. The grey block shows the top three of everything outside the shown groups. A tap on the same block or anywhere outside the chart closes it. No hit area help for small blocks (Foxy: the user has to hit it). No extra Coingecko calls: the server already knows the token, the month and the group of every trade. Story version 8. The bubble is not part of any share image.
 - **7 You were early: a finger on the chart reads it** (Foxy, 10 Dec). While a finger rests on the holders chart or moves along it, a thin line, a dot on the curve and a small bubble show the holders and the date under the finger (three digits that count, "Today" at the right end). Lifting the finger hides it, a swipe up or down still moves the story. The server sends the date of every point of the line (`early.dates`), story version 9. No extra Coingecko calls. Known limit: a drag that starts at the very left edge of the screen is Android's own back gesture and leaves the story, as it did before.
+- **7 You were early: the dot and the first number agree now.** The dot was placed by the time of the buy on a line drawn point by point, so after a gap in Coingecko's weekly readings it stood weeks too far right, on a much higher number than "from 180 holders". Now the line is drawn by the dates of its points and the dot sits on the weekly reading the first number comes from (the last one before the buy). A finger close to the dot snaps to it. Story version 10. Open question for Foxy: the reading before the buy is the lower one, so the growth is the kindest reading the data allows (see "Waiting on Foxy").
 
 ## Waiting on Foxy
 
@@ -282,6 +283,7 @@ Share:
 7. The year card image says "Get yours: Purrfolio Recap on the dApp Store" while the app is not in the store yet.
 8. A wallet with many tokens (or a second wallet added), so DNA, You were early and Still standing show with real data.
 9. The wording of the share cards and the choices in "Assumptions made in session 6".
+10. You were early, which reading counts as "holders at the buy": Coingecko has one holders reading a week. The screen takes the last one before the buy. On Foxy's wallet the buy was three days after a reading of 184 and four days before one of 684, so "5x" is the kindest reading; with the later one the screen would not show at all (under 3x). Keep the reading before the buy, or take the one closest to the buy?
 
 ## Next steps
 
