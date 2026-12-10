@@ -1,5 +1,6 @@
 import { StyleSheet, Text, View } from 'react-native'
-import Animated, { useReducedMotion } from 'react-native-reanimated'
+import Animated from 'react-native-reanimated'
+import { useStill } from '@/components/recap/snapshot'
 import { DayMoodGauge, moodWord } from '@/components/recap/mood-gauge'
 import { Fade, Rise, Voice } from '@/components/recap/motion'
 import { useScale } from '@/components/recap/screen'
@@ -29,7 +30,7 @@ const popFrames = {
 const floatFrames = { from: { transform: [{ translateY: 0 }] }, to: { transform: [{ translateY: -8 }] } }
 
 function DateDisc({ first, size }: { first: FirstTradeData; size: number }) {
-  const still = useReducedMotion()
+  const still = useStill()
   const start = Date.UTC(YEAR, 0, 1)
   const minutes = Math.max(0, Math.round((Date.UTC(YEAR, first.month, first.day, first.hour, first.minute) - start) / MINUTE_MS))
   // The disc rolls like a clock from 1 January 00:00 to the moment of the trade. It pops in at

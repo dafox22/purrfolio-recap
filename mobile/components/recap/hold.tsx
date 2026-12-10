@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { StyleSheet, Text, View } from 'react-native'
-import Animated, { useReducedMotion } from 'react-native-reanimated'
+import Animated from 'react-native-reanimated'
+import { useStill } from '@/components/recap/snapshot'
 import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg'
 import { Rise, Voice } from '@/components/recap/motion'
 import { useScale } from '@/components/recap/screen'
@@ -73,7 +74,7 @@ const dateOf = (index: number) => {
 // The trades of the year are all the recap has, so a buy before 2026 is never seen: the gold
 // never starts "before the year" here.
 function MonthChart({ hold, width }: { hold: HoldData; width: number }) {
-  const still = useReducedMotion()
+  const still = useStill()
   const unit = width / CONTENT_WIDTH
   // The widths of the two labels as drawn. Until both are known the labels are not shown.
   const [sizes, setSizes] = useState<{ bought?: number; end?: number }>({})

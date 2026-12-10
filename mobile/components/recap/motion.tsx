@@ -1,6 +1,7 @@
 import { PropsWithChildren } from 'react'
 import { StyleProp, TextStyle, View, ViewStyle } from 'react-native'
-import Animated, { useReducedMotion } from 'react-native-reanimated'
+import Animated from 'react-native-reanimated'
+import { inMyVoice, useSnapshot, useStill } from '@/components/recap/snapshot'
 import { colors, easeOut, fonts } from '@/constants/theme'
 
 // The three ways things arrive on the boards: rise, fade and the word by word voice line.
@@ -15,7 +16,7 @@ interface MotionProps {
 }
 
 export function Rise({ children, delay = 0, style }: PropsWithChildren<MotionProps>) {
-  const still = useReducedMotion()
+  const still = useStill()
   return (
     <Animated.View
       style={[
@@ -35,7 +36,7 @@ export function Rise({ children, delay = 0, style }: PropsWithChildren<MotionPro
 }
 
 export function Fade({ children, delay = 0, style }: PropsWithChildren<MotionProps>) {
-  const still = useReducedMotion()
+  const still = useStill()
   return (
     <Animated.View
       style={[
@@ -68,7 +69,9 @@ export function Voice({
   delay?: number
   style?: StyleProp<ViewStyle>
 }) {
-  const still = useReducedMotion()
+  const still = useStill()
+  const snapshot = useSnapshot()
+  if (snapshot) text = inMyVoice(text)
   const textStyle: TextStyle = { fontFamily: fonts.serif, fontSize: size, lineHeight: size * 1.08, color }
   return (
     <View accessible focusable={false} accessibilityLabel={text} style={[{ flexDirection: 'row', flexWrap: 'wrap', columnGap: size * 0.22 }, style]}>

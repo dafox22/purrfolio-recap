@@ -1,6 +1,7 @@
 import { useEffect, useMemo } from 'react'
 import { View } from 'react-native'
-import Animated, { Easing, interpolate, useAnimatedProps, useAnimatedStyle, useReducedMotion, useSharedValue, withDelay, withTiming } from 'react-native-reanimated'
+import Animated, { Easing, interpolate, useAnimatedProps, useAnimatedStyle, useSharedValue, withDelay, withTiming } from 'react-native-reanimated'
+import { useStill } from '@/components/recap/snapshot'
 import Svg, { Circle, Defs, G, LinearGradient, Path, Stop, Text as SvgText } from 'react-native-svg'
 import { colors, fonts } from '@/constants/theme'
 
@@ -63,7 +64,7 @@ function measureTrack(points: Point[]) {
 }
 
 export function SolLine({ data, width }: { data: SolLineData; width: number }) {
-  const still = useReducedMotion()
+  const still = useStill()
   const progress = useSharedValue(still ? 1 : 0)
   const marks = useSharedValue(still ? 1 : 0)
 

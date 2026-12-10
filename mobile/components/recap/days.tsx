@@ -1,5 +1,6 @@
 import { StyleSheet, Text, View } from 'react-native'
-import Animated, { useReducedMotion } from 'react-native-reanimated'
+import Animated from 'react-native-reanimated'
+import { useStill } from '@/components/recap/snapshot'
 import { Heatmap } from '@/components/recap/heatmap'
 import { Fade, Rise, Voice } from '@/components/recap/motion'
 import { useScale } from '@/components/recap/screen'
@@ -44,7 +45,7 @@ const HOUR_LABELS: [number, string][] = [
 
 // The busiest day hour by hour: 24 bars, the busiest hour in gold.
 function HourBars({ hours, topHour, width }: { hours: number[]; topHour: number; width: number }) {
-  const still = useReducedMotion()
+  const still = useStill()
   const unit = width / CONTENT_WIDTH
   const top = Math.max(1, hours[topHour])
   return (

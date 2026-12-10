@@ -1,6 +1,7 @@
 import { PropsWithChildren, useEffect, useState } from 'react'
 import { StyleProp, StyleSheet, Text, TextStyle, View, ViewStyle } from 'react-native'
-import Animated, { useReducedMotion } from 'react-native-reanimated'
+import Animated from 'react-native-reanimated'
+import { inMyVoice, useSnapshot, useStill } from '@/components/recap/snapshot'
 import { Fade } from '@/components/recap/motion'
 import Svg, { Circle, Defs, RadialGradient, Stop } from 'react-native-svg'
 import { colors, easeOut, fonts } from '@/constants/theme'
@@ -18,7 +19,7 @@ const NUMBER_SHOWS_MS = 300
 // starts after `wait`, when its number comes into view: started with the part, most of the
 // count ran before anything showed and only its end was seen.
 export function useCountUp(target: number, ms = 1100, wait = NUMBER_SHOWS_MS) {
-  const still = useReducedMotion()
+  const still = useStill()
   const [shown, setShown] = useState(still ? target : 0)
   useEffect(() => {
     if (still) return
@@ -129,7 +130,7 @@ const floatFrames = { from: { transform: [{ translateY: 0 }] }, to: { transform:
 
 // The gold disc of a story screen: tilted, it pops in at 0.75 s and then floats.
 export function Disc({ size, label, children }: PropsWithChildren<{ size: number; label: string }>) {
-  const still = useReducedMotion()
+  const still = useStill()
   return (
     <Animated.View
       accessible
@@ -173,9 +174,11 @@ export function SoftLight({ size, stops, id }: { size: number; stops: { at: numb
 
 // The milk serif words next to the giant number, like "days" or "of your active days".
 export function SerifLine({ text, size, delay = 500, style }: { text: string; size: number; delay?: number; style?: StyleProp<ViewStyle> }) {
+  // On the share image these words go on in the user's own voice, like the gold line above them.
+  const snapshot = useSnapshot()
   return (
     <Fade delay={delay} style={style}>
-      <Text style={{ fontFamily: fonts.serif, fontSize: size, lineHeight: size * 1.05, color: colors.milk }}>{text}</Text>
+      <Text style={{ fontFamily: fonts.serif, fontSize: size, lineHeight: size * 1.05, color: colors.milk }}>{snapshot ? inMyVoice(text) : text}</Text>
     </Fade>
   )
 }

@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react'
 import { PanResponder, StyleSheet, Text, useWindowDimensions, View } from 'react-native'
-import Animated, { useReducedMotion } from 'react-native-reanimated'
+import Animated from 'react-native-reanimated'
+import { useStill } from '@/components/recap/snapshot'
 import Svg, { Circle, Line, Path } from 'react-native-svg'
 import { Fade, Rise, Voice } from '@/components/recap/motion'
 import { useScale } from '@/components/recap/screen'
@@ -43,7 +44,7 @@ function dateWords(seconds: number): string {
 const drawFrames = { from: { width: 0 }, to: { width: '100%' as const } }
 
 function HoldersLine({ early, width }: { early: EarlyData; width: number }) {
-  const still = useReducedMotion()
+  const still = useStill()
   const unit = width / DESIGN_WIDTH
   const low = Math.min(...early.line)
   const high = Math.max(...early.line)

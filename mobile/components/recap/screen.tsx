@@ -5,6 +5,7 @@ import Animated, { useReducedMotion } from 'react-native-reanimated'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import Svg, { Circle, Defs, RadialGradient, Stop } from 'react-native-svg'
 import { AppConfig } from '@/constants/app-config'
+import { useSnapshot } from '@/components/recap/snapshot'
 import { colors, DESIGN_WIDTH, fonts } from '@/constants/theme'
 
 // A change of screen in two steps: the content of the screen on show leaves (0.2 s), then the
@@ -51,9 +52,11 @@ export function useLeave() {
 export const GroundContext = createContext<RefObject<ComponentRef<typeof View> | null> | null>(null)
 
 // Board sizes are multiplied by this so the layout fills phones a little wider than 390.
+// A snapshot (the share image) is always drawn on the board itself.
 export function useScale() {
   const { width } = useWindowDimensions()
-  return width / DESIGN_WIDTH
+  const snapshot = useSnapshot()
+  return snapshot ? 1 : width / DESIGN_WIDTH
 }
 
 const driftFrames = {

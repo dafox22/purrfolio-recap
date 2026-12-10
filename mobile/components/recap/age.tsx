@@ -1,5 +1,6 @@
 import { StyleSheet, Text, View } from 'react-native'
-import Animated, { useReducedMotion } from 'react-native-reanimated'
+import Animated from 'react-native-reanimated'
+import { useStill } from '@/components/recap/snapshot'
 import { Fade, Rise, Voice } from '@/components/recap/motion'
 import { useScale } from '@/components/recap/screen'
 import { BigText, SerifLine, WarmLine } from '@/components/recap/story-bits'
@@ -42,7 +43,7 @@ const popFrames = { from: { opacity: 0, transform: [{ scale: 0.8 }, { translateY
 const shineFrames = { '0%': { transform: [{ translateX: -160 }, { rotate: '18deg' }] }, '35%': { transform: [{ translateX: 260 }, { rotate: '18deg' }] }, '100%': { transform: [{ translateX: 260 }, { rotate: '18deg' }] } }
 
 function TokenCard({ label, token, gold, tilt, delay, scale }: { label: string; token: AgeData['oldest']; gold: boolean; tilt: string; delay: number; scale: number }) {
-  const still = useReducedMotion()
+  const still = useStill()
   const paper = gold ? colors.gold : colors.silver
   return (
     <View style={{ flex: 1, transform: [{ rotate: tilt }] }}>

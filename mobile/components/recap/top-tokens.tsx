@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Pressable, StyleSheet, Text, View } from 'react-native'
-import Animated, { useReducedMotion } from 'react-native-reanimated'
+import Animated from 'react-native-reanimated'
+import { useStill } from '@/components/recap/snapshot'
 import { Heatmap } from '@/components/recap/heatmap'
 import { Fade, Rise, Voice } from '@/components/recap/motion'
 import { useScale } from '@/components/recap/screen'
@@ -24,7 +25,7 @@ const growFrames = { from: { transform: [{ scaleX: 0 }] }, to: { transform: [{ s
 const swapFrames = { from: { opacity: 0 }, to: { opacity: 1 } }
 
 function TradesDisc({ trades, size }: { trades: number; size: number }) {
-  const still = useReducedMotion()
+  const still = useStill()
   // The disc pops in at 0.75 s: the count starts with it.
   const shown = useCountUp(trades, 1100, 750)
   return (
@@ -63,7 +64,7 @@ interface RowProps {
 }
 
 function Row({ place, symbol, image, trades, share, delay, last, picked, onPress }: RowProps) {
-  const still = useReducedMotion()
+  const still = useStill()
   return (
     <Fade delay={delay}>
       <Pressable
@@ -104,7 +105,7 @@ function Row({ place, symbol, image, trades, share, delay, last, picked, onPress
 
 export function TopTokens({ top }: { top: TopData }) {
   const scale = useScale()
-  const still = useReducedMotion()
+  const still = useStill()
   const width = CONTENT_WIDTH * scale
   const [winner, ...others] = top.tokens
   // The place in the list of the token whose days are on show. Null: the winner's.

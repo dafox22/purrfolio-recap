@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Pressable, StyleSheet, Text, View } from 'react-native'
-import Animated, { useReducedMotion } from 'react-native-reanimated'
+import Animated from 'react-native-reanimated'
+import { useStill } from '@/components/recap/snapshot'
 import { Fade, Rise, Voice } from '@/components/recap/motion'
 import { useScale } from '@/components/recap/screen'
 import { BigText, Disc, DiscLabel, SerifLine, useCountUp, WarmLine } from '@/components/recap/story-bits'
@@ -65,7 +66,7 @@ function gridFor(picks: number) {
 
 // Counts up to the number of gone tokens while their dots fade.
 function useLateCount(target: number) {
-  const still = useReducedMotion()
+  const still = useStill()
   const [shown, setShown] = useState(still ? target : 0)
   useEffect(() => {
     if (still) return
@@ -87,7 +88,7 @@ const BUBBLE_WIDTH = 196
 
 // The bubble over the picked dot: does the token still trade, its logo, ticker and name.
 function TokenBubble({ token, center, bottom, width }: { token: Token; center: number; bottom: number; width: number }) {
-  const still = useReducedMotion()
+  const still = useStill()
   const left = Math.min(Math.max(center - BUBBLE_WIDTH / 2, 0), width - BUBBLE_WIDTH)
   return (
     <Animated.View
@@ -114,7 +115,7 @@ function TokenBubble({ token, center, bottom, width }: { token: Token; center: n
 
 // One dot per pick. A tap on a dot names its token, a tap on it again lets it go.
 function Dots({ data, width, picked, onPick }: { data: StandingData; width: number; picked: number | null; onPick: (index: number | null) => void }) {
-  const still = useReducedMotion()
+  const still = useStill()
   const unit = width / CONTENT_WIDTH
   const gone = data.picks - data.alive
   // How many tokens one dot stands for. The numbers on the screen stay the real ones.

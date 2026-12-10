@@ -1,6 +1,7 @@
 import { useEffect, useMemo } from 'react'
 import { StyleSheet, Text, View } from 'react-native'
-import Animated, { cubicBezier, useAnimatedProps, useReducedMotion, useSharedValue, withDelay, withSequence, withTiming } from 'react-native-reanimated'
+import Animated, { cubicBezier, useAnimatedProps, useSharedValue, withDelay, withSequence, withTiming } from 'react-native-reanimated'
+import { useStill } from '@/components/recap/snapshot'
 import Svg, { Circle, G, Path, Text as SvgText } from 'react-native-svg'
 import { colors, easeOut, fonts } from '@/constants/theme'
 import type { Mood } from '@/utils/api'
@@ -133,7 +134,7 @@ interface GaugeProps {
 }
 
 function Gauge({ blocks, result, needle, resultText, width, label }: GaugeProps) {
-  const still = useReducedMotion()
+  const still = useStill()
   const scale = width / WIDTH
   const sweepFrames = useMemo(() => ({ from: { transform: [{ rotate: '-90deg' }] }, to: { transform: [{ rotate: `${needle - 90}deg` }] } }), [needle])
   const numberAt = point(MID, (blocks[result].from + blocks[result].to) / 2)

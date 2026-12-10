@@ -1,70 +1,63 @@
+import { ReactNode } from 'react'
 import { StyleSheet, Text, View } from 'react-native'
 import Svg, { Circle, Defs, RadialGradient, Stop } from 'react-native-svg'
-import { DNA_WORDS } from '@/components/recap/dna'
-import { MOODS, topMood } from '@/components/recap/mood-gauge'
+import { Age } from '@/components/recap/age'
+import { Days } from '@/components/recap/days'
+import { Dna } from '@/components/recap/dna'
+import { Early } from '@/components/recap/early'
+import { FirstTrade } from '@/components/recap/first-trade'
+import { Hold } from '@/components/recap/hold'
+import { MoodDays } from '@/components/recap/mood-days'
+import { SnapshotContext } from '@/components/recap/snapshot'
+import { Standing } from '@/components/recap/standing'
+import { TopTokens } from '@/components/recap/top-tokens'
 import { CardFace } from '@/components/recap/year-card'
 import { AppConfig } from '@/constants/app-config'
-import { colors, fonts } from '@/constants/theme'
+import { colors, DESIGN_WIDTH, fonts } from '@/constants/theme'
 import type { Story } from '@/utils/api'
 
 // The share card (build notes, section 1, board F02_Share): the app's own clean picture of the
-// part that was on screen. One look for every part: the small label, the gold serif line, the
-// giant word or number, one serif line, the footer.
-// Privacy rule: a share card never shows amounts, wallet addresses, .sol names or percentages.
-// Exact dates and counts that are not money are fine.
+// part that was on screen.
+// It carries what the user saw in the app (Foxy, 10 Dec): the part itself is drawn once more, in
+// its end state, with its number, its chart or its cards, and the gold line turned into the
+// user's own voice ("I kept coming back to"). Before that the card was one plain look for every
+// part (label, gold line, giant word, one line) and never showed a percent. That rule is gone:
+// what a story part shows may be shared. No story part shows an amount of money, a wallet
+// address or a name.
+// The year card keeps its own share card: the card, the goal for 2027 and where to get the app.
 
 // The card is drawn on a base of 236 x 420 (9:16). The shared image is 1080 x 1920.
 export const SHARE_WIDTH = 236
 export const SHARE_HEIGHT = 420
 
-export type SharePart = 'first' | 'days' | 'mood' | 'top' | 'hold' | 'age' | 'dna' | 'early' | 'standing' | 'card'
+export type SharePart = 'first' | 'days' | 'mood' | 'top' | 'hold' | 'age' | 'dna' | 'early' | 'standing'
 
-export type ShareSpec = { kind: 'year' } | { kind: 'plain'; voice: string; hero: string; gold: boolean; line: string }
+export type ShareSpec = { kind: 'year' } | { kind: 'part'; part: SharePart }
 
-const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December']
-const SEASONS = ['winter', 'spring', 'summer', 'autumn']
-const two = (value: number) => String(value).padStart(2, '0')
-const number = (value: number) => value.toLocaleString('en-US')
-const plain = (voice: string, hero: string, line: string, gold = false): ShareSpec => ({ kind: 'plain', voice, hero, gold, line })
-
-// What the share card of a part says, in the user's own voice. Null: this part has no card.
-export function shareSpecOf(part: string, story: Story): ShareSpec | null {
-  if (part === 'first' && story.first) {
-    const first = story.first
-    return plain('my first trade of the year', `$${first.symbol}`, `${MONTHS[first.month]} ${first.day} at ${two(first.hour)}:${two(first.minute)}`, true)
-  }
-  if (part === 'days' && story.activity) return plain('this year I traded on', number(story.activity.activeDays), story.activity.activeDays === 1 ? 'day' : 'days')
-  if (part === 'mood' && story.activity?.moodDays) {
-    // The word, never the percent.
-    const word = MOODS[topMood(story.activity.moodDays)].word
-    return plain('I traded most on', `${word.slice(0, 1)}${word.slice(1).toLowerCase()}`, 'days', true)
-  }
-  if (part === 'top' && story.top) return plain('I kept coming back to', `$${story.top.tokens[0].symbol}`, 'my most traded token', true)
-  if (part === 'hold' && story.hold) {
-    const hold = story.hold
-    const kept = hold.held && hold.days >= 30
-    return plain(kept ? 'the one I did not let go' : 'the longest I held on was', number(hold.days), `${hold.days === 1 ? 'day' : 'days'} holding $${hold.symbol}`)
-  }
-  if (part === 'age' && story.age) return plain('my crypto taste is from', String(story.age.year), 'on average')
-  if (part === 'dna' && story.dna) {
-    const dna = story.dna
-    if (dna.mixed) return plain('I tried a bit of everything', 'Mixed', 'no clear favorite', true)
-    const eras = dna.eras.slice(0, 3)
-    const line = eras.length < 2 ? 'my 2026 DNA' : eras.map((era) => `${DNA_WORDS[era.group].era} in ${SEASONS[era.quarter]}`).join(', ')
-    return plain('most of my trades went to', DNA_WORDS[dna.groups[0].group].disc, line, true)
-  }
-  if (part === 'early' && story.early) {
-    const early = story.early
-    return plain('I got in early on', `$${early.symbol}`, `from ${number(early.from)} holders to ${number(early.to)}`, true)
-  }
-  if (part === 'standing' && story.standing) {
-    const { alive, picks } = story.standing
-    const voice = alive === picks ? 'all of my picks made it' : alive === 0 ? 'none of my picks made it' : 'some of my picks made it'
-    return plain(voice, number(alive), `of ${number(picks)} picks still ${alive === 1 ? 'trades' : 'trade'} today`)
-  }
-  if (part === 'card' && story.card) return { kind: 'year' }
-  return null
+// A story part as it is on screen. Null: the story has no data for it.
+function partOf(part: SharePart, story: Story): ReactNode {
+  if (part === 'first') return story.first ? <FirstTrade first={story.first} /> : null
+  if (part === 'days') return story.activity ? <Days activity={story.activity} /> : null
+  if (part === 'mood') return story.activity?.moodDays ? <MoodDays counts={story.activity.moodDays} /> : null
+  if (part === 'top') return story.top ? <TopTokens top={story.top} /> : null
+  if (part === 'hold') return story.hold ? <Hold hold={story.hold} /> : null
+  if (part === 'age') return story.age ? <Age age={story.age} /> : null
+  if (part === 'dna') return story.dna ? <Dna dna={story.dna} /> : null
+  if (part === 'early') return story.early ? <Early early={story.early} /> : null
+  return story.standing ? <Standing standing={story.standing} /> : null
 }
+
+const SHARED: string[] = ['first', 'days', 'mood', 'top', 'hold', 'age', 'dna', 'early', 'standing'] satisfies SharePart[]
+
+// The share card of a part. Null: this part has no card (the questions and the pack).
+export function shareSpecOf(part: string, story: Story): ShareSpec | null {
+  if (part === 'card') return story.card ? { kind: 'year' } : null
+  if (!SHARED.includes(part)) return null
+  return partOf(part as SharePart, story) ? { kind: 'part', part: part as SharePart } : null
+}
+
+// A part is drawn on its board, 390 wide and as tall as 9:16 makes it, then sized to the card.
+const BOARD_HEIGHT = (DESIGN_WIDTH * SHARE_HEIGHT) / SHARE_WIDTH
 
 // The two soft lights of every screen, a little stronger on the card.
 function Lights({ width, height, id }: { width: number; height: number; id: string }) {
@@ -102,8 +95,6 @@ export function ShareCard({ spec, story, goal, unit, id }: ShareCardProps) {
   const width = SHARE_WIDTH * unit
   const height = SHARE_HEIGHT * unit
   const label = { fontFamily: fonts.bold, fontSize: 9 * unit, letterSpacing: 0.9 * unit, textTransform: 'uppercase' as const }
-  // The two footer labels share one row, so they are a little smaller.
-  const footer = { fontSize: 7.5 * unit, letterSpacing: 0.6 * unit }
   return (
     <View style={{ width, height, backgroundColor: colors.ink, overflow: 'hidden', paddingTop: 20 * unit, paddingHorizontal: 18 * unit, paddingBottom: 16 * unit }}>
       <Lights width={width} height={height} id={id} />
@@ -132,23 +123,24 @@ export function ShareCard({ spec, story, goal, unit, id }: ShareCardProps) {
           </View>
         </>
       ) : (
-        <>
-          <Text style={[label, { color: colors.muted }]}>My 2026 on Solana</Text>
-          <Text style={{ fontFamily: fonts.serif, fontSize: 21 * unit, lineHeight: 24 * unit, color: colors.gold, marginTop: 46 * unit }}>{spec.voice}</Text>
-          <Text
-            numberOfLines={1}
-            adjustsFontSizeToFit
-            style={{ fontFamily: fonts.black, fontSize: 94 * unit, lineHeight: 100 * unit, letterSpacing: -5.6 * unit, marginTop: 2 * unit, marginLeft: -4 * unit, marginRight: -6 * unit, color: spec.gold ? colors.gold : colors.milk, includeFontPadding: false }}
-          >
-            {spec.hero}
-          </Text>
-          <Text style={{ fontFamily: fonts.serif, fontSize: 27 * unit, lineHeight: 30 * unit, color: colors.milk, marginTop: 8 * unit }}>{spec.line}</Text>
-          <View style={{ marginTop: 'auto', flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
-            <Text style={[label, footer, { color: colors.milk }]}>Purrfolio Recap</Text>
-            <Text style={[label, footer, { color: colors.muted }]}>{AppConfig.attribution.text}</Text>
+        // The part itself, as on screen. Nothing in it moves and nothing in it takes a touch.
+        <View pointerEvents="none" style={[styles.board, { transform: [{ scale: width / DESIGN_WIDTH }] }]}>
+          <View style={{ flex: 1 }}>
+            <SnapshotContext.Provider value>{partOf(spec.part, story)}</SnapshotContext.Provider>
           </View>
-        </>
+          <View style={styles.boardFooter}>
+            <Text style={[styles.boardLabel, { color: colors.milk }]}>Purrfolio Recap</Text>
+            <Text style={[styles.boardLabel, { color: colors.muted }]}>{AppConfig.attribution.text}</Text>
+          </View>
+        </View>
       )}
     </View>
   )
 }
+
+const styles = StyleSheet.create({
+  // The top room is smaller than on screen: no settings button stands over the part here.
+  board: { position: 'absolute', left: 0, top: 0, width: DESIGN_WIDTH, height: BOARD_HEIGHT, transformOrigin: 'left top', paddingHorizontal: 24, paddingBottom: 22 },
+  boardFooter: { marginTop: 18, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+  boardLabel: { fontFamily: fonts.bold, fontSize: 11, letterSpacing: 1.1, textTransform: 'uppercase' },
+})

@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Pressable, StyleSheet, Text, View } from 'react-native'
-import Animated, { useReducedMotion } from 'react-native-reanimated'
+import Animated from 'react-native-reanimated'
+import { useStill } from '@/components/recap/snapshot'
 import { Fade, Rise, Voice } from '@/components/recap/motion'
 import { useScale } from '@/components/recap/screen'
 import { BigText, Disc, DiscLabel, SerifLine, useCountUp, WarmLine } from '@/components/recap/story-bits'
@@ -83,7 +84,7 @@ function blockColor(dna: DnaData, block: number): string {
 // Twelve stacked bars, one per month. Every bar is as tall as the others: it shows shares.
 // A tap on a block picks it, a tap on the picked block lets it go.
 function MonthBars({ dna, width, picked, onPick }: { dna: DnaData; width: number; picked: Pick | null; onPick: (pick: Pick | null) => void }) {
-  const still = useReducedMotion()
+  const still = useStill()
   const unit = width / CONTENT_WIDTH
   const barWidth = BAR_WIDTH * unit
   const height = 110 * unit
@@ -137,7 +138,7 @@ function blockName(dna: DnaData, block: number): string {
 
 // The bubble over the picked month: the group, the month and its three most traded tokens.
 function TokensBubble({ dna, pick, width }: { dna: DnaData; pick: Pick; width: number }) {
-  const still = useReducedMotion()
+  const still = useStill()
   const unit = width / CONTENT_WIDTH
   const tokens = dna.tops?.[pick.month]?.[pick.block] ?? []
   const bubbleWidth = BUBBLE_WIDTH * unit
