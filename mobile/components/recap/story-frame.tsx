@@ -1,7 +1,7 @@
 import { ReactNode, useRef } from 'react'
-import { GestureResponderEvent, Pressable, StyleSheet, Text, View } from 'react-native'
+import { GestureResponderEvent, StyleSheet, Text, View } from 'react-native'
 import Animated, { useReducedMotion } from 'react-native-reanimated'
-import { ArrowIcon } from '@/components/recap/buttons'
+import { NextArrow } from '@/components/recap/next-arrow'
 import { Attribution, RecapScreen } from '@/components/recap/screen'
 import { colors, fonts } from '@/constants/theme'
 
@@ -13,7 +13,6 @@ import { colors, fonts } from '@/constants/theme'
 const ALL_STEPS = 9
 const SWIPE = 56
 
-const nudgeFrames = { '0%': { transform: [{ translateY: -2 }] }, '50%': { transform: [{ translateY: 3 }] }, '100%': { transform: [{ translateY: -2 }] } }
 // The change between parts, in two steps: the part on show fades out and moves 28 px away
 // (0.2 s), then the new one is built and fades in from 28 px on the other side (0.42 s). Going
 // back runs the other way. The new part is built while nothing moves, so its building does not
@@ -111,15 +110,7 @@ export function StoryFrame({ step, steps = ALL_STEPS, part = 1, parts = 1, onNex
           </Animated.View>
         </View>
         <View style={styles.footer}>
-          {onNext ? (
-            <Pressable accessibilityRole="button" accessibilityLabel="Next" hitSlop={8} onPress={onNext} style={({ pressed }) => [styles.arrow, pressed && { opacity: 0.75 }]}>
-              <Animated.View style={!still && { animationName: nudgeFrames, animationDuration: '1600ms', animationTimingFunction: 'ease-in-out', animationIterationCount: 'infinite' }}>
-                <ArrowIcon size={22} down />
-              </Animated.View>
-            </Pressable>
-          ) : (
-            <View />
-          )}
+          {onNext ? <NextArrow onPress={onNext} /> : <View />}
           {source ? (
             <View style={styles.source}>
               <Attribution />
@@ -140,5 +131,4 @@ const styles = StyleSheet.create({
   // The data source row is tall for the finger: the note moves up to sit right under its words.
   note: { marginTop: -12, fontFamily: fonts.regular, fontSize: 11, lineHeight: 14, color: colors.quiet },
   footer: { paddingTop: 16, minHeight: 52, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-end' },
-  arrow: { width: 52, height: 52, borderRadius: 26, backgroundColor: colors.milk, alignItems: 'center', justifyContent: 'center' },
 })

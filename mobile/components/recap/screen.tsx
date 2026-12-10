@@ -1,5 +1,5 @@
 import { useNavigation } from 'expo-router'
-import { PropsWithChildren, useEffect, useRef, useState } from 'react'
+import { ComponentRef, createContext, PropsWithChildren, RefObject, useEffect, useRef, useState } from 'react'
 import { Linking, Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native'
 import Animated, { useReducedMotion } from 'react-native-reanimated'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
@@ -45,6 +45,10 @@ export function useLeave() {
   }
   return { leaving, leave }
 }
+
+// The ground of the app as a view that glass can blur (the next arrow of the story). It is set
+// in app/_layout.tsx, around the Backdrop.
+export const GroundContext = createContext<RefObject<ComponentRef<typeof View> | null> | null>(null)
 
 // Board sizes are multiplied by this so the layout fills phones a little wider than 390.
 export function useScale() {

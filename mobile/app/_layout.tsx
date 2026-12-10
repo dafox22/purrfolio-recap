@@ -7,15 +7,16 @@ import {
   InterTight_900Black_Italic,
   useFonts,
 } from '@expo-google-fonts/inter-tight'
+import { BlurTargetView } from 'expo-blur'
 import { Stack } from 'expo-router'
 import * as SplashScreen from 'expo-splash-screen'
 import { StatusBar } from 'expo-status-bar'
-import { useEffect, useState } from 'react'
-import { View } from 'react-native'
+import { ComponentRef, useEffect, useRef, useState } from 'react'
+import { StyleSheet, View } from 'react-native'
 import 'react-native-reanimated'
 import { AppProviders } from '@/components/app-providers'
 import { MusicRecord } from '@/components/recap/music-record'
-import { Backdrop } from '@/components/recap/screen'
+import { Backdrop, GroundContext } from '@/components/recap/screen'
 import { colors } from '@/constants/theme'
 import { SessionProvider } from '@/features/session/session-provider'
 
@@ -35,6 +36,8 @@ export default function RootLayout() {
     InstrumentSerif_400Regular_Italic,
   })
   const [splashGone, setSplashGone] = useState(false)
+  // The ground, as the view that the glass of the next arrow blurs.
+  const ground = useRef<ComponentRef<typeof View>>(null)
   useEffect(() => {
     if (!fontsLoaded) return
     SplashScreen.hide()
@@ -48,8 +51,12 @@ export default function RootLayout() {
       <SessionProvider>
         {/* One ground for all screens. The screens are see-through, so only their content fades. */}
         <View style={{ flex: 1, backgroundColor: colors.ink, overflow: 'hidden' }}>
-          <Backdrop />
-          {splashGone ? <Stack screenOptions={{ headerShown: false, animation: 'fade', contentStyle: { backgroundColor: 'transparent' } }} /> : null}
+          <BlurTargetView ref={ground} style={[StyleSheet.absoluteFill, { backgroundColor: colors.ink, overflow: 'hidden' }]}>
+            <Backdrop />
+          </BlurTargetView>
+          <GroundContext value={ground}>
+            {splashGone ? <Stack screenOptions={{ headerShown: false, animation: 'fade', contentStyle: { backgroundColor: 'transparent' } }} /> : null}
+          </GroundContext>
           {/* The music and its record, above all screens. */}
           <MusicRecord />
         </View>
