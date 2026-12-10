@@ -65,7 +65,7 @@ const MOTION_MS: Record<PartKey, number> = {
   mood: 2500,
   guess: 1600,
   top: 1900,
-  hold: 1700,
+  hold: 2400,
   age: 1900,
   dnaQuestion: 1300,
   dna: 1700,
