@@ -261,6 +261,10 @@ Share:
 - The share cards for First trade, Most traded and Longest hold name the token whatever its holder count. The 1,000 holders rule is applied only to the line under the year card and to "You were early".
 - X gets the picture without any text.
 
+## Decisions by Foxy (10 Dec)
+
+- **2b Mood gauge is a fixed scale now.** With blocks sized by share the fear block could lie across the middle, so the needle stood right of the middle while the line said "fear days". Now: five equal blocks from extreme fear to extreme greed, the needle in the middle of the mood with the most days, the share as the number inside each block and as its colour (gold for the biggest). A mood without an active day stays dim. Build notes (the gauge rule) still say "sized by share".
+
 ## Waiting on Foxy
 
 1. Nothing for hosting. One real recap ran from the Seeker through Vercel and Supabase: ready in 2.3 s, 18 Coingecko calls, the usage table counted it.

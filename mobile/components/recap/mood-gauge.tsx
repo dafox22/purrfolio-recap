@@ -207,8 +207,8 @@ export function DayMoodGauge({ value, mood, width }: { value: number; mood: Mood
 // From the biggest share to the smallest.
 const SHARE_COLORS = ['#FFC857', '#EFCF8C', '#C8BBA0', '#8F8899', '#5E5A68']
 const SHARE_TEXT = [colors.ink, colors.ink, colors.ink, colors.milk, colors.milk]
-// A block narrower than this has no room for its number.
-const MIN_LABEL_DEG = 12
+// The scale is fixed: five equal blocks from extreme fear to extreme greed.
+const BLOCK_DEG = 36
 
 // Whole percents of each count that add up to 100 (largest remainders get the spare points).
 export function toPercents(counts: number[]): number[] {
@@ -229,27 +229,26 @@ export function topMood(counts: number[]): number {
   return top
 }
 
-// The blocks of screen 2b: sized by share, coloured by size, in the order fear to greed.
+// The blocks of screen 2b: five equal blocks in the order fear to greed, so the needle stands
+// where that mood sits on a Fear & Greed dial (fear left of the middle, greed right of it).
+// The share of days is the number inside a block and its colour, gold for the biggest.
 function shareBlocks(counts: number[], percents: number[], result: number) {
-  const total = counts.reduce((sum, count) => sum + count, 0) || 1
   const bySize = counts.map((count, index) => ({ count, index })).sort((a, b) => b.count - a.count || a.index - b.index)
   const rank = new Map(bySize.map((item, position) => [item.index, position]))
-  const edges: { from: number; to: number }[] = []
-  for (const count of counts) {
-    const from = edges.at(-1)?.to ?? 0
-    edges.push({ from, to: from + (count / total) * 180 })
-  }
-  const needle = (edges[result].from + edges[result].to) / 2
-  const blocks: Block[] = counts.map((_, index) => {
+  const needle = (result + 0.5) * BLOCK_DEG
+  const blocks: Block[] = counts.map((count, index) => {
     const position = rank.get(index) ?? 4
-    const wide = edges[index].to - edges[index].from >= MIN_LABEL_DEG
+    const from = index * BLOCK_DEG
+    // A mood without a single active day stays dim and has no number.
+    const lit = index <= result ? passAt(from, needle) : LANDED + 150 + 150 * (index - result - 1)
     return {
-      ...edges[index],
+      from,
+      to: from + BLOCK_DEG,
       color: SHARE_COLORS[position],
-      text: index !== result && wide ? `${percents[index]}%` : undefined,
+      text: index !== result && count > 0 ? `${percents[index]}%` : undefined,
       textColor: SHARE_TEXT[position],
       // Up to the result: when the needle passes. After it: one by one once the needle has landed.
-      litAt: index <= result ? passAt(edges[index].from, needle) : LANDED + 150 + 150 * (index - result - 1),
+      litAt: count > 0 ? lit : undefined,
     }
   })
   return { blocks, needle }
