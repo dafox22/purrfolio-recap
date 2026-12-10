@@ -35,8 +35,11 @@ const HIDDEN = 20
 const UNDER_PROGRESS = 17
 const UNDER_BAR = 58
 const MOVE_MS = 400
-// The pill moves this far to the left when it comes out.
-const SLIDE = 66
+// The pill moves this far to the left when it comes out: its right edge then stands on the
+// side margin of the screens (24 px), in line with the end of the bar and the progress line.
+const SLIDE = 50
+// Muted, the disc and the words of the pill go grey.
+const MUTED_OPACITY = 0.45
 const SLIDE_MS = 600
 
 const spinFrames = { from: { transform: [{ rotate: '0deg' }] }, to: { transform: [{ rotate: '360deg' }] } }
@@ -120,12 +123,12 @@ export function MusicRecord() {
         <Animated.View pointerEvents="none" style={[styles.pill, { top: (TOUCH_UP - PILL_PAD) * scale, bottom: (TOUCH_UP - PILL_PAD) * scale, right: (TOUCH_RIGHT - PILL_PAD) * scale }, show]} />
         {/* 10 px between the name and the disc: the touch area of the disc lies over the gap. */}
         <Animated.View pointerEvents="none" style={[{ paddingLeft: 15 * scale, marginRight: (10 - TOUCH_LEFT) * scale }, show]}>
-          <Text numberOfLines={1} style={[styles.title, { fontSize: 13 * scale, maxWidth: 252 * scale }]}>
+          <Text numberOfLines={1} style={[styles.title, { fontSize: 13 * scale, maxWidth: 252 * scale }, muted && styles.grey]}>
             {hard(song.title)}
           </Text>
-          {/* Under the name: who made it. Muted says so here instead. */}
-          <Text numberOfLines={1} style={[styles.by, { fontSize: 11 * scale, maxWidth: 252 * scale }]}>
-            {hard(muted ? 'Muted' : `by ${song.by}`)}
+          {/* Under the name: who made it. */}
+          <Text numberOfLines={1} style={[styles.by, { fontSize: 11 * scale, maxWidth: 252 * scale }, muted && styles.grey]}>
+            {hard(`by ${song.by}`)}
           </Text>
         </Animated.View>
         {/* The record takes its own touches: a tap here is not a swipe and does not reach the screen. */}
@@ -141,7 +144,7 @@ export function MusicRecord() {
         >
           <Animated.View
             style={[
-              { opacity: muted ? 0.45 : 1 },
+              { opacity: muted ? MUTED_OPACITY : 1 },
               !still && { animationName: spinFrames, animationDuration: `${TURN_MS}ms`, animationTimingFunction: 'linear', animationIterationCount: 'infinite', animationPlayState: muted ? 'paused' : 'running' },
             ]}
           >
@@ -159,4 +162,5 @@ const styles = StyleSheet.create({
   pill: { position: 'absolute', left: 0, borderRadius: 30, borderWidth: 1, borderColor: 'rgba(255,200,87,0.45)', backgroundColor: 'rgba(22,19,29,0.92)' },
   title: { fontFamily: fonts.bold, color: colors.milk, includeFontPadding: false },
   by: { fontFamily: fonts.regular, color: colors.muted, includeFontPadding: false, marginTop: 2 },
+  grey: { opacity: MUTED_OPACITY },
 })
