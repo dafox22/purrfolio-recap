@@ -356,6 +356,8 @@ Share:
   - Assumptions to confirm: the extra lines "Sealing your goal", "No tries left for this wallet. You can still just set your goal.", "We can't cover the fee right now. Set your goal and seal it later." and "Solana has not answered yet. Tap again in a moment."; ten tries per wallet; the goal screen is not shown again after a seal; mainnet; the public RPC node; the explorer is explorer.solana.com; no rude-word list.
   - The Terms and Privacy drafts (recap-terms.md, recap-privacy.md) are not in this repo, so the sentence about the seal is not in them yet. The wording is in build notes section 13, legal pages.
 
+- **Seal: live since 10 Dec, about 17:40.** Pushed with Foxy's yes (main at 8869ff1), the two tables are in Supabase (Foxy ran the schema), the key of the shared wallet is in Vercel (Foxy put it in), redeployed. The Seeker shows "Seal it onchain". First test by Foxy, closing the Seed Vault wallet: the wallet answers `session-closed`, not "cancelled", so the app said "That did not go through." Fixed in the app: a broken off session with nothing on Solana reads as a closed wallet, after a 2 s look. Two of the ten tries of Foxy's wallet were used by this. Still to test: airplane mode during sending, the real seal, the Fake Wallet.
+
 ## Waiting on Foxy
 
 1. Nothing for hosting. One real recap ran from the Seeker through Vercel and Supabase: ready in 2.3 s, 18 Coingecko calls, the usage table counted it.

@@ -46,9 +46,18 @@ describe('sealing a goal', () => {
   })
 
   it('a wallet error with nothing on Solana is a failure, and the ticket is kept for one more look', async () => {
-    const { run, clock } = setup([{ status: 'pending' }], { send: walletSays('wallet-error') })
+    const { run, clock, onSealing } = setup([{ status: 'pending' }], { send: walletSays('wallet-error') })
     expect(await runSeal(run)).toEqual({ sealed: null, error: 'failed', open: { ticket: 'ticket-1', goal: 'Try DeFi' } })
     expect(clock.waited()).toBeLessThanOrEqual(ERROR_WAIT_MS)
+    expect(onSealing).not.toHaveBeenCalled()
+  })
+
+  it('the Seed Vault wallet closed (its session broke off, nothing on Solana) reads as closed, after a short look', async () => {
+    const { run, clock, confirm, onSealing } = setup([{ status: 'pending' }], { send: walletSays('session-closed') })
+    expect(await runSeal(run)).toEqual({ sealed: null, error: 'closed', open: { ticket: 'ticket-1', goal: 'Try DeFi' } })
+    expect(confirm).toHaveBeenCalled()
+    expect(clock.waited()).toBeLessThanOrEqual(ERROR_WAIT_MS)
+    expect(onSealing).not.toHaveBeenCalled()
   })
 
   it('a wallet session that broke off after sending still counts when the transaction landed', async () => {

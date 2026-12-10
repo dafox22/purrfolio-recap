@@ -195,6 +195,8 @@ The goal can be written on Solana as a public note that the user's wallet signs.
 
 **Development previews** (development build only, no wallet and no server): `/end?preview=seal`, `wallet`, `sealing`, `closed`, `failed`, `limit`, `empty`, `slow`, `sealed`, `unsealed`.
 
+**Seen on the Seeker (10 Dec, live server, Seed Vault wallet).** Closing the wallet sheet does not answer "cancelled": Seeker Connect answers `session-closed`. The same answer can come when a session breaks after the wallet sent the transaction. So the app asks the backend for about 2 s whether the transaction landed (the button stays on "Check your wallet"), and with nothing on Solana it says "You closed your wallet. Your goal is not sealed yet." The ticket is kept, so the next tap, or "Just set my goal", looks once more before anything new is made. Other wallet errors say "That did not go through. Nothing was sent, try again."
+
 **Who can seal.** Only the signed in wallet: it is the one that can sign. Pasted addresses are public data without a signature, so nothing is ever sealed for them. A user who signed in and took the signed in wallet out of the recap still seals with the signed in wallet. Today nobody gets a recap without signing in; if a recap for any public address comes (to-do), a user without a sign in sees "Set my goal" only.
 
 **Not tested yet, needs Foxy:** a real seal with the Seed Vault wallet and with the Fake Wallet, closing the wallet, airplane mode during sending. With one seal per wallet the order matters: close the wallet and airplane mode first, the real seal last. They need the fee payer wallet, its key on Vercel, the two tables in Supabase and a deploy.
