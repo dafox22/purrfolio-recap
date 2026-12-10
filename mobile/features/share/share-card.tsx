@@ -119,7 +119,9 @@ export function ShareCard({ spec, story, goal, unit, id }: ShareCardProps) {
           {goal ? (
             <View style={{ marginTop: 14 * unit }}>
               <Text style={[label, { color: colors.muted, fontSize: 7 * unit }]}>My goal for 2027</Text>
-              <Text style={{ fontFamily: fonts.serif, fontSize: 17 * unit, lineHeight: 20 * unit, color: colors.gold, marginTop: 2 * unit }}>{goal}</Text>
+              <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.6} style={{ fontFamily: fonts.serif, fontSize: 17 * unit, lineHeight: 20 * unit, color: colors.gold, marginTop: 2 * unit }}>
+                {goal}
+              </Text>
             </View>
           ) : null}
           <View style={{ marginTop: 'auto', gap: 5 * unit }}>

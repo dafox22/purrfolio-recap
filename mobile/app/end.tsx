@@ -1,59 +1,136 @@
 import { Image } from 'expo-image'
 import { useRouter } from 'expo-router'
-import { useEffect, useMemo, useState } from 'react'
-import { PanResponder, Pressable, StyleSheet, Text, View } from 'react-native'
+import { ComponentRef, useEffect, useMemo, useRef, useState } from 'react'
+import { Keyboard, PanResponder, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native'
 import Animated, { useReducedMotion } from 'react-native-reanimated'
-import Svg, { Text as SvgText } from 'react-native-svg'
+import Svg, { Path, Text as SvgText } from 'react-native-svg'
 import { ArrowIcon, PrimaryButton } from '@/components/recap/buttons'
 import { HeroText } from '@/components/recap/hero-text'
 import { Fade, Rise, Voice } from '@/components/recap/motion'
 import { RecapScreen, useScale } from '@/components/recap/screen'
 import { colors, DESIGN_WIDTH, fonts } from '@/constants/theme'
-import { GOALS, GoalId, goalText, useGoal } from '@/features/recap/goal'
+import { FIRST_GOAL, GOALS, GoalId, goalText, OWN_MAX_CHARS, OWN_MAX_WORDS, ownWords, trimOwn, useGoal } from '@/features/recap/goal'
 import { useStory } from '@/features/recap/use-story'
 import { useSession } from '@/features/session/session-provider'
 import { openPurrfolio } from '@/utils/open-purrfolio'
 
 // The end of the story (build notes, section 8, boards F02_GoalA and F02_Promise): the goal for
-// 2027, then the Purrfolio slide. Both carry the brand bar and no progress line.
+// 2027, then the Purrfolio slide. Both carry the brand bar and no progress line. "Other" opens a
+// field for a goal in the user's own words (board V02_GoalOther).
 
 const MITTENS = require('@/assets/recap/mittens-sitting.png')
 const SWIPE = 60
 const fadeFrames = { from: { opacity: 0 }, to: { opacity: 1 } }
 
-function Goal({ picked, onPick, onSet }: { picked: GoalId | null; onPick: (id: GoalId) => void; onSet: () => void }) {
-  const scale = useScale()
+// A small pencil before "Other".
+function PencilIcon({ color }: { color: string }) {
   return (
-    <>
-      <Voice text="one promise for next year" style={{ marginTop: 30 }} />
-      <Rise delay={250} style={{ marginTop: 14 }}>
-        <HeroText size={50 * scale} leading={0.94} parts={[{ text: 'What is your goal for 2027?' }]} />
-      </Rise>
-      <Fade delay={400} style={{ marginTop: 16 }}>
-        <Text style={styles.small}>Next year we check if you kept it.</Text>
-      </Fade>
-      <Fade delay={500} style={styles.grid}>
-        <View accessibilityRole="radiogroup" style={styles.gridRows}>
-          {GOALS.map((goal) => {
-            const on = goal.id === picked
-            return (
-              <Pressable
-                key={goal.id}
-                accessibilityRole="radio"
-                accessibilityState={{ checked: on }}
-                onPress={() => onPick(goal.id)}
-                style={({ pressed }) => [styles.choice, on && styles.choiceOn, pressed && { opacity: 0.8 }]}
-              >
-                <Text style={[styles.choiceText, on && { color: colors.ink }]}>{goal.text}</Text>
-              </Pressable>
-            )
-          })}
+    <Svg width={15} height={15} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth={2.4} strokeLinecap="round" strokeLinejoin="round">
+      <Path d="M4 20l1-5L16.5 3.5a2.1 2.1 0 0 1 3 3L8 18l-4 2zM14.5 5.5l3 3" />
+    </Svg>
+  )
+}
+
+function Goal({ picked, own, onPick, onOwn, onSet }: { picked: GoalId; own: string; onPick: (id: GoalId) => void; onOwn: (text: string) => void; onSet: () => void }) {
+  const scale = useScale()
+  const scroll = useRef<ComponentRef<typeof ScrollView>>(null)
+  const box = useRef<ComponentRef<typeof View>>(null)
+  const field = useRef<ComponentRef<typeof TextInput>>(null)
+  // The keyboard opens on a tap on "Other", not when the screen opens with "Other" picked before.
+  const [tapped, setTapped] = useState(false)
+  // How far the keyboard covers the page. While it is up the page ends at the keyboard and can
+  // move, so the field and the button come into view.
+  const [covered, setCovered] = useState(0)
+  const typing = covered > 0
+  useEffect(() => {
+    const shown = Keyboard.addListener('keyboardDidShow', (event) => {
+      box.current?.measureInWindow((_x, top, _width, height) => setCovered(Math.max(0, top + height - event.endCoordinates.screenY)))
+    })
+    const hidden = Keyboard.addListener('keyboardDidHide', () => {
+      setCovered(0)
+      scroll.current?.scrollTo({ y: 0, animated: false })
+    })
+    return () => {
+      shown.remove()
+      hidden.remove()
+    }
+  }, [])
+  return (
+    <View ref={box} collapsable={false} style={{ flex: 1, paddingBottom: covered }}>
+      <ScrollView
+        ref={scroll}
+        scrollEnabled={typing}
+        keyboardShouldPersistTaps="handled"
+        showsVerticalScrollIndicator={false}
+        contentContainerStyle={{ flexGrow: 1 }}
+        onContentSizeChange={() => typing && scroll.current?.scrollToEnd({ animated: true })}
+        onLayout={() => typing && scroll.current?.scrollToEnd({ animated: true })}
+      >
+        <Voice text="one promise for next year" style={{ marginTop: 30 }} />
+        <Rise delay={250} style={{ marginTop: 14 }}>
+          <HeroText size={50 * scale} leading={0.94} parts={[{ text: 'What is your goal for 2027?' }]} />
+        </Rise>
+        <Fade delay={400} style={{ marginTop: 16 }}>
+          <Text style={styles.small}>Next year we check if you kept it.</Text>
+        </Fade>
+        <Fade delay={500} style={styles.grid}>
+          <View accessibilityRole="radiogroup" style={styles.gridRows}>
+            {GOALS.map((goal) => {
+              const on = goal.id === picked
+              return (
+                <Pressable
+                  key={goal.id}
+                  accessibilityRole="radio"
+                  accessibilityState={{ checked: on }}
+                  onPress={() => {
+                    if (goal.id === 'other') {
+                      setTapped(true)
+                      field.current?.focus()
+                    } else Keyboard.dismiss()
+                    onPick(goal.id)
+                  }}
+                  style={({ pressed }) => [styles.choice, on && styles.choiceOn, pressed && { opacity: 0.8 }]}
+                >
+                  {goal.id === 'other' ? <PencilIcon color={on ? colors.ink : colors.milk} /> : null}
+                  <Text style={[styles.choiceText, on && { color: colors.ink }]}>{goal.text}</Text>
+                </Pressable>
+              )
+            })}
+          </View>
+          {picked === 'other' ? (
+            <View style={styles.own}>
+              <TextInput
+                ref={field}
+                autoFocus={tapped}
+                multiline
+                value={own}
+                onChangeText={(text) => onOwn(trimOwn(text))}
+                placeholder="Write your own goal"
+                placeholderTextColor="rgba(255,200,87,0.45)"
+                selectionColor={colors.gold}
+                cursorColor={colors.gold}
+                maxLength={OWN_MAX_CHARS}
+                autoCapitalize="sentences"
+                autoCorrect={false}
+                returnKeyType="done"
+                submitBehavior="blurAndSubmit"
+                accessibilityLabel="Your own goal for 2027"
+                style={styles.ownInput}
+              />
+              <View style={styles.ownRow}>
+                <Text style={styles.ownNote}>Your own words</Text>
+                <Text style={styles.ownNote}>
+                  {ownWords(own)} / {OWN_MAX_WORDS} words
+                </Text>
+              </View>
+            </View>
+          ) : null}
+        </Fade>
+        <View style={{ marginTop: 'auto', paddingTop: 20 }}>
+          <PrimaryButton label="Set my goal" iconAfter={<ArrowIcon />} onPress={onSet} />
         </View>
-      </Fade>
-      <View style={{ marginTop: 'auto' }}>
-        <PrimaryButton label="Set my goal" iconAfter={<ArrowIcon />} disabled={!picked} onPress={onSet} />
-      </View>
-    </>
+      </ScrollView>
+    </View>
   )
 }
 
@@ -70,8 +147,7 @@ function OutlineYear() {
   )
 }
 
-function PromiseSlide({ goal, onAgain }: { goal: GoalId | null; onAgain: () => void }) {
-  const text = goalText(goal)
+function PromiseSlide({ text, onAgain }: { text: string | null; onAgain: () => void }) {
   return (
     <>
       <Voice text="next year, with a plan" style={{ marginTop: 30 }} />
@@ -81,7 +157,10 @@ function PromiseSlide({ goal, onAgain }: { goal: GoalId | null; onAgain: () => v
       {text ? (
         <Fade delay={450} style={{ marginTop: 34 }}>
           <Text style={styles.label}>Your promise</Text>
-          <Text style={styles.promise}>{text}</Text>
+          {/* An own goal can be long: it gets smaller before it takes a third line. */}
+          <Text numberOfLines={2} adjustsFontSizeToFit minimumFontScale={0.6} style={styles.promise}>
+            {text}
+          </Text>
         </Fade>
       ) : null}
       <Fade delay={600} style={{ marginTop: 18 }}>
@@ -115,9 +194,12 @@ export default function EndRoute() {
   const still = useReducedMotion()
   const { goal, setGoal } = useGoal()
   const [picked, setPicked] = useState<GoalId | null>(null)
+  const [typed, setTyped] = useState<string | null>(null)
   const [slide, setSlide] = useState<'goal' | 'promise'>('goal')
-  // The goal that was set before is picked again when the screen opens.
-  const choice = picked ?? goal ?? null
+  // The goal that was set before is picked again when the screen opens. The first time it is
+  // Stake $SKR.
+  const choice = picked ?? goal?.id ?? FIRST_GOAL
+  const own = typed ?? goal?.own ?? ''
 
   useEffect(() => {
     if (!session.ready) return
@@ -149,16 +231,18 @@ export default function EndRoute() {
         {slide === 'goal' ? (
           <Goal
             picked={choice}
+            own={own}
             onPick={setPicked}
+            onOwn={setTyped}
             onSet={() => {
-              if (!choice) return
-              setGoal(choice)
+              Keyboard.dismiss()
+              setGoal({ id: choice, own })
               setSlide('promise')
             }}
           />
         ) : (
           <PromiseSlide
-            goal={choice}
+            text={goalText({ id: choice, own })}
             onAgain={() => {
               // Back to the intro of the same recap.
               router.dismissTo('/recap')
@@ -174,9 +258,13 @@ const styles = StyleSheet.create({
   small: { fontFamily: fonts.medium, fontSize: 15, lineHeight: 21, color: colors.muted },
   grid: { marginTop: 24 },
   gridRows: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
-  choice: { width: '48.5%', flexGrow: 1, minHeight: 62, paddingVertical: 10, paddingHorizontal: 14, borderRadius: 20, borderWidth: 1, borderColor: colors.line, justifyContent: 'center' },
+  choice: { width: '48.5%', flexGrow: 1, minHeight: 62, paddingVertical: 10, paddingHorizontal: 14, borderRadius: 20, borderWidth: 1, borderColor: colors.line, flexDirection: 'row', alignItems: 'center', gap: 8 },
   choiceOn: { borderColor: colors.gold, backgroundColor: colors.gold },
-  choiceText: { fontFamily: fonts.bold, fontSize: 15, lineHeight: 18, color: colors.milk },
+  choiceText: { flex: 1, fontFamily: fonts.bold, fontSize: 15, lineHeight: 18, color: colors.milk },
+  own: { marginTop: 12, paddingTop: 10, paddingBottom: 12, paddingHorizontal: 16, borderRadius: 20, borderWidth: 1, borderColor: 'rgba(255,248,231,0.3)' },
+  ownInput: { padding: 0, minHeight: 34, fontFamily: fonts.serif, fontSize: 26, lineHeight: 32, color: colors.gold, textAlignVertical: 'top' },
+  ownRow: { marginTop: 6, flexDirection: 'row', justifyContent: 'space-between' },
+  ownNote: { fontFamily: fonts.regular, fontSize: 12, lineHeight: 16, color: colors.quiet },
   label: { fontFamily: fonts.bold, fontSize: 11, letterSpacing: 1.1, textTransform: 'uppercase', color: colors.muted },
   promise: { fontFamily: fonts.serif, fontSize: 40, lineHeight: 44, color: colors.gold, marginTop: 6 },
   copy: { fontFamily: fonts.medium, fontSize: 16, lineHeight: 22.4, color: colors.milk },
