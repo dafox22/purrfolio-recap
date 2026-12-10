@@ -16,9 +16,10 @@ type ActivityData = NonNullable<Story['activity']>
 const CONTENT_WIDTH = DESIGN_WIDTH - 48
 const MONTH_NAMES = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December']
 const MONTHS_SHORT = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
-// Foxy's lines for the number of active days.
+// Foxy's lines for the number of active days. Under 75 days is the grass line (Foxy, 10 Dec: 53
+// days is not "a lot"; the limit was 50).
 function warmLine(days: number) {
-  if (days < 50) return 'You touched a lot of grass.'
+  if (days < 75) return 'You touched a lot of grass.'
   if (days <= 200) return 'You showed up. A lot.'
   return 'Do you ever touch grass?'
 }
