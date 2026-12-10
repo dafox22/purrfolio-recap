@@ -1,4 +1,5 @@
-import { StyleSheet, Text, View } from 'react-native'
+import { useState } from 'react'
+import { Pressable, StyleSheet, Text, View } from 'react-native'
 import Animated, { useReducedMotion } from 'react-native-reanimated'
 import { Heatmap } from '@/components/recap/heatmap'
 import { Fade, Rise, Voice } from '@/components/recap/motion'
@@ -9,7 +10,9 @@ import { colors, DESIGN_WIDTH, easeOut, fonts } from '@/constants/theme'
 import type { Story } from '@/utils/api'
 
 // Story screen 3, part 2 (board F02_Top): the most traded token in giant gold with its trades on a
-// gold disc, its days of the year, and places 2 to 5 as a list.
+// gold disc, its days of the year, and places 2 to 5 as a list. A tap on a token of the list turns
+// it gold and shows its days of the year in place of the winner's; a second tap, or a tap on
+// another token, takes that back (Foxy, 10 Dec).
 
 type TopData = NonNullable<Story['top']>
 
@@ -18,6 +21,7 @@ const CONTENT_WIDTH = DESIGN_WIDTH - 48
 const popFrames = { from: { opacity: 0, transform: [{ scale: 0.4 }, { rotate: '-20deg' }] }, to: { opacity: 1, transform: [{ scale: 1 }, { rotate: '-6deg' }] } }
 const floatFrames = { from: { transform: [{ translateY: 0 }] }, to: { transform: [{ translateY: -8 }] } }
 const growFrames = { from: { transform: [{ scaleX: 0 }] }, to: { transform: [{ scaleX: 1 }] } }
+const swapFrames = { from: { opacity: 0 }, to: { opacity: 1 } }
 
 function TradesDisc({ trades, size }: { trades: number; size: number }) {
   const still = useReducedMotion()
@@ -45,40 +49,69 @@ function TradesDisc({ trades, size }: { trades: number; size: number }) {
   )
 }
 
-function Row({ place, symbol, image, trades, share, delay, last }: { place: number; symbol: string; image?: string | null; trades: number; share: number; delay: number; last: boolean }) {
+interface RowProps {
+  place: number
+  symbol: string
+  image?: string | null
+  trades: number
+  share: number
+  delay: number
+  last: boolean
+  picked: boolean
+  // Not there for a token without its days: the row is then not a button.
+  onPress?: () => void
+}
+
+function Row({ place, symbol, image, trades, share, delay, last, picked, onPress }: RowProps) {
   const still = useReducedMotion()
   return (
-    <Fade delay={delay} style={[styles.row, !last && styles.rowLine]}>
-      <Text style={styles.place}>{place}</Text>
-      <TokenLogo symbol={symbol} image={image} size={32} backgroundColor="#2E2B3A" letterStyle={styles.avatarLetter} />
-      <View style={{ flex: 1, marginLeft: 14, marginRight: 52 }}>
-        <Text numberOfLines={1} style={styles.rowSymbol}>
-          ${symbol}
-        </Text>
-        {/* A full bar means as many trades as the number one token. */}
-        <View style={styles.track}>
-          <Animated.View
-            style={[
-              styles.bar,
-              { width: `${Math.max(2, share * 100)}%`, transformOrigin: 'left' },
-              !still && { animationName: growFrames, animationDuration: '600ms', animationDelay: `${delay + 200}ms`, animationTimingFunction: easeOut, animationFillMode: 'both' },
-            ]}
-          />
+    <Fade delay={delay}>
+      <Pressable
+        accessibilityRole={onPress ? 'button' : undefined}
+        accessibilityLabel={`Place ${place}, $${symbol}, ${trades} ${trades === 1 ? 'trade' : 'trades'}`}
+        accessibilityHint={onPress ? (picked ? 'Shows the days of your top token again' : 'Shows the days you traded it') : undefined}
+        accessibilityState={onPress ? { selected: picked } : undefined}
+        disabled={!onPress}
+        onPress={onPress}
+        style={({ pressed }) => [styles.row, !last && styles.rowLine, pressed && { opacity: 0.7 }]}
+      >
+        <Text style={[styles.place, picked && { color: colors.gold }]}>{place}</Text>
+        <TokenLogo symbol={symbol} image={image} size={32} backgroundColor="#2E2B3A" letterStyle={styles.avatarLetter} />
+        <View style={{ flex: 1, marginLeft: 14, marginRight: 52 }}>
+          <Text numberOfLines={1} style={[styles.rowSymbol, picked && { color: colors.gold }]}>
+            ${symbol}
+          </Text>
+          {/* A full bar means as many trades as the number one token. */}
+          <View style={styles.track}>
+            <Animated.View
+              style={[
+                styles.bar,
+                picked && { backgroundColor: colors.gold },
+                { width: `${Math.max(2, share * 100)}%`, transformOrigin: 'left' },
+                !still && { animationName: growFrames, animationDuration: '600ms', animationDelay: `${delay + 200}ms`, animationTimingFunction: easeOut, animationFillMode: 'both' },
+              ]}
+            />
+          </View>
         </View>
-      </View>
-      <View style={styles.count}>
-        <Text style={styles.countNumber}>{trades}</Text>
-        <Text style={styles.countWord}>{trades === 1 ? 'trade' : 'trades'}</Text>
-      </View>
+        <View style={styles.count}>
+          <Text style={[styles.countNumber, picked && { color: colors.gold }]}>{trades}</Text>
+          <Text style={styles.countWord}>{trades === 1 ? 'trade' : 'trades'}</Text>
+        </View>
+      </Pressable>
     </Fade>
   )
 }
 
 export function TopTokens({ top }: { top: TopData }) {
   const scale = useScale()
+  const still = useReducedMotion()
   const width = CONTENT_WIDTH * scale
   const [winner, ...others] = top.tokens
-  const tokenDays = top.days.filter((count) => count > 0).length
+  // The place in the list of the token whose days are on show. Null: the winner's.
+  const [picked, setPicked] = useState<number | null>(null)
+  const shown = picked === null ? winner : top.tokens[picked]
+  const days = picked === null ? top.days : (shown.days ?? top.days)
+  const tokenDays = days.filter((count) => count > 0).length
   return (
     <>
       <Voice text="you kept coming back to" size={31} delay={100} style={{ marginTop: 34 }} />
@@ -98,23 +131,42 @@ export function TopTokens({ top }: { top: TopData }) {
       </Fade>
 
       <Fade delay={800} style={{ marginTop: 'auto' }}>
-        <Text style={[styles.label, { color: colors.gold }]}>${winner.symbol} days</Text>
-        <View
-          accessible
-          accessibilityRole="image"
-          accessibilityLabel={`Your 2026 with $${winner.symbol}, one square per day, ${tokenDays} days. The more $${winner.symbol} trades on a day, the brighter its square.`}
-          style={{ marginTop: 10 }}
-        >
-          <Heatmap days={top.days} width={width} />
-        </View>
+        {/* A new token: its label and its year fade in. Not on the first show, the part does that. */}
+        <Animated.View key={picked ?? 'winner'} style={!still && picked !== null && { animationName: swapFrames, animationDuration: '260ms', animationTimingFunction: 'ease-out', animationFillMode: 'both' }}>
+          <Text numberOfLines={1} style={[styles.label, { color: colors.gold }]}>
+            ${shown.symbol} days
+          </Text>
+          <View
+            accessible
+            accessibilityRole="image"
+            accessibilityLabel={`Your 2026 with $${shown.symbol}, one square per day, ${tokenDays} days. The more $${shown.symbol} trades on a day, the brighter its square.`}
+            style={{ marginTop: 10 }}
+          >
+            <Heatmap days={days} width={width} />
+          </View>
+        </Animated.View>
       </Fade>
       <Fade delay={900} style={{ marginTop: 26 }}>
         <Text style={styles.label}>Others</Text>
       </Fade>
       <View style={{ marginTop: 4 }}>
-        {others.map((token, index) => (
-          <Row key={token.symbol + index} place={index + 2} symbol={token.symbol} image={token.image} trades={token.trades} share={token.trades / winner.trades} delay={660 + index * 80} last={index === others.length - 1} />
-        ))}
+        {others.map((token, index) => {
+          const place = index + 1
+          return (
+            <Row
+              key={token.symbol + index}
+              place={place + 1}
+              symbol={token.symbol}
+              image={token.image}
+              trades={token.trades}
+              share={token.trades / winner.trades}
+              delay={660 + index * 80}
+              last={index === others.length - 1}
+              picked={picked === place}
+              onPress={token.days ? () => setPicked((now) => (now === place ? null : place)) : undefined}
+            />
+          )
+        })}
       </View>
     </>
   )

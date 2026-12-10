@@ -170,15 +170,24 @@ test('the most traded tokens: SOL and dollars are not ranked, a swap counts for 
   symbols.bonk = 'Bonk'
   const top = story(decisions).top!
   // JUP has a logo on Coingecko, the others have none.
-  assert.deepEqual(top.tokens, [
-    { symbol: 'JUP', trades: 3, image: 'https://images.test/jup.png' },
-    { symbol: 'WIF', trades: 2, image: null },
-    { symbol: 'Bonk', trades: 1, image: null },
-  ])
+  assert.deepEqual(
+    top.tokens.map(({ symbol, trades, image }) => ({ symbol, trades, image })),
+    [
+      { symbol: 'JUP', trades: 3, image: 'https://images.test/jup.png' },
+      { symbol: 'WIF', trades: 2, image: null },
+      { symbol: 'Bonk', trades: 1, image: null },
+    ],
+  )
   delete images.jup
   assert.equal(top.days.length, 365)
   assert.equal(top.days[5], 2)
   assert.equal(top.days[31], 1)
+  // Every listed token carries its own days of the year: the app shows them on a tap.
+  assert.deepEqual(top.tokens[0].days, top.days)
+  for (const token of top.tokens) {
+    assert.equal(token.days.length, 365)
+    assert.equal(token.days.reduce((sum, count) => sum + count, 0), token.trades)
+  }
   // Two different tokens, or a winner with two trades: no screen.
   assert.equal(story(decisions.slice(0, 4)).top, null)
   assert.equal(story([decisions[0], decisions[1], decisions[4]]).top, null)

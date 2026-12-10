@@ -79,7 +79,8 @@ export interface Story {
   top: {
     // The most traded tokens, the winner first, five at most.
     // `image`: the logo of the token on Coingecko, when it has one.
-    tokens: { symbol: string; trades: number; image?: string | null }[]
+    // `days`: the trades of the token on each day of the year (a story from before 10 Dec has none).
+    tokens: { symbol: string; trades: number; image?: string | null; days?: number[] }[]
     // Trades of the winner on each day of the year.
     days: number[]
   } | null
