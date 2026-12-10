@@ -6,6 +6,7 @@ import { MittensSniff } from '@/components/recap/mittens-sniff'
 import { Fade } from '@/components/recap/motion'
 import { Attribution, RecapScreen } from '@/components/recap/screen'
 import { colors, fonts } from '@/constants/theme'
+import { QUICK_FADE_MS, setScene } from '@/features/music/music'
 import { useRecapJob } from '@/features/recap/use-recap-job'
 import { useSession } from '@/features/session/session-provider'
 
@@ -67,6 +68,10 @@ export default function Loading() {
   // The recap is ready: the ready line stays for a moment, then the screen lifts away.
   const ready = loopDone && (previewing ? preview === 'ready' : session.ready && session.signedIn && !job.signedOut && job.outcome === 'ready')
   const [leaving, setLeaving] = useState(false)
+  // The song of the recap starts with the ready line (Foxy, 10 Dec), not only on the intro.
+  useEffect(() => {
+    if (ready) setScene('story', QUICK_FADE_MS)
+  }, [ready])
   useEffect(() => {
     if (!ready) return
     const lift = setTimeout(() => setLeaving(true), READY_SHOWN_MS)

@@ -18,6 +18,8 @@ export interface MusicState {
 
 // The old track fades out this long before the next one starts.
 const FADE_MS = 1000
+// The loading track goes faster: the song starts with the line that says the recap is ready.
+export const QUICK_FADE_MS = 300
 const FADE_STEP_MS = 50
 // The pill slides out (0.6 s) and stays about 3 s.
 const OUT_MS = 3600
@@ -93,24 +95,24 @@ function settle() {
   announce()
 }
 
-function fadeOut() {
+function fadeOut(time: number) {
   stopFade()
-  let left = FADE_MS
+  let left = time
   fading = setInterval(() => {
     left -= FADE_STEP_MS
     if (left <= 0) return settle()
     quietly(() => {
-      if (player) player.volume = left / FADE_MS
+      if (player) player.volume = left / time
     })
   }, FADE_STEP_MS)
 }
 
 // A screen says which track it wants, or none.
-export function setScene(scene: TrackId | null) {
+export function setScene(scene: TrackId | null, fade = FADE_MS) {
   if (scene === state.scene) return
   set({ scene })
   // A track that can be heard fades out first. Anything else changes at once.
-  if (wanted() !== state.track && state.track && !state.muted && foreground) fadeOut()
+  if (wanted() !== state.track && state.track && !state.muted && foreground) fadeOut(fade)
   else settle()
 }
 
