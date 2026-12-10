@@ -54,6 +54,8 @@ interface Part {
 
 // A part that shows no data (a question) carries no data source line.
 const NO_SOURCE: PartKey[] = ['guess', 'dnaQuestion', 'pack']
+// A small line under the data source, on the parts that need one.
+const NOTES: Partial<Record<PartKey, string>> = { early: 'Based on the closest weekly snapshot' }
 
 // The parts this wallet gets, in order. A screen without data is left out, and its step with it.
 function partsOf(story: Story): Part[] {
@@ -177,6 +179,7 @@ export default function StoryRoute() {
         leaving={leaving && move ? view(leaving, move.from) : null}
         direction={move?.direction ?? 1}
         source={!NO_SOURCE.includes(current.key)}
+        note={NOTES[current.key]}
       />
       {share ? <ShareSheet spec={share} story={story} goal={goalText(goal)} onClose={() => setShare(null)} /> : null}
     </>

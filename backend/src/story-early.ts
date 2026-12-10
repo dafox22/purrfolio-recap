@@ -9,7 +9,7 @@ export interface Early {
   month: number
   // How many times more holders there are today, rounded down.
   times: number
-  // Holders at the buy and today, rounded: the chart has one point a week.
+  // Holders at the reading closest to the buy and today, rounded: the chart has one point a week.
   from: number
   to: number
   // The holders line from shortly before the buy until today, at most 40 points.
@@ -17,7 +17,7 @@ export interface Early {
   // UNIX seconds of every point of the line, so a finger on the chart can read a date.
   dates: number[]
   // Where in the time of that line the wallets joined, 0 is its first point and 1 its last. It is
-  // the weekly point `from` was read at, so the dot sits on the number the screen names.
+  // the weekly reading `from` comes from, so the dot sits on the number the screen names.
   you: number
 }
 
@@ -51,10 +51,12 @@ export function buildEarly(candidates: EarlyCandidate[], now: number): Early | n
   for (const candidate of candidates) {
     const today = candidate.holdersToday
     if (today === null || today < MIN_HOLDERS_TODAY || candidate.chart.length < 2) continue
-    // The last weekly point before the buy, or the first one after it.
-    let index = -1
-    for (let i = 0; i < candidate.chart.length; i++) if (candidate.chart[i][0] <= candidate.boughtAt) index = i
-    if (index < 0) index = 0
+    // The weekly reading closest to the buy, before it or after it: always a number Coingecko
+    // reported, and not always the lower one. Equally far: the earlier one.
+    let index = 0
+    for (let i = 1; i < candidate.chart.length; i++) {
+      if (Math.abs(candidate.chart[i][0] - candidate.boughtAt) < Math.abs(candidate.chart[index][0] - candidate.boughtAt)) index = i
+    }
     const [at, atBuy] = candidate.chart[index]
     if (Math.abs(at - candidate.boughtAt) > MAX_GAP_SECONDS) continue
     if (atBuy < MIN_HOLDERS_AT_BUY) continue

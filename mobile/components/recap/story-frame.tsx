@@ -45,7 +45,7 @@ interface StoryFrameProps {
   direction: 1 | -1
   // False on a part that shows no data: no data source line.
   source?: boolean
-  // A short line over the data source. No screen has one now.
+  // A short line under the data source, on the screens that need one.
   note?: string
 }
 
@@ -106,8 +106,8 @@ export function StoryFrame({ step, part = 1, parts = 1, onNext, onBack, current,
           )}
           {source ? (
             <View style={styles.source}>
-              {note ? <Text style={styles.note}>{note}</Text> : null}
               <Attribution />
+              {note ? <Text style={styles.note}>{note}</Text> : null}
             </View>
           ) : null}
         </View>
@@ -121,7 +121,7 @@ const styles = StyleSheet.create({
   step: { flex: 1, height: 3, borderRadius: 2, backgroundColor: 'rgba(255,248,231,0.22)', overflow: 'hidden' },
   stepDone: { height: '100%', width: '100%', borderRadius: 2, backgroundColor: colors.milk },
   source: { alignItems: 'flex-end' },
-  note: { fontFamily: fonts.regular, fontSize: 12, lineHeight: 16, color: colors.quiet, marginBottom: -12 },
+  note: { marginTop: 2, fontFamily: fonts.regular, fontSize: 11, lineHeight: 14, color: colors.quiet },
   footer: { paddingTop: 16, minHeight: 52, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-end' },
   arrow: { width: 52, height: 52, borderRadius: 26, backgroundColor: colors.milk, alignItems: 'center', justifyContent: 'center' },
 })

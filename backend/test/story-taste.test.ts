@@ -121,6 +121,18 @@ test('you were early: holders at the week of the buy against today', () => {
   assert.equal(roundHolders(early.line[1]), early.from)
 })
 
+test('you were early: the reading closest to the buy counts, before it or after it', () => {
+  // Three days after the reading of week 2: that one is closer.
+  const before = buildEarly([candidate({ boughtAt: week(2) + 3 * 86400 })], NOW)!
+  assert.equal(before.from, 3100)
+  assert.equal(before.times, 13)
+  // Five days after it: the reading of week 3 is closer, so the growth is smaller.
+  const after = buildEarly([candidate({ boughtAt: week(2) + 5 * 86400 })], NOW)!
+  assert.equal(after.from, 5000)
+  assert.equal(after.times, 8)
+  assert.equal(after.you, (week(3) - week(2)) / (NOW - week(2)))
+})
+
 test('you were early: the rules that keep a token out, and the biggest growth wins', () => {
   // Under 1,000 holders today, under 50 at the buy, grew under three times, fell back, no chart near the buy.
   assert.equal(buildEarly([candidate({ holdersToday: 900 })], NOW), null)
