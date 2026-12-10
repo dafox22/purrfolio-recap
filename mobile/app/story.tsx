@@ -1,6 +1,7 @@
 import { useIsFocused, useNavigation, useRouter } from 'expo-router'
 import * as ScreenCapture from 'expo-screen-capture'
-import { ReactNode, useEffect, useState } from 'react'
+import { ReactNode, useEffect, useEffectEvent, useMemo, useRef, useState } from 'react'
+import { BackHandler } from 'react-native'
 import { useReducedMotion } from 'react-native-reanimated'
 import { Age } from '@/components/recap/age'
 import { Days } from '@/components/recap/days'
@@ -24,8 +25,8 @@ import { useSession } from '@/features/session/session-provider'
 import type { Story } from '@/utils/api'
 
 // The story: a vertical feed after the intro (build notes, section 2). Swipe up or the round arrow
-// is the next part, swipe down is one part back. Nothing moves on by itself, except the answer of
-// the quick guess and the card after the pack.
+// is the next part, swipe down and the system back are one part back. Nothing moves on by itself,
+// except the answer of the quick guess and the card after the pack.
 // A screenshot of a part opens the share sheet with the share card of that part. The questions and
 // the pack have no card: a screenshot there does nothing.
 // After the last part comes the end: the goal for 2027 and the Purrfolio slide.
@@ -127,15 +128,37 @@ export default function StoryRoute() {
     else if (!story) router.replace('/recap')
   }, [router, session.ready, session.signedIn, story])
 
-  const parts = story ? partsOf(story) : []
+  const parts = useMemo(() => (story ? partsOf(story) : []), [story])
   const count = parts.length
+  // Swipes made while a part is leaving. They are not lost: each one is one more part.
+  const queued = useRef(0)
+
+  // `queue`: the move comes from the finger. A move the story makes by itself is never kept for later.
+  const go = (way: 1 | -1, queue = false) => {
+    if (leaving !== null) {
+      if (!queue) return
+      if (way === leaving) queued.current += 1
+      else if (queued.current > 0) queued.current -= 1
+      return
+    }
+    queued.current = 0
+    setDirection(way)
+    setLeaving(way)
+  }
 
   // The part on show has left: now the next one is built, or the next screen is opened.
   useEffect(() => {
     if (leaving === null) return
     const timer = setTimeout(
       () => {
-        const next = index + leaving
+        let next = index + leaving
+        // The pack is never passed unopened: the moves stop on it.
+        let more = queued.current
+        queued.current = 0
+        while (more > 0 && next >= 0 && next < count && !(leaving === 1 && parts[next].key === 'pack')) {
+          next += leaving
+          more -= 1
+        }
         if (next < 0) {
           // Before the first part comes the intro.
           if (router.canGoBack()) router.back()
@@ -151,10 +174,21 @@ export default function StoryRoute() {
       still ? 0 : LEAVE_MS,
     )
     return () => clearTimeout(timer)
-  }, [count, index, leaving, router, still])
+  }, [count, index, leaving, parts, router, still])
 
   // Back from the end: the last part shows again.
   useEffect(() => navigation.addListener('focus', () => setLeaving(null)), [navigation])
+
+  // The system back is one part back, like a swipe down. Before the first part comes the intro.
+  const onBackPress = useEffectEvent(() => {
+    go(-1, true)
+    return true
+  })
+  useEffect(() => {
+    if (!focused) return
+    const handler = BackHandler.addEventListener('hardwareBackPress', () => onBackPress())
+    return () => handler.remove()
+  }, [focused])
 
   const current = parts[index]
   const shareKey = current?.key
@@ -169,14 +203,9 @@ export default function StoryRoute() {
   }, [focused, shareKey, story])
   if (!story || !current) return <RecapScreen bar={false} />
 
-  const go = (way: 1 | -1) => {
-    if (leaving !== null) return
-    setDirection(way)
-    setLeaving(way)
-  }
   const next = () => go(1)
   // On the pack a swipe up or the arrow rips it open first; the pack then moves on by itself.
-  const ask = () => (current.key === 'pack' && ripAt !== index ? setRipAt(index) : go(1))
+  const ask = () => (current.key === 'pack' && ripAt !== index ? setRipAt(index) : go(1, true))
 
   return (
     <>
@@ -185,7 +214,7 @@ export default function StoryRoute() {
         part={current.part}
         parts={current.parts}
         onNext={ask}
-        onBack={() => go(-1)}
+        onBack={() => go(-1, true)}
         current={{ key: current.key, node: <PartView name={current.key} story={story} rip={ripAt === index} onNext={next} /> }}
         leaving={leaving !== null}
         direction={direction}

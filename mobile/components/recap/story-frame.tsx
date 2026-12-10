@@ -1,5 +1,5 @@
-import { ReactNode, useMemo } from 'react'
-import { PanResponder, Pressable, StyleSheet, Text, View } from 'react-native'
+import { ReactNode, useRef } from 'react'
+import { GestureResponderEvent, Pressable, StyleSheet, Text, View } from 'react-native'
 import Animated, { useReducedMotion } from 'react-native-reanimated'
 import { ArrowIcon } from '@/components/recap/buttons'
 import { Attribution, RecapScreen } from '@/components/recap/screen'
@@ -56,21 +56,28 @@ interface StoryFrameProps {
 
 export function StoryFrame({ step, part = 1, parts = 1, onNext, onBack, current, leaving, direction, source = true, note }: StoryFrameProps) {
   const still = useReducedMotion()
-  const swipe = useMemo(
-    () =>
-      PanResponder.create({
-        // Only a clearly vertical drag is a swipe, so taps and sideways moves reach the part.
-        onMoveShouldSetPanResponder: (_, move) => Math.abs(move.dy) > 14 && Math.abs(move.dy) > Math.abs(move.dx) * 1.5,
-        onPanResponderRelease: (_, move) => {
-          if (move.dy < -SWIPE) onNext?.()
-          else if (move.dy > SWIPE) onBack()
-        },
-      }),
-    [onBack, onNext],
-  )
+  // Where the finger went down. It is kept here and not in a swipe object made anew on every
+  // change of part: that lost the swipe that was under way, so quick swipes went missing.
+  const from = useRef({ x: 0, y: 0 })
+  const moved = (event: GestureResponderEvent) => ({ dx: event.nativeEvent.pageX - from.current.x, dy: event.nativeEvent.pageY - from.current.y })
   return (
     <RecapScreen bar={false}>
-      <View style={{ flex: 1 }} {...swipe.panHandlers}>
+      <View
+        style={{ flex: 1 }}
+        onTouchStart={(event) => {
+          if (event.nativeEvent.touches.length === 1) from.current = { x: event.nativeEvent.pageX, y: event.nativeEvent.pageY }
+        }}
+        // Only a clearly vertical drag is a swipe, so taps and sideways moves reach the part.
+        onMoveShouldSetResponder={(event) => {
+          const { dx, dy } = moved(event)
+          return Math.abs(dy) > 14 && Math.abs(dy) > Math.abs(dx) * 1.5
+        }}
+        onResponderRelease={(event) => {
+          const { dy } = moved(event)
+          if (dy < -SWIPE) onNext?.()
+          else if (dy > SWIPE) onBack()
+        }}
+      >
         <View style={styles.progress} accessible accessibilityRole="progressbar" accessibilityLabel={`Screen ${step} of ${STORY_STEPS}`}>
           {Array.from({ length: STORY_STEPS }, (_, index) => (
             <View key={index} style={styles.step}>
