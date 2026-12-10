@@ -45,7 +45,7 @@ Recap is a separate app from Purrfolio. Purrfolio has its own terms and its own 
 
 By signing in to Recap you agree to these terms. If you do not agree, please do not use Recap.
 
-The privacy page explains how your data is used. It is there to inform you; you do not have to agree to it.
+The privacy page explains how your data is used.
 
 ## 4. Who can use Recap
 

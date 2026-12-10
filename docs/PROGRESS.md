@@ -368,7 +368,7 @@ Share:
 - **Before the Recap website and the store (Foxy's list, 10 Dec, night). Nothing pushed, nothing live.**
   - Opener: the line "By signing in you agree to the Terms and Privacy." with two links to the live pages (both answered 200 first); a signed in user sees "Terms and Privacy." The "and" is Foxy's wording. Seen on the Seeker: the buttons did not move, both links open the right page in the browser.
   - Goal screen: under the "Other" field, "Don't write anything personal. It stays public on Solana forever.", only where sealing is on. Seen on the Seeker with the keyboard up and down.
-  - `daily_cleanup`: the note of a sealed goal is kept to the end of the year after its recap year (2026: removed from 1 January 2028), the counter with it. Foxy picked the end of 2027 over the 1 April 2028 of his list. Tested in a local Postgres, 16 checks. Not live until the function is run in Supabase.
+  - `daily_cleanup`: the note of a sealed goal is kept to the end of the year after its recap year (2026: removed from 1 January 2028), the counter with it. Foxy picked the end of 2027 over the 1 April 2028 of his list. Tested in a local Postgres, 16 checks. **Live in Supabase since 10 Dec, about 18:20 UTC**, run by Claude at Foxy's word and checked there (one function, the new rule, the rights, no row touched).
   - `docs/legal/recap-web-prompt.md`, privacy section 8, one sentence: the note and the counter "are kept until 31 December 2027 and removed in the first days of January 2028, or earlier if you ask". The same words as on the live page.
   - `LICENSE` at the root (Apache 2.0, no copyright line yet) and a License section in the README.
   - Logs and backups of Vercel (Hobby) and Supabase (Free): build notes, section 18.
@@ -389,7 +389,7 @@ Share:
 10. Still standing, what counts as "gone": today a token is gone when its pools hold under 1,000 USD or nobody traded it in the last 24 hours. A token with money in its pools and one quiet day is named "Gone" too. Keep the rule, or count a token as gone only when the money is gone?
 
 11. For "Seal it onchain" (build notes 8b), in this order: put the key of the shared Purrfolio wallet (Foxy's pick for the fee payer) into this project on Vercel as `SEAL_FEE_PAYER_KEY`, by himself, never pasted into the chat; run `backend/supabase/schema.sql` once more in the Supabase SQL editor (it adds two tables); say yes to the push. Then the tests on the Seeker, in this order because a wallet seals once: close the wallet, airplane mode during sending, then the real seal, and the Fake Wallet.
-12. The legal pages are live and the links are in the app (10 Dec). Open: run `daily_cleanup` from `backend/supabase/schema.sql` in the Supabase SQL editor (Foxy, or Claude when he says so). Section 3 of the terms against the opener line (the line says "agree to the Terms and Privacy", the terms say nobody has to agree to the privacy page). The copyright line for `LICENSE`. Whether the website keeps its pages or takes the drafts with the other design. The push.
+12. The legal pages are live and the links are in the app (10 Dec). `daily_cleanup` is live. Section 3 of the terms lost the sentence that nobody has to agree to the privacy page (website and this repo, 10 Dec), so it fits the opener line. Open: the copyright line for `LICENSE`, and whether the website keeps its pages or takes the drafts with the other design.
 
 ## Next steps
 
