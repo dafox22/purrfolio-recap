@@ -101,7 +101,9 @@ export function Age({ age }: { age: AgeData }) {
         </View>
         <Fade delay={1300} style={styles.apart}>
           <View style={styles.rule} />
-          <Text style={styles.apartText}>{apart}</Text>
+          {/* A hard space on both sides gives the line a little room. Without it Android can find the
+              box a part of a pixel too narrow, drop the last word to a second line and hide it. */}
+          <Text style={styles.apartText}>{`\u00A0${apart}\u00A0`}</Text>
           <View style={styles.rule} />
         </Fade>
       </View>
@@ -125,7 +127,7 @@ const styles = StyleSheet.create({
   ageLabel: { fontFamily: fonts.regular, fontSize: 12, color: colors.ink, opacity: 0.75 },
   ageValue: { fontFamily: fonts.bold, fontSize: 12, color: colors.ink },
   shine: { position: 'absolute', top: -60, left: 0, width: 46, height: 400, backgroundColor: 'rgba(255,255,255,0.34)' },
-  apart: { marginTop: 22, flexDirection: 'row', alignItems: 'center', gap: 10 },
+  apart: { marginTop: 22, flexDirection: 'row', alignItems: 'center', gap: 6 },
   rule: { flex: 1, height: 1, backgroundColor: 'rgba(255,248,231,0.3)' },
   apartText: { fontFamily: fonts.serif, fontSize: 22, lineHeight: 26, color: colors.gold },
 })
