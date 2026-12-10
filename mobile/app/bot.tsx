@@ -1,4 +1,5 @@
 import { useLocalSearchParams, useRouter } from 'expo-router'
+import { useRef, useState } from 'react'
 import { Linking, Text } from 'react-native'
 import { PrimaryButton } from '@/components/recap/buttons'
 import { GateScreen, gateStyles } from '@/components/recap/gate-screen'
@@ -13,7 +14,12 @@ export default function Bot() {
   const session = useSession()
   const { wallet } = useLocalSearchParams<{ wallet?: string }>()
 
-  if (wallet && session.wallets.length > 1 && session.wallets.includes(wallet)) {
+  // Settled when the screen opens: taking the wallet out changes the list while the screen is
+  // still on its way out, and the text must not flip to the other one.
+  const [removable] = useState(() => Boolean(wallet && session.wallets.length > 1 && session.wallets.includes(wallet)))
+  const gone = useRef(false)
+
+  if (wallet && removable) {
     return (
       <GateScreen
         voice="beep boop"
@@ -24,6 +30,8 @@ export default function Bot() {
           <PrimaryButton
             label="Remove it and continue"
             onPress={() => {
+              if (gone.current) return
+              gone.current = true
               session.skipWallet(wallet)
               router.replace('/loading')
             }}

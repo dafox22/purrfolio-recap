@@ -33,7 +33,9 @@ export default function Opener() {
   async function start() {
     setProblem(null)
     if (session.signedIn) {
-      leave(() => router.push('/loading'))
+      // No wallet left to read (the signed in one was taken out as a bot and the pasted ones
+      // removed): the wallet list comes first.
+      leave(() => router.push(session.wallets.length === 0 ? '/wallets' : '/loading'))
       return
     }
     setBusy(true)

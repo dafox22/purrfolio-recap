@@ -45,7 +45,7 @@ export default function Loading() {
   // In development the states can be looked at alone: /loading?preview=normal, slow or ready.
   const { preview } = useLocalSearchParams<{ preview?: string }>()
   const previewing = __DEV__ && Boolean(preview)
-  const job = useRecapJob(session.token, session.wallets, session.ready && session.signedIn && !previewing)
+  const job = useRecapJob(session.token, session.wallets, session.ready && session.signedIn && !previewing && session.wallets.length > 0)
   const slow = previewing ? preview === 'slow' : job.slow
   const still = useReducedMotion()
 
@@ -60,7 +60,13 @@ export default function Loading() {
     if (previewing || !session.ready) return
     if (!session.signedIn || job.signedOut) {
       if (job.signedOut) session.signOut()
-      router.replace('/')
+      // Back to the opener that is under this screen, not a second one on top of it.
+      router.dismissTo('/')
+      return
+    }
+    // Without a wallet there is nothing to load.
+    if (session.wallets.length === 0) {
+      router.replace('/wallets')
       return
     }
     // 'ready' leaves in its own time, below.
