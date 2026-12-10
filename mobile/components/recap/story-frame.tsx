@@ -121,7 +121,8 @@ const styles = StyleSheet.create({
   step: { flex: 1, height: 3, borderRadius: 2, backgroundColor: 'rgba(255,248,231,0.22)', overflow: 'hidden' },
   stepDone: { height: '100%', width: '100%', borderRadius: 2, backgroundColor: colors.milk },
   source: { alignItems: 'flex-end' },
-  note: { marginTop: 2, fontFamily: fonts.regular, fontSize: 11, lineHeight: 14, color: colors.quiet },
+  // The data source row is tall for the finger: the note moves up to sit right under its words.
+  note: { marginTop: -12, fontFamily: fonts.regular, fontSize: 11, lineHeight: 14, color: colors.quiet },
   footer: { paddingTop: 16, minHeight: 52, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-end' },
   arrow: { width: 52, height: 52, borderRadius: 26, backgroundColor: colors.milk, alignItems: 'center', justifyContent: 'center' },
 })
