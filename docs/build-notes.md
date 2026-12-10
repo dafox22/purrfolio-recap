@@ -107,6 +107,7 @@ Decision (Foxy, 8 Dec, final): the user controls everything. The recap is a vert
 
 - One step per screen that shows, 9 at most (see the screen list; the card is step 9 of 9). A skipped screen (section 12) takes its step away.
 - On a screen with several parts the current step fills in equal pieces: 1 of 3, 2 of 3, 3 of 3.
+- The current step fills like a loading bar while the motion of the part plays (Foxy, 10 Dec): it grows at an even pace from where the part before it ended to where this part ends, in the time the motion of that part takes, and is full when the last thing of the part has come in. Nothing moves on when it is full. A part that is shown again (swipe back) fills again. With reduced motion it is full at once. Built 10 Dec: the times are Claude's, read from the motion of each part (`MOTION_MS` in `mobile/app/story.tsx`): first trade 2.5 s, days 2.2 s, mood 2.5 s, quick guess 1.6 s, top token 1.9 s, longest hold 1.7 s, taste age 1.9 s, DNA question 1.3 s, DNA 1.7 s, early 2.1 s, still standing 3.2 s, pack 2.3 s, card 1.5 s. On the two questions and the pack the step fills to its half and waits there for the answer or the tap.
 - The opener, the intro and the end screen (goal, Purrfolio slide) have no progress line.
 
 ## 4. Intro (between the opener and screen 1)

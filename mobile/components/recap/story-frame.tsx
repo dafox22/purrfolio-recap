@@ -1,4 +1,4 @@
-import { ReactNode, useRef } from 'react'
+import { ReactNode, useMemo, useRef } from 'react'
 import { GestureResponderEvent, StyleSheet, Text, View } from 'react-native'
 import Animated, { useReducedMotion } from 'react-native-reanimated'
 import { NextArrow } from '@/components/recap/next-arrow'
@@ -8,6 +8,8 @@ import { colors, fonts } from '@/constants/theme'
 // The frame of every story part (build notes, sections 2 and 3): the thin progress line on top,
 // the part itself, and the footer with the round arrow on the left and the data source on the
 // right. Swipe up or the arrow is the next part, swipe down is one part back.
+// The step of the part on show fills like a loading bar while the motion of the part plays
+// (Foxy, 10 Dec). Nothing moves on when it is full.
 
 // One step per story screen. A wallet with all of them has 9, the card is step 9.
 const ALL_STEPS = 9
@@ -33,6 +35,22 @@ export interface StoryPart {
   node: ReactNode
 }
 
+// The step of the part on show: it grows from where the part before it ended to where this
+// part ends, in the time the motion of the part takes.
+function StepFill({ from, to, ms }: { from: number; to: number; ms: number }) {
+  const still = useReducedMotion()
+  const grow = useMemo(() => ({ from: { transform: [{ scaleX: from }] }, to: { transform: [{ scaleX: to }] } }), [from, to])
+  return (
+    <Animated.View
+      style={[
+        styles.stepDone,
+        { transformOrigin: 'left center', transform: [{ scaleX: to }] },
+        !still && ms > 0 && { animationName: grow, animationDuration: `${ms}ms`, animationDelay: `${ENTER_WAIT_MS}ms`, animationTimingFunction: 'linear', animationFillMode: 'both' },
+      ]}
+    />
+  )
+}
+
 interface StoryFrameProps {
   // 1 is the first story screen.
   step: number
@@ -42,6 +60,8 @@ interface StoryFrameProps {
   // For a screen with several parts: which part shows, and how many there are.
   part?: number
   parts?: number
+  // How long the motion of the part on show takes: its step fills in this time. None: it is full at once.
+  fillMs?: number
   // Left out while there is no next part to go to: the arrow is then not drawn.
   onNext?: () => void
   onBack: () => void
@@ -56,7 +76,7 @@ interface StoryFrameProps {
   note?: string
 }
 
-export function StoryFrame({ step, steps = ALL_STEPS, part = 1, parts = 1, onNext, onBack, current, leaving, direction, source = true, note }: StoryFrameProps) {
+export function StoryFrame({ step, steps = ALL_STEPS, part = 1, parts = 1, fillMs = 0, onNext, onBack, current, leaving, direction, source = true, note }: StoryFrameProps) {
   const still = useReducedMotion()
   // Where the finger went down. It is kept here and not in a swipe object made anew on every
   // change of part: that lost the swipe that was under way, so quick swipes went missing.
@@ -83,7 +103,8 @@ export function StoryFrame({ step, steps = ALL_STEPS, part = 1, parts = 1, onNex
         <View style={styles.progress} accessible accessibilityRole="progressbar" accessibilityLabel={`Screen ${step} of ${steps}`}>
           {Array.from({ length: steps }, (_, index) => (
             <View key={index} style={styles.step}>
-              {index + 1 <= step ? <View style={[styles.stepDone, index + 1 === step && { width: `${(part / parts) * 100}%` }]} /> : null}
+              {/* The key is the part's own, so the step of a new part fills from its start. */}
+              {index + 1 < step ? <View style={styles.stepDone} /> : index + 1 === step ? <StepFill key={current.key} from={(part - 1) / parts} to={part / parts} ms={fillMs} /> : null}
             </View>
           ))}
         </View>

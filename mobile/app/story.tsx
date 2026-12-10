@@ -56,6 +56,24 @@ interface Part {
 
 // A part that shows no data (a question) carries no data source line.
 const NO_SOURCE: PartKey[] = ['guess', 'dnaQuestion', 'pack']
+// How long the motion of each part takes, from its first line to the last thing that comes in
+// (the count, the chart, the late line). The step on the progress line fills in this time.
+// Change it here when the motion of a part gets longer or shorter.
+const MOTION_MS: Record<PartKey, number> = {
+  first: 2500,
+  days: 2200,
+  mood: 2500,
+  guess: 1600,
+  top: 1900,
+  hold: 1700,
+  age: 1900,
+  dnaQuestion: 1300,
+  dna: 1700,
+  early: 2100,
+  standing: 3200,
+  pack: 2300,
+  card: 1500,
+}
 // A small line under the data source, on the parts that need one.
 const NOTES: Partial<Record<PartKey, string>> = { early: 'Based on the closest weekly snapshot' }
 
@@ -214,6 +232,7 @@ export default function StoryRoute() {
         steps={parts[parts.length - 1].step}
         part={current.part}
         parts={current.parts}
+        fillMs={MOTION_MS[current.key]}
         onNext={ask}
         onBack={() => go(-1, true)}
         current={{ key: current.key, node: <PartView name={current.key} story={story} rip={ripAt === index} onNext={next} /> }}
