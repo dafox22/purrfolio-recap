@@ -6,6 +6,7 @@ import { colors } from '@/constants/theme'
 
 // Mittens sniffing, 16 frames by Foxy (see assets/recap/mittens-sniff/README.md).
 // Every frame stays 300 ms, then the loop starts again. With reduced motion: frame 8, sitting.
+// `done`: the sniffing is over, Mittens sits and looks at you.
 
 const FRAMES = [
   require('@/assets/recap/mittens-sniff/frame-01.png'),
@@ -28,19 +29,19 @@ const FRAMES = [
 const FRAME_MS = 300
 const SITTING = 7
 
-export function MittensSniff({ size = 220 }: { size?: number }) {
+export function MittensSniff({ size = 220, done = false }: { size?: number; done?: boolean }) {
   const still = useReducedMotion()
   const [step, setStep] = useState(0)
-  const frame = still ? SITTING : step
+  const frame = still || done ? SITTING : step
 
   useEffect(() => {
-    if (still) return
+    if (still || done) return
     const timer = setInterval(() => setStep((current) => (current + 1) % FRAMES.length), FRAME_MS)
     return () => clearInterval(timer)
-  }, [still])
+  }, [still, done])
 
   return (
-    <View accessible focusable={false} accessibilityRole="image" accessibilityLabel="Mittens the cat sniffing around" style={{ width: size, height: size }}>
+    <View accessible focusable={false} accessibilityRole="image" accessibilityLabel={done ? 'Mittens the cat, sitting' : 'Mittens the cat sniffing around'} style={{ width: size, height: size }}>
       {/* A soft milk glow and a small shadow under the feet, so the black cat reads on the dark ground. */}
       <Svg width={size * 1.5} height={size * 1.5} style={{ position: 'absolute', left: -size * 0.25, top: -size * 0.25 }}>
         <Defs>

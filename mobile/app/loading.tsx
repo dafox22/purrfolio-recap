@@ -9,7 +9,9 @@ import { colors, fonts } from '@/constants/theme'
 import { useRecapJob } from '@/features/recap/use-recap-job'
 import { useSession } from '@/features/session/session-provider'
 
-// Loading after sign in (board F02_Load) and its slow state (board V02_LoadSlow).
+// Loading after sign in (board F02_Load) and its slow state (board V02_LoadSlow). When the recap
+// is ready Mittens sits down and says so, then the screen fades and lifts away and the intro comes
+// (Foxy, 10 Dec).
 
 const LINES = [
   'Sniffing through your bags…',
@@ -20,6 +22,11 @@ const LINES = [
   'Almost there.',
 ]
 const LINE_MS = 2000
+const READY_LINE = "Sniffed through everything. It's ready."
+// How long the ready line stays, and how long the screen takes to lift away.
+const READY_SHOWN_MS = 1500
+const LEAVE_MS = 520
+const leaveFrames = { from: { opacity: 1, transform: [{ translateY: 0 }, { scale: 1 }] }, to: { opacity: 0, transform: [{ translateY: -48 }, { scale: 1.08 }] } }
 const NOTIFICATIONS = 'android.permission.POST_NOTIFICATIONS'
 // One full loop of the 16 frames.
 const MIN_SHOWN_MS = 4800
@@ -30,11 +37,12 @@ const PUSH_ENABLED = false
 export default function Loading() {
   const router = useRouter()
   const session = useSession()
-  // In development the states can be looked at alone: /loading?preview=normal or slow.
+  // In development the states can be looked at alone: /loading?preview=normal, slow or ready.
   const { preview } = useLocalSearchParams<{ preview?: string }>()
   const previewing = __DEV__ && Boolean(preview)
   const job = useRecapJob(session.token, session.wallets, session.ready && session.signedIn && !previewing)
   const slow = previewing ? preview === 'slow' : job.slow
+  const still = useReducedMotion()
 
   // Foxy, 9 Dec: Mittens gets at least one full loop (4.8 s), also when the data is ready earlier.
   const [loopDone, setLoopDone] = useState(false)
@@ -50,46 +58,68 @@ export default function Loading() {
       router.replace('/')
       return
     }
+    // 'ready' leaves in its own time, below.
     if (!loopDone) return
-    if (job.outcome === 'ready') router.replace('/recap')
-    else if (job.outcome === 'not_enough_data') router.replace('/no-data')
+    if (job.outcome === 'not_enough_data') router.replace('/no-data')
     else if (job.outcome === 'bot') router.replace({ pathname: '/bot', params: job.botWallet ? { wallet: job.botWallet } : {} })
   }, [job.botWallet, job.outcome, job.signedOut, loopDone, previewing, router, session])
 
+  // The recap is ready: the ready line stays for a moment, then the screen lifts away.
+  const ready = loopDone && (previewing ? preview === 'ready' : session.ready && session.signedIn && !job.signedOut && job.outcome === 'ready')
+  const [leaving, setLeaving] = useState(false)
+  useEffect(() => {
+    if (!ready) return
+    const lift = setTimeout(() => setLeaving(true), READY_SHOWN_MS)
+    const go = previewing ? null : setTimeout(() => router.replace('/recap'), READY_SHOWN_MS + (still ? 0 : LEAVE_MS))
+    return () => {
+      clearTimeout(lift)
+      if (go) clearTimeout(go)
+    }
+  }, [previewing, ready, router, still])
+
   return (
     <RecapScreen>
-      <View style={styles.middle}>
-        <MittensSniff />
-        {slow ? <Slow /> : <Normal retrying={job.retrying} />}
-      </View>
+      <Animated.View
+        style={[styles.middle, leaving && !still && { animationName: leaveFrames, animationDuration: `${LEAVE_MS}ms`, animationTimingFunction: 'ease-in', animationFillMode: 'both' }]}
+      >
+        <MittensSniff done={ready} />
+        {slow && !ready ? <Slow /> : <Normal retrying={job.retrying} done={ready} />}
+      </Animated.View>
       <Attribution />
     </RecapScreen>
   )
 }
 
-function Normal({ retrying }: { retrying: boolean }) {
+function Normal({ retrying, done }: { retrying: boolean; done: boolean }) {
+  const still = useReducedMotion()
   const [index, setIndex] = useState(0)
+  // The hint goes when the ready line comes.
+  const hintStyle = useAnimatedStyle(() => ({ opacity: withTiming(done ? 0 : 1, { duration: still ? 0 : 300 }) }))
   useEffect(() => {
+    if (done) return
     const timer = setInterval(() => setIndex((current) => (current + 1) % LINES.length), LINE_MS)
     return () => clearInterval(timer)
-  }, [])
+  }, [done])
   return (
     <>
       <View style={styles.lines}>
         {LINES.map((line, position) => (
-          <Line key={line} text={line} shown={position === index} />
+          <Line key={line} text={line} shown={!done && position === index} />
         ))}
+        <Line text={READY_LINE} shown={done} />
       </View>
       <View style={styles.dots}>
         {LINES.map((line, position) => (
-          <View key={line} style={[styles.dot, { backgroundColor: position <= index ? colors.milk : 'rgba(255,248,231,0.25)' }]} />
+          <View key={line} style={[styles.dot, { backgroundColor: done || position <= index ? colors.milk : 'rgba(255,248,231,0.25)' }]} />
         ))}
       </View>
-      <Fade delay={1200}>
-        <Text style={styles.hint}>
-          {retrying ? 'Something went wrong on our side.\nTrying again…' : 'Big wallets take a little longer.\nThanks for waiting.'}
-        </Text>
-      </Fade>
+      <Animated.View style={hintStyle}>
+        <Fade delay={1200}>
+          <Text style={styles.hint}>
+            {retrying ? 'Something went wrong on our side.\nTrying again…' : 'Big wallets take a little longer.\nThanks for waiting.'}
+          </Text>
+        </Fade>
+      </Animated.View>
     </>
   )
 }

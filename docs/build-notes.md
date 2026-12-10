@@ -192,7 +192,7 @@ The canvas shows it as ONE flow, left to right, with arrows (Foxy, 8 Dec: one tr
 
 | Where | Line |
 |---|---|
-| 0a Loading | "Sniffing through your bags…", "Checking your picks…", "Licking the red candles clean…", "Knocking your bags off the table…", "Reading your trades…", "Almost there." (Foxy, 9 Dec) One line at a time, 2 s each, fade between them. No spinner. Foxy delivers low frame pictures of Mittens sniffing: they play in the dashed box while the lines change. |
+| 0a Loading | "Sniffing through your bags…", "Checking your picks…", "Licking the red candles clean…", "Knocking your bags off the table…", "Reading your trades…", "Almost there." (Foxy, 9 Dec) One line at a time, 2 s each, fade between them. No spinner. Foxy delivers low frame pictures of Mittens sniffing: they play in the dashed box while the lines change. When the recap is ready (Foxy, 10 Dec): Mittens sits and looks at you, the line says "Sniffed through everything. It's ready." for 1.5 s, then the cat and the line fade and lift away (0.5 s) and the intro comes. |
 | 3b Most traded | "What loyalty!" (Foxy's text, the "a" dropped on 9 Dec), gold Instrument Serif italic like every warm line |
 | 5 Early | "You saw it before the crowd did." |
 | 8a | Gold line "we watched your whole year", then a gold gacha pack with "Who you really are." on it, and under it the small serif hint "tap the pack". See "The pack on 8a" below. |
