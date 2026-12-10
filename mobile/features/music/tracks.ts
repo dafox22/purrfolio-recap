@@ -7,13 +7,15 @@ export type TrackId = 'loading' | 'story'
 export interface Track {
   title: string
   file: number | null
+  // The pill with the name comes out this long after the track starts. None: at once.
+  pillAfterMs?: number
 }
 
 export const TRACKS: Record<TrackId, Track> = {
   // 0a, while the recap is read. It loops.
   loading: { title: 'Elevator music by Nassau of Lyrailie', file: require('@/assets/music/loading-elevator.mp3') },
   // From the intro to the end. It loops (Claude's choice, the song is short; not confirmed by Foxy).
-  story: { title: 'Solana summer theme song by Maurice', file: require('@/assets/music/story-solana.mp3') },
+  story: { title: 'Solana summer theme song by Maurice', file: require('@/assets/music/story-solana.mp3'), pillAfterMs: 1300 },
 }
 
 // Which track a screen asks for, by its route. The opener and the side screens are silent.

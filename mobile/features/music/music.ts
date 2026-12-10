@@ -29,6 +29,7 @@ const listeners = new Set<() => void>()
 let player: AudioPlayer | null = null
 let fading: ReturnType<typeof setInterval> | null = null
 let tucking: ReturnType<typeof setTimeout> | null = null
+let coming: ReturnType<typeof setTimeout> | null = null
 let foreground = AppState.currentState === 'active'
 
 function set(change: Partial<MusicState>) {
@@ -53,9 +54,25 @@ function stopFade() {
   fading = null
 }
 
-// The pill comes out, and tucks itself in again.
-function announce() {
+function stopPill() {
   if (tucking) clearTimeout(tucking)
+  if (coming) clearTimeout(coming)
+  tucking = null
+  coming = null
+}
+
+// The pill comes out, at once or after a wait, and tucks itself in again.
+function announce(wait = 0) {
+  stopPill()
+  if (wait > 0) {
+    // Until then it is tucked in: the name it would show is about to change.
+    set({ out: false })
+    coming = setTimeout(() => {
+      coming = null
+      announce()
+    }, wait)
+    return
+  }
   set({ out: true })
   tucking = setTimeout(() => {
     tucking = null
@@ -75,8 +92,7 @@ function settle() {
   }
   if (!next) {
     quietly(() => player?.pause())
-    if (tucking) clearTimeout(tucking)
-    tucking = null
+    stopPill()
     set({ track: null, out: false })
     return
   }
@@ -92,7 +108,7 @@ function settle() {
     if (!state.muted && foreground) player.play()
   })
   set({ track: next })
-  announce()
+  announce(TRACKS[next].pillAfterMs)
 }
 
 function fadeOut(time: number) {
