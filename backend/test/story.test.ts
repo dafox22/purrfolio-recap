@@ -195,14 +195,14 @@ test('the longest hold: from the first buy to the sale of everything', () => {
     // A sale without a buy this year says nothing.
     amounts('sell', at(3, 1), [['bonk', 10]], [[WSOL, 1]]),
   ]
-  assert.deepEqual(story(decisions).hold, { symbol: 'JUP', days: 60, month: 0, endMonth: 2, held: false })
+  assert.deepEqual(story(decisions).hold, { symbol: 'JUP', days: 60, month: 0, endMonth: 2, from: 9, to: 69, held: false })
 })
 
 test('a token that was never sold is still held, unless it no longer trades', () => {
   const decisions = [amounts('buy', at(2, 1), [[WSOL, 1]], [['jup', 100]]), amounts('buy', at(0, 5), [[WSOL, 1]], [['rug', 100]])]
   symbols.rug = 'RUG'
   dead.add('rug')
-  assert.deepEqual(story(decisions).hold, { symbol: 'JUP', days: 283, month: 2, endMonth: 11, held: true })
+  assert.deepEqual(story(decisions).hold, { symbol: 'JUP', days: 283, month: 2, endMonth: 11, from: 59, to: 342, held: true })
   dead.delete('rug')
   assert.equal(story(decisions).hold?.symbol, 'RUG')
   // Under one day, a token without a ticker, SOL: no hold.

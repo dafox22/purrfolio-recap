@@ -16,7 +16,7 @@ import { SOL_MINTS } from './tokens.ts'
 
 // Raised whenever the story gains or changes a field, so a stored recap of an older shape is
 // computed again instead of being shown with holes.
-export const STORY_VERSION = 12
+export const STORY_VERSION = 13
 
 export interface FirstTrade {
   // The ticker without the "$". The app adds it.
@@ -95,6 +95,10 @@ export interface Hold {
   // Month of the first buy and month of the last day, on the phone's calendar.
   month: number
   endMonth: number
+  // The first and the last day of the hold as days of the year on the phone's calendar, 0 is
+  // 1 January. The app draws the year with these days filled.
+  from: number
+  to: number
   // True when the trades show no full sale: the token is still held.
   held: boolean
 }
@@ -452,12 +456,19 @@ function longestHold(input: StoryInput, spans: Span[]): Hold | null {
   const found = longest(spans.filter((span) => cleanSymbol(input.symbolOf(span.token))))
   if (!found || daysOf(found) < MIN_HOLD_DAYS) return null
   const yearEnd = Date.UTC(input.year + 1, 0, 1) / 1000
+  const lastDay = Math.round((Date.UTC(input.year + 1, 0, 1) - Date.UTC(input.year, 0, 1)) / DAY_MS) - 1
+  // On the phone's calendar the first trades of the year can still be the old year, and the
+  // last second of the year can already be the new one.
+  const from = dayIndex(found.start, input.year, input.timeZone)
+  const to = dayIndex(Math.min(found.end, yearEnd - 1), input.year, input.timeZone)
   return {
     symbol: cleanSymbol(input.symbolOf(found.token))!,
     days: daysOf(found),
     month: localTime(found.start, input.timeZone).month,
     // The last second of the year is still December.
     endMonth: localTime(Math.min(found.end, yearEnd - 1), input.timeZone).month,
+    from: from < 0 ? 0 : from,
+    to: to < 0 ? lastDay : to,
     held: found.held,
   }
 }
