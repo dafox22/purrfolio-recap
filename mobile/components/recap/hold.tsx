@@ -99,10 +99,6 @@ export function Hold({ hold }: { hold: HoldData }) {
         style={{ marginTop: 'auto' }}
       >
         <DaySquares days={hold.days} left={left} width={width} />
-        <View style={styles.labels}>
-          <Text style={styles.label}>Bought</Text>
-          <Text style={[styles.label, { color: colors.milk }]}>{hold.held ? 'Still held' : `${MONTHS[hold.endMonth]} · sold`}</Text>
-        </View>
       </View>
     </>
   )
@@ -110,6 +106,4 @@ export function Hold({ hold }: { hold: HoldData }) {
 
 const styles = StyleSheet.create({
   month: { fontFamily: fonts.black, letterSpacing: -2, color: colors.ink, includeFontPadding: false, marginTop: 2 },
-  labels: { flexDirection: 'row', justifyContent: 'space-between', marginTop: 10 },
-  label: { fontFamily: fonts.bold, fontSize: 11, letterSpacing: 1.1, textTransform: 'uppercase', color: colors.muted },
 })
