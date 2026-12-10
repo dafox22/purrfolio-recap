@@ -74,7 +74,16 @@ describe('sealing a goal', () => {
     expect(clock.waited()).toBeGreaterThan(SENT_WAIT_MS - 5000)
   })
 
-  it('the daily limit and other refusals of the backend never open the wallet', async () => {
+  it('an empty fee payer and a wallet that has sealed before are told apart, and never open the wallet', async () => {
+    const empty = setup([{ status: 'pending' }], { prepare: async () => Promise.reject(Object.assign(serverSays(503), { reason: 'empty' })) })
+    expect(await runSeal(empty.run)).toEqual({ sealed: null, error: 'empty', open: null })
+    expect(empty.send).not.toHaveBeenCalled()
+    const taken = setup([{ status: 'pending' }], { prepare: async () => Promise.reject(serverSays(409)) })
+    expect(await runSeal(taken.run)).toEqual({ sealed: null, error: 'taken', open: null })
+    expect(taken.send).not.toHaveBeenCalled()
+  })
+
+  it('the limit of tries and other refusals of the backend never open the wallet', async () => {
     const limit = setup([{ status: 'pending' }], { prepare: async () => Promise.reject(serverSays(429)) })
     expect(await runSeal(limit.run)).toEqual({ sealed: null, error: 'limit', open: null })
     expect(limit.send).not.toHaveBeenCalled()

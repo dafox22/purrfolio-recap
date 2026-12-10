@@ -26,18 +26,25 @@ const sealKey = (address: string | null) => ['recap-seal', address]
 // The link to the transaction in the Solana explorer.
 export const explorerUrl = (signature: string) => `https://explorer.solana.com/tx/${signature}`
 
-export function useSeal() {
-  const session = useSession()
-  const wallet = useSeekerWallet()
-  const client = useQueryClient()
-  const { token, address } = session
-  const { data } = useQuery({
+// Can the server seal, and the goal this wallet sealed before, if any. A wallet seals once.
+// The story asks early, so the end screen knows at once.
+export function useSealInfo() {
+  const { token, address } = useSession()
+  return useQuery({
     queryKey: sealKey(address),
     // A server from before this feature answers 404: sealing is off then.
     queryFn: () => api.sealInfo(token!).catch(() => OFF),
     enabled: Boolean(token && address),
     staleTime: 5 * 60_000,
-  })
+  }).data
+}
+
+export function useSeal() {
+  const session = useSession()
+  const wallet = useSeekerWallet()
+  const client = useQueryClient()
+  const { token, address } = session
+  const data = useSealInfo()
   const [phase, setPhase] = useState<SealPhase>('idle')
   const [error, setError] = useState<SealError | null>(null)
   // A transaction that went to the wallet and whose end is not known yet.
@@ -64,6 +71,8 @@ export function useSeal() {
     })
     open.current = end.open
     if (end.sealed) keep(end.sealed)
+    // Sealed before, from another phone or a moment ago: read the promise, the screen shows it.
+    else if (end.error === 'taken') client.invalidateQueries({ queryKey: sealKey(address) }).catch(() => {})
     else setError(end.error)
     setPhase('idle')
     return Boolean(end.sealed)

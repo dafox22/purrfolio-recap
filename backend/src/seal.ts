@@ -12,9 +12,12 @@
 // - The goal text passes the same rules as in the app before it is written anywhere.
 // - Only a wallet with a finished recap of its own can seal: the goal screen comes after the
 //   story, so a wallet that never saw a story has no goal to seal.
-// - A few seals per wallet per day and a cap for all wallets per day. Each seal costs the fee
-//   payer 10,000 lamports at most, so the cap is also the most it can lose in a day. The limits
-//   are counted before the Solana node is asked anything, so they also cap our calls to it.
+// - One sealed goal per wallet, for good, and ten tries to get there (Foxy, 10 Dec). A try is
+//   a transaction handed to the wallet: each can cost the fee payer 10,000 lamports at most, so
+//   a wallet can never cost more than ten fees. Tries are counted before the Solana node is
+//   asked anything, so they also cap our calls to it.
+// - No cap for all wallets together (Foxy, 10 Dec): sealing runs as long as the fee payer has
+//   SOL. When it runs out the user is told so, and nothing is signed.
 // - The server never trusts the app about the outcome. The transaction's name on chain is the
 //   fee payer's own signature, known before the wallet opens: the server looks that name up
 //   itself. A landed transaction with that name can only be the one built here.
@@ -32,13 +35,16 @@ const GOAL_MAX_WORD_CHARS = 16
 // no amounts, no links, no names and no addresses get written onchain through us.
 const GOAL_ALLOWED = /^[A-Za-zÀ-ÖØ-öø-ɏ$'!?,-]+( [A-Za-zÀ-ÖØ-öø-ɏ$'!?,-]+)*$/
 
-export const SEALS_PER_WALLET_PER_DAY = 5
-export const SEALS_PER_DAY = 300
+// How many transactions a wallet can be handed, for good. One of them can become its seal.
+// A closed wallet or a failed send uses a try; a server that could not build one does not.
+export const SEAL_TRIES_PER_WALLET = 10
 // A ticket is good for this long. A blockhash lives about a minute and a half.
 const TICKET_TTL_MS = 15 * 60 * 1000
 // With less than this the fee payer cannot pay: sealing is off. An account on Solana has to
 // keep 890,880 lamports (the rent exempt minimum) after it paid a fee, or the fee is refused.
 const MIN_BALANCE_LAMPORTS = 890_880 + SEAL_FEE_LAMPORTS * 2
+// Under this (500 seals) the log warns that the fee payer needs SOL soon.
+const LOW_BALANCE_LAMPORTS = SEAL_FEE_LAMPORTS * 500
 
 export interface SealedPromise {
   wallet: string
@@ -50,24 +56,24 @@ export interface SealedPromise {
 }
 
 export interface PromiseStore {
-  // A new seal of the same wallet in the same year takes the place of the old one.
-  save(promise: SealedPromise): Promise<void>
+  // Stores the promise, unless this wallet has one for the year already: the first one stays.
+  // Returns the one that is stored.
+  save(promise: SealedPromise): Promise<SealedPromise>
   get(wallet: string, year: number): Promise<SealedPromise | null>
-  // Counts one more seal for this wallet today, if both limits allow it. Atomic when hosted.
-  reserve(wallet: string, perWallet: number, perDay: number): Promise<boolean>
+  // Counts one more try for this wallet, if it has one left. Atomic when hosted.
+  reserve(wallet: string, tries: number): Promise<boolean>
+  // Gives a try back: no transaction was built for it.
+  release(wallet: string): Promise<void>
 }
 
 export class MemoryPromiseStore implements PromiseStore {
-  private now: () => number
   private promises = new Map<string, SealedPromise>()
   private counts = new Map<string, number>()
 
-  constructor(now: () => number = Date.now) {
-    this.now = now
-  }
-
   async save(promise: SealedPromise) {
-    this.promises.set(`${promise.wallet}|${promise.year}`, { ...promise })
+    const key = `${promise.wallet}|${promise.year}`
+    if (!this.promises.has(key)) this.promises.set(key, { ...promise })
+    return { ...this.promises.get(key)! }
   }
 
   async get(wallet: string, year: number) {
@@ -75,14 +81,15 @@ export class MemoryPromiseStore implements PromiseStore {
     return promise ? { ...promise } : null
   }
 
-  async reserve(wallet: string, perWallet: number, perDay: number) {
-    const day = new Date(this.now()).toISOString().slice(0, 10)
-    const mine = this.counts.get(`${day}|${wallet}`) ?? 0
-    const all = this.counts.get(`${day}|*`) ?? 0
-    if (mine >= perWallet || all >= perDay) return false
-    this.counts.set(`${day}|${wallet}`, mine + 1)
-    this.counts.set(`${day}|*`, all + 1)
+  async reserve(wallet: string, tries: number) {
+    const used = this.counts.get(wallet) ?? 0
+    if (used >= tries) return false
+    this.counts.set(wallet, used + 1)
     return true
+  }
+
+  async release(wallet: string) {
+    this.counts.set(wallet, Math.max(0, (this.counts.get(wallet) ?? 0) - 1))
   }
 }
 
@@ -106,7 +113,7 @@ interface Ticket {
   createdAt: number
 }
 
-export type PrepareResult = { ok: true; transaction: string; ticket: string } | { ok: false; reason: 'bad_goal' | 'no_recap' | 'limit' | 'off' }
+export type PrepareResult = { ok: true; transaction: string; ticket: string } | { ok: false; reason: 'bad_goal' | 'no_recap' | 'sealed' | 'limit' | 'empty' | 'off' }
 export type ConfirmResult = { status: 'sealed'; signature: string } | { status: 'pending' | 'expired' | 'failed' | 'bad_ticket' }
 
 export interface SealsOptions {
@@ -119,8 +126,7 @@ export interface SealsOptions {
   secret: string
   now?: () => number
   log?: (line: string) => void
-  perWalletPerDay?: number
-  perDay?: number
+  tries?: number
 }
 
 export class Seals {
@@ -131,8 +137,7 @@ export class Seals {
   private secret: Buffer
   private now: () => number
   private log: (line: string) => void
-  private perWalletPerDay: number
-  private perDay: number
+  private tries: number
 
   constructor(options: SealsOptions) {
     this.feePayer = options.feePayer
@@ -143,8 +148,7 @@ export class Seals {
     this.secret = createHmac('sha256', options.secret).update('seal ticket v1').digest()
     this.now = options.now ?? Date.now
     this.log = options.log ?? ((line) => console.log(line))
-    this.perWalletPerDay = options.perWalletPerDay ?? SEALS_PER_WALLET_PER_DAY
-    this.perDay = options.perDay ?? SEALS_PER_DAY
+    this.tries = options.tries ?? SEAL_TRIES_PER_WALLET
   }
 
   // The promise of a wallet for this recap year, as stored after its seal was confirmed.
@@ -160,21 +164,27 @@ export class Seals {
     if (wallet === this.feePayer.address) return { ok: false, reason: 'bad_goal' }
     if (typeof recapInput !== 'string' || recapInput.length === 0 || recapInput.length > 100) return { ok: false, reason: 'no_recap' }
     if (!(await this.hasRecap(wallet, recapInput))) return { ok: false, reason: 'no_recap' }
+    // A wallet seals once. Its promise is on Solana for good, a second one is not paid for.
+    if (await this.promises.get(wallet, RECAP_YEAR)) return { ok: false, reason: 'sealed' }
     // Counted before anything is asked of the Solana node or signed.
-    if (!(await this.promises.reserve(wallet, this.perWalletPerDay, this.perDay))) {
-      this.log('seal refused: a daily limit is reached')
+    if (!(await this.promises.reserve(wallet, this.tries))) {
+      this.log('seal refused: the wallet has no tries left')
       return { ok: false, reason: 'limit' }
     }
     let latest: { blockhash: string; lastValidBlockHeight: number }
     try {
-      // An empty fee payer cannot pay: say so before the wallet opens for nothing.
       const [balance, hash] = await Promise.all([this.rpc.balance(this.feePayer.address), this.rpc.latestBlockhash()])
+      // An empty fee payer cannot pay: say so before the wallet opens for nothing.
       if (balance < MIN_BALANCE_LAMPORTS) {
-        this.log('seal is off: the fee payer is out of SOL')
-        return { ok: false, reason: 'off' }
+        await this.promises.release(wallet).catch(() => {})
+        this.log('seal warning: the fee payer is out of SOL, sealing is paused')
+        return { ok: false, reason: 'empty' }
       }
+      if (balance < LOW_BALANCE_LAMPORTS) this.log(`seal warning: the fee payer is running low, about ${Math.floor((balance - MIN_BALANCE_LAMPORTS) / SEAL_FEE_LAMPORTS)} seals left`)
       latest = hash
     } catch (error) {
+      // Nothing was built, so the try is not used up.
+      await this.promises.release(wallet).catch(() => {})
       this.log(`seal prepare failed: ${error instanceof Error ? error.message : 'unknown error'}`)
       return { ok: false, reason: 'off' }
     }
@@ -193,9 +203,11 @@ export class Seals {
     const state = await this.rpc.signatureState(ticket.signature)
     if (state === 'failed') return { status: 'failed' }
     if (state === 'landed') {
-      await this.promises.save({ wallet, year: RECAP_YEAR, goal: ticket.goal, signature: ticket.signature, createdAt: this.now() })
+      // The first seal of a wallet stays. Should a second transaction of the same wallet land
+      // too, the answer still names the one that is stored.
+      const stored = await this.promises.save({ wallet, year: RECAP_YEAR, goal: ticket.goal, signature: ticket.signature, createdAt: this.now() })
       this.log('seal confirmed')
-      return { status: 'sealed', signature: ticket.signature }
+      return { status: 'sealed', signature: stored.signature }
     }
     return { status: (await this.rpc.blockHeight()) > ticket.lastValidBlockHeight ? 'expired' : 'pending' }
   }

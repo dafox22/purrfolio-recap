@@ -164,20 +164,25 @@ class SupabaseJobStore implements JobStore {
   }
 }
 
-// The goals sealed onchain, and the daily count of seals (table promises, function seal_reserve).
+// The goals sealed onchain and the tries of each wallet (tables promises and seal_tries).
 class SupabasePromiseStore implements PromiseStore {
   private db: SupabaseClient
   constructor(db: SupabaseClient) {
     this.db = db
   }
 
+  // The first promise of a wallet for a year stays: a row that is there is not written over.
   async save(promise: SealedPromise) {
     await ask(
       'promise write',
       this.db
         .from('promises')
-        .upsert({ wallet: promise.wallet, year: promise.year, goal: promise.goal, signature: promise.signature, created_at: new Date(promise.createdAt).toISOString() }, { onConflict: 'wallet,year' }),
+        .upsert(
+          { wallet: promise.wallet, year: promise.year, goal: promise.goal, signature: promise.signature, created_at: new Date(promise.createdAt).toISOString() },
+          { onConflict: 'wallet,year', ignoreDuplicates: true },
+        ),
     )
+    return (await this.get(promise.wallet, promise.year)) ?? promise
   }
 
   async get(wallet: string, year: number) {
@@ -186,8 +191,12 @@ class SupabasePromiseStore implements PromiseStore {
   }
 
   // The database counts under a lock, so two requests at once cannot both take the last place.
-  async reserve(wallet: string, perWallet: number, perDay: number) {
-    return (await ask<unknown>('seal reserve', this.db.rpc('seal_reserve', { who: wallet, per_wallet: perWallet, per_day: perDay }))) === true
+  async reserve(wallet: string, tries: number) {
+    return (await ask<unknown>('seal reserve', this.db.rpc('seal_reserve', { who: wallet, tries }))) === true
+  }
+
+  async release(wallet: string) {
+    await ask('seal release', this.db.rpc('seal_release', { who: wallet }))
   }
 }
 

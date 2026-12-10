@@ -144,7 +144,10 @@ export function createApp(options: AppOptions) {
       if (result.ok) return c.json({ transaction: result.transaction, ticket: result.ticket })
       if (result.reason === 'bad_goal') return c.json({ error: 'this goal cannot be sealed' }, 400)
       if (result.reason === 'no_recap') return c.json({ error: 'no finished recap of this wallet' }, 403)
-      if (result.reason === 'limit') return c.json({ error: 'enough seals for today' }, 429)
+      if (result.reason === 'sealed') return c.json({ error: 'this wallet has sealed its goal' }, 409)
+      if (result.reason === 'limit') return c.json({ error: 'no tries left for this wallet' }, 429)
+      // `reason` tells the app that our fee payer is empty, so it can say so to the user.
+      if (result.reason === 'empty') return c.json({ error: 'sealing is paused', reason: 'empty' }, 503)
       return c.json({ error: 'sealing is off' }, 503)
     } catch {
       return c.json({ error: 'sealing did not work' }, 502)

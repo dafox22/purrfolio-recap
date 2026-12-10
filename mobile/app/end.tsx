@@ -10,7 +10,7 @@ import { Fade, Rise, Voice } from '@/components/recap/motion'
 import { RecapScreen, useLeave, useScale } from '@/components/recap/screen'
 import { SealButton } from '@/components/recap/seal-button'
 import { colors, DESIGN_WIDTH, fonts } from '@/constants/theme'
-import { GOALS, GoalId, goalText, useGoal } from '@/features/recap/goal'
+import { goalFromText, GOALS, GoalId, goalText, useGoal } from '@/features/recap/goal'
 import { cleanOwn, hasBlocked, OWN_MAX_CHARS, OWN_MAX_WORDS, ownWords } from '@/features/recap/own-goal'
 import { explorerUrl, Sealed, SealError, SealPhase, useSeal } from '@/features/recap/seal'
 import { useStory } from '@/features/recap/use-story'
@@ -23,6 +23,8 @@ import { openPurrfolio } from '@/utils/open-purrfolio'
 // The goal can be sealed onchain: a note on Solana that the signed in wallet signs and our
 // backend pays for (features/recap/seal.ts). When the server cannot seal, both slides stay as
 // they were before sealing: one "Set my goal" button and no word about a seal.
+// A wallet seals once. With a sealed goal the screen opens on the Purrfolio slide with that
+// goal, and the goal screen is not shown again: the promise is made.
 
 const MITTENS = require('@/assets/recap/mittens-sitting.png')
 const SWIPE = 60
@@ -41,7 +43,8 @@ function PencilIcon({ color }: { color: string }) {
 const SEAL_ERRORS: Record<SealError, string> = {
   closed: 'You closed your wallet. Your goal is not sealed yet.',
   failed: 'That did not go through. Nothing was sent, try again.',
-  limit: 'That is enough seals for today. Try again tomorrow.',
+  limit: 'No tries left for this wallet. You can still just set your goal.',
+  empty: "We can't cover the fee right now. Set your goal and seal it later.",
   slow: 'Solana has not answered yet. Tap again in a moment.',
 }
 
@@ -282,7 +285,7 @@ export default function EndRoute() {
   const { leaving, leave } = useLeave()
   const sealing = useSeal()
   // In development the states of the seal can be looked at alone, with no wallet and no server:
-  // /end?preview=seal, wallet, sealing, closed, failed, limit, slow, sealed or unsealed.
+  // /end?preview=seal, wallet, sealing, closed, failed, limit, empty, slow, sealed or unsealed.
   const { preview } = useLocalSearchParams<{ preview?: string }>()
   const previewing = __DEV__ && Boolean(preview)
   const [picked, setPicked] = useState<GoalId | null>(null)
@@ -303,20 +306,22 @@ export default function EndRoute() {
     ? {
         on: true,
         phase: preview === 'wallet' || preview === 'sealing' ? preview : 'idle',
-        error: preview === 'closed' || preview === 'failed' || preview === 'limit' || preview === 'slow' ? preview : null,
+        error: preview === 'closed' || preview === 'failed' || preview === 'limit' || preview === 'empty' || preview === 'slow' ? preview : null,
       }
     : { on: sealing.enabled === true, phase: sealing.phase, error: sealing.error }
   const busy = sealView.phase !== 'idle'
-  // The seal counts for the goal it was made for. Another goal picked later is not sealed.
-  const sealedNow: 'off' | Sealed | null = previewing
-    ? preview === 'sealed'
-      ? { goal: text ?? '', signature: '' }
-      : null
-    : sealing.enabled !== true
-      ? 'off'
-      : sealing.sealed && sealing.sealed.goal === text
-        ? sealing.sealed
-        : null
+  // The goal this wallet sealed. It is the promise from then on, whatever is picked on the phone.
+  const locked = previewing ? null : sealing.sealed
+  const sealedNow: 'off' | Sealed | null = previewing ? (preview === 'sealed' ? { goal: text ?? '', signature: '' } : null) : sealing.enabled !== true ? 'off' : locked
+  const shown = locked ? 'promise' : slide
+  const lockedGoal = locked?.goal ?? null
+
+  // The goal on the phone (the share card carries it) follows the sealed one, also on a phone
+  // that never saw the seal being made.
+  useEffect(() => {
+    if (!lockedGoal || goal === undefined || goalText(goal) === lockedGoal) return
+    setGoal(goalFromText(lockedGoal, goal?.own))
+  }, [goal, lockedGoal, setGoal])
 
   useEffect(() => {
     if (!session.ready) return
@@ -326,14 +331,15 @@ export default function EndRoute() {
 
   // The system back on the promise goes to the goal, like a swipe down.
   useEffect(() => {
-    if (slide !== 'promise' && !busy) return
+    // With a sealed goal there is no goal slide to go back to: back leaves the screen.
+    if (locked || (slide !== 'promise' && !busy)) return
     const handler = BackHandler.addEventListener('hardwareBackPress', () => {
       // No way back while a seal is on its way.
       if (!busy) setSlide('goal')
       return true
     })
     return () => handler.remove()
-  }, [busy, slide])
+  }, [busy, locked, slide])
 
   // A swipe down goes one step back, like in the story.
   const swipe = useMemo(
@@ -342,21 +348,21 @@ export default function EndRoute() {
         onMoveShouldSetPanResponder: (_, move) => move.dy > 14 && move.dy > Math.abs(move.dx) * 1.5,
         onPanResponderRelease: (_, move) => {
           if (move.dy < SWIPE || busy) return
-          if (slide === 'promise') setSlide('goal')
+          if (slide === 'promise' && !locked) setSlide('goal')
           else if (router.canGoBack()) router.back()
         },
       }),
-    [busy, router, slide],
+    [busy, locked, router, slide],
   )
 
   return (
     <RecapScreen year="2027" leaving={leaving}>
       <Animated.View
-        key={slide}
+        key={shown}
         {...swipe.panHandlers}
         style={[{ flex: 1 }, !still && { animationName: fadeFrames, animationDuration: '450ms', animationTimingFunction: 'ease-out', animationFillMode: 'both' }]}
       >
-        {slide === 'goal' ? (
+        {shown === 'goal' ? (
           <Goal
             picked={choice}
             own={own}
@@ -390,7 +396,7 @@ export default function EndRoute() {
           />
         ) : (
           <PromiseSlide
-            text={text}
+            text={lockedGoal ?? text}
             seal={sealedNow}
             onAgain={() => {
               // Back to the intro of the same recap.

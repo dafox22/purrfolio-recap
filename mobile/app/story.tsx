@@ -21,6 +21,7 @@ import { YearCard } from '@/components/recap/year-card'
 import { goalText, useGoal } from '@/features/recap/goal'
 import { useStory } from '@/features/recap/use-story'
 import { ShareSpec, shareSpecOf } from '@/features/share/share-card'
+import { useSealInfo } from '@/features/recap/seal'
 import { useSession } from '@/features/session/session-provider'
 import type { Story } from '@/utils/api'
 
@@ -126,6 +127,8 @@ export default function StoryRoute() {
   const router = useRouter()
   const session = useSession()
   const story = useStory()
+  // Asked here already, so the end screen knows at once whether a goal is sealed.
+  useSealInfo()
   const [index, setIndex] = useState(0)
   // The move that is under way: the part on show leaves first, then the next one comes.
   const [leaving, setLeaving] = useState<1 | -1 | null>(null)

@@ -17,9 +17,10 @@ export interface OpenSeal {
 
 // wallet: from the tap until the wallet is done. sealing: waiting for Solana to confirm.
 export type SealPhase = 'idle' | 'wallet' | 'sealing'
-// closed: the user closed or declined in the wallet. failed: nothing landed. limit: enough
-// seals for today. slow: the wallet sent it, but nobody could say yet whether it landed.
-export type SealError = 'closed' | 'failed' | 'limit' | 'slow'
+// closed: the user closed or declined in the wallet. failed: nothing landed. limit: the wallet
+// has no tries left. empty: our fee payer is out of SOL, so nothing can be sealed right now.
+// slow: the wallet sent it, but nobody could say yet whether it landed.
+export type SealError = 'closed' | 'failed' | 'limit' | 'empty' | 'slow'
 
 type Confirm = (ticket: string) => Promise<{ status: 'sealed' | 'pending' | 'expired' | 'failed'; signature?: string }>
 
@@ -33,6 +34,7 @@ export const ERROR_WAIT_MS = 6000
 
 const pause = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms))
 const statusOf = (error: unknown) => (error as { status?: number } | null)?.status
+const reasonOf = (error: unknown) => (error as { reason?: string | null } | null)?.reason
 const codeOf = (error: unknown) => (error as { code?: string } | null)?.code
 
 // What a wallet answers when the user closed it or said no. Not an error: a choice.
@@ -75,7 +77,8 @@ export interface SealRun {
 }
 
 // `open`: what to remember for the next try, when the end is still not known.
-export type SealEnd = { sealed: Sealed; error: null; open: null } | { sealed: null; error: SealError; open: OpenSeal | null }
+// taken: the server says this wallet has sealed a goal before. A wallet seals once.
+export type SealEnd = { sealed: Sealed; error: null; open: null } | { sealed: null; error: SealError | 'taken'; open: OpenSeal | null }
 
 export async function runSeal(run: SealRun): Promise<SealEnd> {
   const { goal, before, clock } = run
@@ -104,6 +107,9 @@ export async function runSeal(run: SealRun): Promise<SealEnd> {
     if (end.status === 'unknown') return { sealed: null, error: sent ? 'slow' : 'failed', open }
     return { sealed: null, error: 'failed', open: null }
   } catch (failure) {
+    // The server refused before anything was signed: nothing went to the wallet.
+    if (statusOf(failure) === 409) return { sealed: null, error: 'taken', open: null }
+    if (reasonOf(failure) === 'empty') return { sealed: null, error: 'empty', open }
     return { sealed: null, error: statusOf(failure) === 429 ? 'limit' : 'failed', open }
   }
 }

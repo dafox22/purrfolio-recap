@@ -42,12 +42,12 @@ function fakeRpc(state: { balance?: number; height?: number; landed?: Map<string
 
 const RECAP = 'recap-1'
 
-function setup(options: { rpc?: Parameters<typeof fakeRpc>[0]; perWalletPerDay?: number; perDay?: number } = {}) {
+function setup(options: { rpc?: Parameters<typeof fakeRpc>[0]; tries?: number } = {}) {
   let clock = NOW
   const payer = newKey()
   const wallet = newKey()
   const fake = fakeRpc(options.rpc)
-  const promises = new MemoryPromiseStore(() => clock)
+  const promises = new MemoryPromiseStore()
   const lines: string[] = []
   const seals = new Seals({
     feePayer: new FeePayer(base58Encode(payer.seed)),
@@ -58,8 +58,7 @@ function setup(options: { rpc?: Parameters<typeof fakeRpc>[0]; perWalletPerDay?:
     secret: 'test secret',
     now: () => clock,
     log: (line) => lines.push(line),
-    perWalletPerDay: options.perWalletPerDay,
-    perDay: options.perDay,
+    tries: options.tries,
   })
   return { seals, promises, payer, wallet, lines, ...fake, tick: (ms: number) => (clock += ms) }
 }
@@ -129,26 +128,25 @@ test('prepare hands out a memo transaction signed by the fee payer only', async 
 })
 
 test('a goal that breaks the rules is refused before anything is asked or counted', async () => {
-  const { seals, wallet, calls } = setup({ perWalletPerDay: 1 })
+  const { seals, wallet, calls } = setup({ tries: 1 })
   assert.deepEqual(await seals.prepare(wallet.address, 'send 5 SOL to me', RECAP), { ok: false, reason: 'bad_goal' })
   assert.deepEqual(calls, [])
   assert.ok((await seals.prepare(wallet.address, 'Try DeFi', RECAP)).ok, 'the refused goal did not use up the day')
 })
 
-test('a few seals per wallet per day, and a cap for all wallets', async () => {
-  const { seals, wallet, tick } = setup({ perWalletPerDay: 2, perDay: 3 })
-  const other = newKey().address
+test('a wallet gets a few tries, for good, and wallets do not share a limit', async () => {
+  const { seals, wallet, tick } = setup({ tries: 2 })
   assert.ok((await seals.prepare(wallet.address, 'Try DeFi', RECAP)).ok)
   assert.ok((await seals.prepare(wallet.address, 'Try DeFi', RECAP)).ok)
   assert.deepEqual(await seals.prepare(wallet.address, 'Try DeFi', RECAP), { ok: false, reason: 'limit' })
-  assert.ok((await seals.prepare(other, 'Try DeFi', RECAP)).ok)
-  assert.deepEqual(await seals.prepare(newKey().address, 'Try DeFi', RECAP), { ok: false, reason: 'limit' }, 'the cap for everyone is reached')
-  tick(24 * 60 * 60 * 1000)
-  assert.ok((await seals.prepare(wallet.address, 'Try DeFi', RECAP)).ok, 'a new day')
+  tick(3 * 24 * 60 * 60 * 1000)
+  assert.deepEqual(await seals.prepare(wallet.address, 'Try DeFi', RECAP), { ok: false, reason: 'limit' }, 'another day brings no new tries')
+  // No cap for all wallets together: any number of other wallets can still seal.
+  for (let i = 0; i < 20; i++) assert.ok((await seals.prepare(newKey().address, 'Try DeFi', RECAP)).ok)
 })
 
 test('a wallet without a finished recap of its own cannot seal, and nothing is asked or counted', async () => {
-  const { seals, wallet, calls } = setup({ perWalletPerDay: 1 })
+  const { seals, wallet, calls } = setup({ tries: 1 })
   for (const recap of ['another-recap', '', undefined, 7, 'x'.repeat(101)]) {
     assert.deepEqual(await seals.prepare(wallet.address, 'Try DeFi', recap), { ok: false, reason: 'no_recap' })
   }
@@ -156,23 +154,37 @@ test('a wallet without a finished recap of its own cannot seal, and nothing is a
   assert.ok((await seals.prepare(wallet.address, 'Try DeFi', RECAP)).ok)
 })
 
-test('the daily limit is counted before the Solana node is asked', async () => {
-  const { seals, wallet, calls } = setup({ perWalletPerDay: 1 })
+test('the tries are counted before the Solana node is asked', async () => {
+  const { seals, wallet, calls } = setup({ tries: 1 })
   assert.ok((await seals.prepare(wallet.address, 'Try DeFi', RECAP)).ok)
   const asked = calls.length
   assert.deepEqual(await seals.prepare(wallet.address, 'Try DeFi', RECAP), { ok: false, reason: 'limit' })
   assert.equal(calls.length, asked)
 })
 
-test('an empty fee payer or a silent node turns sealing off', async () => {
+test('an empty fee payer pauses sealing, says so, and uses up no try', async () => {
   // Under the minimum an account on Solana has to keep, the fee would be refused.
-  const empty = setup({ rpc: { balance: 900_000 } })
-  assert.deepEqual(await empty.seals.prepare(empty.wallet.address, 'Try DeFi', RECAP), { ok: false, reason: 'off' })
-  empty.state.balance = 50_000_000
-  assert.ok((await empty.seals.prepare(empty.wallet.address, 'Try DeFi', RECAP)).ok)
+  const { seals, wallet, state, lines } = setup({ rpc: { balance: 900_000 }, tries: 1 })
+  assert.deepEqual(await seals.prepare(wallet.address, 'Try DeFi', RECAP), { ok: false, reason: 'empty' })
+  assert.deepEqual(await seals.prepare(wallet.address, 'Try DeFi', RECAP), { ok: false, reason: 'empty' })
+  assert.ok(lines.some((line) => line.includes('out of SOL')))
+  state.balance = 50_000_000
+  assert.ok((await seals.prepare(wallet.address, 'Try DeFi', RECAP)).ok, 'with SOL again the one try is still there')
+})
 
-  const down = setup({ rpc: { down: true } })
-  assert.deepEqual(await down.seals.prepare(down.wallet.address, 'Try DeFi', RECAP), { ok: false, reason: 'off' })
+test('a fee payer that runs low is said in the log, with no address', async () => {
+  const { seals, wallet, payer, lines } = setup({ rpc: { balance: 2_000_000 } })
+  assert.ok((await seals.prepare(wallet.address, 'Try DeFi', RECAP)).ok)
+  const warning = lines.find((line) => line.includes('running low'))
+  assert.ok(warning)
+  assert.ok(!warning.includes(payer.address))
+})
+
+test('a silent Solana node turns sealing off and uses up no try', async () => {
+  const { seals, wallet, state } = setup({ rpc: { down: true }, tries: 1 })
+  assert.deepEqual(await seals.prepare(wallet.address, 'Try DeFi', RECAP), { ok: false, reason: 'off' })
+  state.down = false
+  assert.ok((await seals.prepare(wallet.address, 'Try DeFi', RECAP)).ok)
 })
 
 test('the promise is stored only when Solana confirmed the transaction of the ticket', async () => {
@@ -221,17 +233,25 @@ test('a ticket that was changed, belongs to another wallet or is old is refused'
   assert.deepEqual(await seals.confirm(wallet.address, prepared.ticket), { status: 'bad_ticket' }, 'too old')
 })
 
-test('a new seal of the same wallet takes the place of the old one', async () => {
-  const { seals, wallet, state, tick } = setup()
-  state.landed = new Map()
-  for (const goal of ['Try DeFi', 'Stake $SOL']) {
-    const prepared = await seals.prepare(wallet.address, goal, RECAP)
-    assert.ok(prepared.ok)
-    state.landed.set(base58Encode(readTransaction(prepared.transaction).first), null)
-    assert.equal((await seals.confirm(wallet.address, prepared.ticket)).status, 'sealed')
-    tick(1000)
-  }
-  assert.equal((await seals.read(wallet.address))!.goal, 'Stake $SOL')
+test('a wallet seals once: no second transaction is prepared, and the first seal stays', async () => {
+  const { seals, wallet, state, calls } = setup()
+  // Two transactions handed out before either landed.
+  const first = await seals.prepare(wallet.address, 'Try DeFi', RECAP)
+  const second = await seals.prepare(wallet.address, 'Stake $SOL', RECAP)
+  assert.ok(first.ok && second.ok)
+  const firstSignature = base58Encode(readTransaction(first.transaction).first)
+  state.landed = new Map([
+    [firstSignature, null],
+    [base58Encode(readTransaction(second.transaction).first), null],
+  ])
+  assert.deepEqual(await seals.confirm(wallet.address, first.ticket), { status: 'sealed', signature: firstSignature })
+  // The second one landed too, but the promise that is stored is the first.
+  assert.deepEqual(await seals.confirm(wallet.address, second.ticket), { status: 'sealed', signature: firstSignature })
+  assert.equal((await seals.read(wallet.address))!.goal, 'Try DeFi')
+
+  calls.length = 0
+  assert.deepEqual(await seals.prepare(wallet.address, 'Fewer memecoins', RECAP), { ok: false, reason: 'sealed' })
+  assert.deepEqual(calls, [], 'nothing is asked of the node for a wallet that has sealed')
 })
 
 // Signs a throwaway wallet in through the routes and returns its session token.
@@ -285,6 +305,15 @@ test('the seal routes need a session, seal only for the signed in wallet and say
   const mine = (await (await call('/seal', me.token)).json()) as { promise: { goal: string; signature: string } }
   assert.equal(mine.promise.goal, 'Try DeFi')
   assert.equal(mine.promise.signature, base58Encode(first))
+
+  // A wallet seals once.
+  assert.equal((await call('/seal/prepare', me.token, { goal: 'Stake $SOL', recap: RECAP })).status, 409)
+
+  // An empty fee payer: the answer says why, so the app can tell the user.
+  state.balance = 0
+  const paused = await call('/seal/prepare', other.token, { goal: 'Try DeFi', recap: RECAP })
+  assert.equal(paused.status, 503)
+  assert.equal(((await paused.json()) as { reason?: string }).reason, 'empty')
 
   // A server without a fee payer: the app is told, and nothing can be prepared.
   const off = createApp({ auth })

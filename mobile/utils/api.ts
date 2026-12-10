@@ -7,9 +7,12 @@ export const BACKEND_URL = process.env.EXPO_PUBLIC_BACKEND_URL ?? 'https://purrf
 
 export class ApiError extends Error {
   status: number
-  constructor(status: number, message: string) {
+  // A short word some answers carry next to the status, like "empty".
+  reason: string | null
+  constructor(status: number, message: string, reason: string | null = null) {
     super(message)
     this.status = status
+    this.reason = reason
   }
 }
 
@@ -27,7 +30,7 @@ async function request<T>(path: string, options: { method?: string; token?: stri
       signal: controller.signal,
     })
     const data = await response.json().catch(() => null)
-    if (!response.ok) throw new ApiError(response.status, data?.error ?? `HTTP ${response.status}`)
+    if (!response.ok) throw new ApiError(response.status, data?.error ?? `HTTP ${response.status}`, typeof data?.reason === 'string' ? data.reason : null)
     return data as T
   } catch (error) {
     if (error instanceof ApiError) throw error

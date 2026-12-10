@@ -39,6 +39,12 @@ export function goalText(goal: Goal | null | undefined): string | null {
   return GOALS.find((item) => item.id === goal.id)?.text ?? null
 }
 
+// The goal for a text that was sealed onchain: one of the fixed choices, or the user's own words.
+export function goalFromText(text: string, own = ''): Goal {
+  const fixed = GOALS.find((goal) => goal.id !== 'other' && goal.text === text)
+  return fixed ? { id: fixed.id, own } : { id: 'other', own: text }
+}
+
 async function readGoal(): Promise<Goal | null> {
   const [stored, own] = await Promise.all([AsyncStorage.getItem(STORAGE_KEY).catch(() => null), AsyncStorage.getItem(OWN_KEY).catch(() => null)])
   // A choice that is gone from the list ("Hold at least 6 months") counts as no goal.
