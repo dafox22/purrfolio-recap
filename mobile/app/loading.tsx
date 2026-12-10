@@ -8,7 +8,7 @@ import { QueuePill } from '@/components/recap/queue-pill'
 import { Attribution, RecapScreen } from '@/components/recap/screen'
 import { colors, fonts } from '@/constants/theme'
 import { QUICK_FADE_MS, setScene } from '@/features/music/music'
-import { useRecapJob } from '@/features/recap/use-recap-job'
+import { useRecapJob, type Refused as RefusedReason } from '@/features/recap/use-recap-job'
 import { useSession } from '@/features/session/session-provider'
 
 // Loading after sign in (board F02_Load) and its slow state (board V02_LoadSlow). When the recap
@@ -53,6 +53,14 @@ const HINTS = {
   retrying: 'Something went wrong on our side.\nTrying again…',
   line: 'Lots of people are opening their Recap right now.',
   turn: 'Almost there. Thanks for waiting.',
+}
+
+// When the server would not start the recap (its stops for Coingecko credits). Wording by
+// Claude, 10 Dec, not confirmed by Foxy.
+const REFUSED: Record<RefusedReason, { title: string; text: string }> = {
+  busy: { title: 'Mittens needs a nap.', text: 'Too many Recaps were opened today. Please come back tomorrow.' },
+  daily: { title: 'That is enough for today.', text: 'This wallet made its Recaps for today. Please come back tomorrow.' },
+  wallets: { title: 'That is too many wallets.', text: 'One wallet can add ten different wallets in total. Remove the new ones and try again.' },
 }
 
 export default function Loading() {
@@ -119,6 +127,8 @@ export default function Loading() {
 
   // The pill: there from 5 s on while the server has no answer about the recap. When the answer
   // comes it fades away.
+  // The server's stop, or its preview: /loading?preview=busy, daily or wallets.
+  const refused: RefusedReason | null = previewing ? (preview === 'busy' || preview === 'daily' || preview === 'wallets' ? preview : null) : job.refused
   const waiting = previewing ? preview !== 'ready' : job.outcome === null
   const ahead = previewing ? (previewAhead && /^\d+$/.test(previewAhead) ? Number(previewAhead) : null) : job.ahead
   // The second at which the answer came. An answer from before the pill was due means no pill at all.
@@ -132,7 +142,13 @@ export default function Loading() {
         style={[styles.middle, leaving && !still && { animationName: leaveFrames, animationDuration: `${LEAVE_MS}ms`, animationTimingFunction: 'ease-in', animationFillMode: 'both' }]}
       >
         <MittensSniff done={ready} />
-        {slow && !ready ? <Slow pill={pill} /> : <Normal retrying={job.retrying} done={ready} pill={pill} />}
+        {refused ? (
+          <RefusedNote reason={refused} onBack={() => router.replace('/')} />
+        ) : slow && !ready ? (
+          <Slow pill={pill} />
+        ) : (
+          <Normal retrying={job.retrying} done={ready} pill={pill} />
+        )}
       </Animated.View>
       <Attribution />
     </RecapScreen>
@@ -204,6 +220,24 @@ function Line({ text, shown }: { text: string; shown: boolean }) {
     <Animated.Text accessibilityElementsHidden={!shown} style={[styles.line, styles.lineStacked, style]}>
       {text}
     </Animated.Text>
+  )
+}
+
+function RefusedNote({ reason, onBack }: { reason: RefusedReason; onBack: () => void }) {
+  return (
+    <>
+      <Fade>
+        <Text style={[styles.line, { marginTop: 40 }]}>{REFUSED[reason].title}</Text>
+      </Fade>
+      <Fade delay={300}>
+        <Text style={styles.slowText}>{REFUSED[reason].text}</Text>
+      </Fade>
+      <Fade delay={500}>
+        <Pressable accessibilityRole="button" onPress={onBack} style={({ pressed }) => [styles.notify, pressed && { opacity: 0.6 }]}>
+          <Text style={styles.notifyText}>Back</Text>
+        </Pressable>
+      </Fade>
+    </>
   )
 }
 

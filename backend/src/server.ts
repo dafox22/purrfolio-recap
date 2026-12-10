@@ -48,6 +48,7 @@ const jobs = coingecko
       market,
       infos: new TokenInfos({ coingecko, store }),
       store: supabase?.jobs ?? new MemoryJobStore(),
+      markSecret: secret,
       // On Vercel the function may go on with the job after the answer is sent.
       background: hosted ? (work) => waitUntil(work) : undefined,
     })

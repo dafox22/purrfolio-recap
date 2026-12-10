@@ -48,7 +48,22 @@ export interface Usage {
   ms: number
 }
 
+// Why a new recap was refused. busy: the day's or the month's budget of Coingecko calls is
+// used up. daily: this wallet started its recaps of the day. wallets: this wallet added more
+// different wallets than one wallet may.
+export type Refusal = 'busy' | 'daily' | 'wallets'
+
+export interface AdmitLimits {
+  maxMarks: number
+  maxDayJobs: number
+  maxDayCalls: number
+  maxMonthCalls: number
+}
+
 export interface JobStore {
+  // Asked before a new job is made. `marks` stand for the wallets the owner added (never the
+  // addresses themselves). When the answer is ok, the marks are remembered for the owner.
+  admit(owner: string, marks: string[], limits: AdmitLimits): Promise<'ok' | Refusal>
   create(job: Job): Promise<void>
   get(id: string): Promise<Job | null>
   // The newest job of this owner for this key that did not fail and is not older than `since`.
@@ -71,10 +86,42 @@ export class MemoryJobStore implements JobStore {
   private now: () => number
   private jobs = new Map<string, Job>()
   private partsOf = new Map<string, JobPart[]>()
-  private usage: Usage = { recaps: 0, botHits: 0, calls: 0, ms: 0 }
+  // Usage per UTC day, as in the database.
+  private usage = new Map<string, Usage>()
+  private marksOf = new Map<string, Set<string>>()
 
   constructor(now: () => number = Date.now) {
     this.now = now
+  }
+
+  private day() {
+    return new Date(this.now()).toISOString().slice(0, 10)
+  }
+
+  private month(): Usage {
+    const total: Usage = { recaps: 0, botHits: 0, calls: 0, ms: 0 }
+    for (const [day, usage] of this.usage) {
+      if (day.slice(0, 7) !== this.day().slice(0, 7)) continue
+      total.recaps += usage.recaps
+      total.botHits += usage.botHits
+      total.calls += usage.calls
+      total.ms += usage.ms
+    }
+    return total
+  }
+
+  async admit(owner: string, marks: string[], limits: AdmitLimits) {
+    if (this.month().calls >= limits.maxMonthCalls || (this.usage.get(this.day())?.calls ?? 0) >= limits.maxDayCalls) return 'busy' as const
+    const dayStart = Date.parse(`${this.day()}T00:00:00Z`)
+    let dayJobs = 0
+    // A job that failed after only a few calls (Coingecko was down) does not take a place.
+    for (const job of this.jobs.values()) if (job.owner === owner && job.createdAt >= dayStart && (job.status !== 'failed' || job.calls >= 200)) dayJobs++
+    if (dayJobs >= limits.maxDayJobs) return 'daily' as const
+    const known = this.marksOf.get(owner) ?? new Set<string>()
+    if (new Set([...known, ...marks]).size > limits.maxMarks) return 'wallets' as const
+    for (const mark of marks) known.add(mark)
+    this.marksOf.set(owner, known)
+    return 'ok' as const
   }
 
   async create(job: Job) {
@@ -133,10 +180,12 @@ export class MemoryJobStore implements JobStore {
   }
 
   async addUsage(usage: Usage) {
-    this.usage.recaps += usage.recaps
-    this.usage.botHits += usage.botHits
-    this.usage.calls += usage.calls
-    this.usage.ms += usage.ms
-    return { ...this.usage }
+    const today = this.usage.get(this.day()) ?? { recaps: 0, botHits: 0, calls: 0, ms: 0 }
+    today.recaps += usage.recaps
+    today.botHits += usage.botHits
+    today.calls += usage.calls
+    today.ms += usage.ms
+    this.usage.set(this.day(), today)
+    return this.month()
   }
 }

@@ -5,10 +5,10 @@
 // A job is worked on one wallet at a time and every finished wallet is saved. So when a hosted
 // function runs out of time, the next poll from the phone carries on where it stopped.
 
-import { randomBytes } from 'node:crypto'
-import type { Coingecko } from './coingecko.ts'
+import { createHmac, randomBytes } from 'node:crypto'
+import type { CallCounter, Coingecko } from './coingecko.ts'
 import { toDecisions, type Decision } from './decisions.ts'
-import type { Job, JobStore } from './job-store.ts'
+import type { Job, JobStore, Refusal } from './job-store.ts'
 import type { Market, Moods } from './market.ts'
 import { classifyToken, type DnaResult } from './dna.ts'
 import { buildStory, firstBuys, STORY_VERSION, type Story } from './story.ts'
@@ -25,6 +25,26 @@ export const MIN_TRADES = 10
 export const MIN_ACTIVE_DAYS = 5
 // A finished recap of the same wallet set is reused for this long.
 const JOB_TTL_MS = 12 * 60 * 60 * 1000
+
+// The hard stops for Coingecko credits (Foxy, 10 Dec; build notes section 20). A recap that is
+// stored already is always shown: these only stand before work that costs calls.
+// One recap: no call past this many. An ordinary recap takes a few dozen.
+export const JOB_MAX_CALLS = 3000
+// All recaps together. The plan gives 500 000 calls a month: new recaps stop before it is gone.
+export const DAY_MAX_CALLS = 40_000
+export const MONTH_MAX_CALLS = 425_000
+// One signed in wallet: new recaps per UTC day, and different added wallets for good.
+export const OWNER_MAX_DAY_JOBS = 5
+export const OWNER_MAX_ADDED_WALLETS = 10
+
+// A new recap that was not started. The reason goes to the phone, which has a line for each.
+export class RecapRefused extends Error {
+  reason: Refusal
+  constructor(reason: Refusal) {
+    super(`recap refused: ${reason}`)
+    this.reason = reason
+  }
+}
 // A running job that nobody touched for this long has lost its worker.
 const STALE_MS = 30_000
 const TOUCH_EVERY_MS = 10_000
@@ -46,6 +66,8 @@ export interface RecapJobsOptions {
   infos?: TokenInfos
   now?: () => number
   log?: (line: string) => void
+  // Keys the marks that stand for added wallets, so the stored marks are not addresses.
+  markSecret?: string
   // Hands background work to the host, so it may go on after the answer is sent.
   background?: (work: Promise<void>) => void
   workBudgetMs?: number
@@ -61,6 +83,7 @@ export class RecapJobs {
   private log: (line: string) => void
   private background: (work: Promise<void>) => void
   private workBudgetMs: number
+  private markSecret: string
   private working = new Set<Promise<void>>()
 
   constructor(options: RecapJobsOptions) {
@@ -73,6 +96,7 @@ export class RecapJobs {
     this.log = options.log ?? ((line) => console.log(line))
     this.background = options.background ?? (() => {})
     this.workBudgetMs = options.workBudgetMs ?? WORK_BUDGET_MS
+    this.markSecret = options.markSecret ?? 'local'
   }
 
   // The same wallet set gets the same job while it is fresh, so a second tap costs no calls.
@@ -81,6 +105,18 @@ export class RecapJobs {
     const known = await this.store.findFresh(owner, key, this.now() - JOB_TTL_MS)
     // A recap stored by an older version of the story is computed again.
     if (known && (known.status !== 'ready' || known.story?.version === STORY_VERSION)) return this.wake(known)
+    // A new job costs calls: the stops are asked first. The signed in wallet is not an added one.
+    const marks = wallets.filter((wallet) => wallet !== owner).map((wallet) => createHmac('sha256', this.markSecret).update(wallet).digest('hex').slice(0, 32))
+    const answer = await this.store.admit(owner, marks, {
+      maxMarks: OWNER_MAX_ADDED_WALLETS,
+      maxDayJobs: OWNER_MAX_DAY_JOBS,
+      maxDayCalls: DAY_MAX_CALLS,
+      maxMonthCalls: MONTH_MAX_CALLS,
+    })
+    if (answer !== 'ok') {
+      this.log(`recap refused: ${answer}`)
+      throw new RecapRefused(answer)
+    }
     const job: Job = {
       id: randomBytes(12).toString('hex'),
       owner,
@@ -143,7 +179,7 @@ export class RecapJobs {
     // Somebody else is on it, or it is finished.
     if (!job) return
     const started = this.now()
-    const counter = { calls: 0 }
+    const counter: CallCounter = { calls: 0, max: Math.max(0, JOB_MAX_CALLS - job.calls) }
     const spent = () => ({ calls: job.calls + counter.calls })
     if (job.claims > MAX_CLAIMS) {
       await this.finish(job, { status: 'failed' }, started, counter.calls, 0)
@@ -159,6 +195,8 @@ export class RecapJobs {
         if (index > job.done && this.now() - started > this.workBudgetMs) {
           // Out of time: mark the job as free, the next poll carries on with this wallet.
           await this.store.update(id, { ...spent(), touchedAt: 0 })
+          // The calls made so far count for the day now, not only when the job ends.
+          await this.store.addUsage({ recaps: 0, botHits: 0, calls: counter.calls, ms: this.now() - started }).catch(() => this.log('usage was not saved'))
           return
         }
         const wallet = job.wallets[index]
@@ -187,6 +225,8 @@ export class RecapJobs {
       const story = status === 'ready' ? await this.story(decisions, job.timeZone, counter) : undefined
       await this.finish(job, { status, summary, rows, story }, started, counter.calls, decisions.length)
     } catch (error) {
+      // Reading the wallets and their tokens is the story itself: a recap that cannot finish it
+      // within its ceiling fails, it is never told from a part of the year.
       this.log(`recap failed: ${error instanceof Error ? error.message : 'unknown error'}`)
       await this.finish(job, { status: 'failed' }, started, counter.calls, 0)
     } finally {
@@ -282,6 +322,11 @@ export class RecapJobs {
 function countDays(decisions: { time: number }[], timeZone: string): number {
   const format = new Intl.DateTimeFormat('en-CA', { timeZone, year: 'numeric', month: '2-digit', day: '2-digit' })
   return new Set(decisions.map((decision) => format.format(decision.time * 1000))).size
+}
+
+// One spelling per time zone ("europe/prague" and "Europe/Prague" are the same recap).
+export function canonicalTimeZone(value: unknown): string | null {
+  return isTimeZone(value) ? new Intl.DateTimeFormat('en-CA', { timeZone: value }).resolvedOptions().timeZone : null
 }
 
 export function isTimeZone(value: unknown): value is string {

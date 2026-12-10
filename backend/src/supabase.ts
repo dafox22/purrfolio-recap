@@ -3,7 +3,7 @@
 // The secret key stays on the server. Errors here never carry a wallet address.
 
 import { createClient, type SupabaseClient } from '@supabase/supabase-js'
-import type { Job, JobPart, JobStore, Usage } from './job-store.ts'
+import type { AdmitLimits, Job, JobPart, JobStore, Usage } from './job-store.ts'
 import type { PromiseStore, SealedPromise } from './seal.ts'
 import type { Store } from './store.ts'
 
@@ -91,6 +91,23 @@ class SupabaseJobStore implements JobStore {
   private db: SupabaseClient
   constructor(db: SupabaseClient) {
     this.db = db
+  }
+
+  // The database decides under a lock, with its own clock and its own counts.
+  async admit(owner: string, marks: string[], limits: AdmitLimits) {
+    const answer = await ask<unknown>(
+      'recap admit',
+      this.db.rpc('recap_admit', {
+        who: owner,
+        marks,
+        max_marks: limits.maxMarks,
+        max_day_jobs: limits.maxDayJobs,
+        max_day_calls: limits.maxDayCalls,
+        max_month_calls: limits.maxMonthCalls,
+      }),
+    )
+    if (answer === 'ok' || answer === 'busy' || answer === 'daily' || answer === 'wallets') return answer
+    throw new StorageError('storage: recap admit gave no answer')
   }
 
   async create(job: Job) {

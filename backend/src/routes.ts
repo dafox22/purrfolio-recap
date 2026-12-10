@@ -6,7 +6,7 @@ import { Hono, type Context } from 'hono'
 import type { Auth } from './auth.ts'
 import { isSolanaAddress } from './base58.ts'
 import type { Market } from './market.ts'
-import { isTimeZone, RECAP_YEAR, type Job, type RecapJobs } from './recap-jobs.ts'
+import { canonicalTimeZone, RECAP_YEAR, RecapRefused, type Job, type RecapJobs } from './recap-jobs.ts'
 import type { Seals } from './seal.ts'
 
 export const MAX_WALLETS = 10
@@ -92,9 +92,15 @@ export function createApp(options: AppOptions) {
     const body = await json(c)
     const check = checkWallets(body?.wallets)
     if (!check.ok) return c.json({ error: check.error }, check.status)
-    const timeZone = isTimeZone(body?.timeZone) ? body.timeZone : 'UTC'
-    const job = await jobs.start(signedIn, check.wallets, timeZone)
-    return c.json(publicJob(job, await jobs.ahead(job)))
+    const timeZone = canonicalTimeZone(body?.timeZone) ?? 'UTC'
+    try {
+      const job = await jobs.start(signedIn, check.wallets, timeZone)
+      return c.json(publicJob(job, await jobs.ahead(job)))
+    } catch (error) {
+      if (!(error instanceof RecapRefused)) throw error
+      // A stop for Coingecko credits (recap-jobs.ts). The phone has a line for each reason.
+      return c.json({ error: 'no new recap right now', reason: error.reason }, 429)
+    }
   })
 
   app.get('/recap/:id', async (c) => {

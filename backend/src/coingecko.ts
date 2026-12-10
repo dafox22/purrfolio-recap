@@ -7,6 +7,15 @@ const RESERVE_BLOCK = 20
 
 export interface CallCounter {
   calls: number
+  // The ceiling of one recap: no call is made once `calls` has reached it.
+  max?: number
+}
+
+// A recap asked for more calls than one recap may make.
+export class CallCapError extends Error {
+  constructor() {
+    super('the recap reached its ceiling of Coingecko calls')
+  }
 }
 
 export class CoingeckoError extends Error {
@@ -64,6 +73,7 @@ export class Coingecko {
     try {
       let lastError: unknown
       for (let attempt = 1; attempt <= MAX_ATTEMPTS; attempt++) {
+        if (counter?.max !== undefined && counter.calls >= counter.max) throw new CallCapError()
         await this.waitForRate()
         if (counter) counter.calls++
         let response: Response

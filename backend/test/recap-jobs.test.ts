@@ -1,9 +1,11 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { Coingecko } from '../src/coingecko.ts'
+import type { Auth } from '../src/auth.ts'
+import { CallCapError, Coingecko } from '../src/coingecko.ts'
 import { MemoryJobStore } from '../src/job-store.ts'
 import { Market } from '../src/market.ts'
-import { RecapJobs } from '../src/recap-jobs.ts'
+import { canonicalTimeZone, DAY_MAX_CALLS, JOB_MAX_CALLS, MONTH_MAX_CALLS, RecapJobs, RecapRefused } from '../src/recap-jobs.ts'
+import { createApp } from '../src/routes.ts'
 import { MemoryStore } from '../src/store.ts'
 import { TokenInfos } from '../src/token-info.ts'
 import { STORY_VERSION } from '../src/story.ts'
@@ -362,4 +364,123 @@ test('with categories and holders the story has a DNA and "You were early"', asy
   // Five token infos and five holder charts on top of the trades and the token facts.
   assert.equal(job.calls, yearWindows(2026, NOW).length + TOKEN_CALLS + 10)
   assert.equal(lines.some((line) => line.includes('not loaded')), false)
+})
+
+// The stops for Coingecko credits (build notes section 20).
+const ZERO = { recaps: 0, botHits: 0, calls: 0, ms: 0 }
+const refusal = (reason: string) => (error: unknown) => error instanceof RecapRefused && error.reason === reason
+const HOURS_24 = 24 * 60 * 60 * 1000
+
+test('one wallet starts five new recaps a day, a stored one is always given', async () => {
+  let clock = NOW
+  const { jobs, lines } = setup(fakeCoingecko([]), { clock: () => clock })
+  const first = await jobs.start(WALLET, [WALLET], 'UTC')
+  for (const added of ['a1', 'a2', 'a3', 'a4']) await jobs.start(WALLET, [WALLET, added], 'UTC')
+  await assert.rejects(jobs.start(WALLET, [WALLET, 'a5'], 'UTC'), refusal('daily'))
+  assert.equal((await jobs.start(WALLET, [WALLET], 'UTC')).id, first.id, 'the recap that is there costs nothing and is given')
+  await jobs.start(OTHER, [OTHER], 'UTC')
+  assert.ok(lines.includes('recap refused: daily'), 'the log line carries the reason only')
+  clock += HOURS_24
+  await jobs.start(WALLET, [WALLET, 'a5'], 'UTC')
+  await jobs.idle()
+})
+
+test('one wallet adds ten different wallets for good, the signed in wallet is not one of them', async () => {
+  let clock = NOW
+  const { jobs } = setup(fakeCoingecko([]), { clock: () => clock })
+  const added = Array.from({ length: 11 }, (_, i) => `added${i}`)
+  await jobs.start(WALLET, [WALLET, ...added.slice(0, 9)], 'UTC')
+  await jobs.start(WALLET, [WALLET, added[9]], 'UTC')
+  await assert.rejects(jobs.start(WALLET, [WALLET, added[10]], 'UTC'), refusal('wallets'))
+  clock += 30 * HOURS_24
+  await assert.rejects(jobs.start(WALLET, [added[10]], 'UTC'), refusal('wallets'), 'days later too, and without the signed in wallet in the set')
+  await jobs.start(WALLET, [WALLET, added[3], added[7]], 'UTC')
+  await jobs.start(OTHER, [OTHER, added[10]], 'UTC')
+  await jobs.idle()
+})
+
+test('a refused recap leaves no mark: the wallets it named are not counted', async () => {
+  const { jobs, store } = setup(fakeCoingecko([]))
+  await store.addUsage({ ...ZERO, calls: DAY_MAX_CALLS })
+  const many = Array.from({ length: 10 }, (_, i) => `first${i}`)
+  await assert.rejects(jobs.start(WALLET, [WALLET, ...many], 'UTC'), refusal('busy'))
+  assert.equal(await store.admit(WALLET, Array.from({ length: 10 }, (_, i) => `mark${i}`), { maxMarks: 10, maxDayJobs: 5, maxDayCalls: Infinity, maxMonthCalls: Infinity }), 'ok')
+})
+
+test('when the calls of the day or of the month are used up no new recap starts', async () => {
+  let clock = Date.UTC(2026, 11, 9, 18)
+  const fake = fakeCoingecko([])
+  const { jobs, store } = setup(fake, { clock: () => clock })
+  const kept = await jobs.start(WALLET, [WALLET], 'UTC')
+  await jobs.idle()
+  await store.addUsage({ ...ZERO, calls: DAY_MAX_CALLS })
+  const before = fake.state.requests
+  await assert.rejects(jobs.start(OTHER, [OTHER], 'UTC'), refusal('busy'))
+  assert.equal(fake.state.requests, before, 'a refused recap makes no call')
+  assert.equal((await jobs.start(WALLET, [WALLET], 'UTC')).id, kept.id, 'a stored recap is still given')
+  clock += HOURS_24
+  await jobs.start(OTHER, [OTHER], 'UTC')
+  await store.addUsage({ ...ZERO, calls: MONTH_MAX_CALLS })
+  clock += HOURS_24
+  await assert.rejects(jobs.start(OTHER, [OTHER, 'x'], 'UTC'), refusal('busy'), 'the month is used up, on a day with no calls of its own')
+  clock = Date.UTC(2027, 0, 1, 1)
+  await jobs.start(OTHER, [OTHER, 'x'], 'UTC')
+  await jobs.idle()
+})
+
+test('a recap makes no call past its ceiling, and fails rather than tell a part of the year', async () => {
+  const fake = fakeCoingecko(Array.from({ length: 12 }, (_, i) => ({ wallet: WALLET, time: jan(1 + (i % 6)), tx: `t${i}` })))
+  const { jobs, store, lines } = setup(fake)
+  await store.create({ id: 'full', owner: WALLET, key: 'k', wallets: [WALLET], timeZone: 'UTC', status: 'queued', createdAt: NOW, touchedAt: 0, claims: 0, done: 0, calls: JOB_MAX_CALLS, rows: 0 })
+  await jobs.get('full')
+  await jobs.idle()
+  assert.equal((await store.get('full'))!.status, 'failed')
+  assert.equal(fake.state.requests, 0)
+  assert.ok(lines.some((line) => line.includes('ceiling')))
+
+  const counter = { calls: 2, max: 2 }
+  await assert.rejects(fake.coingecko.get('/global/fear_and_greed_chart', counter), CallCapError)
+  assert.equal(fake.state.requests, 0)
+  assert.equal(counter.calls, 2)
+})
+
+test('calls of a recap that ran out of time count for the day at once', async () => {
+  const trades = [WALLET, OTHER].flatMap((wallet) => Array.from({ length: 6 }, (_, i) => ({ wallet, time: jan(1 + (i % 3)), tx: `${wallet}${i}` })))
+  let clock = NOW - 10 * 60_000
+  const fake = fakeCoingecko(trades)
+  const { jobs, store } = setup(fake, { workBudgetMs: 1, clock: () => (clock += 5) })
+  const started = await jobs.start(WALLET, [WALLET, OTHER], 'UTC')
+  await jobs.idle()
+  assert.equal((await store.get(started.id))!.status, 'running')
+  assert.equal((await store.addUsage(ZERO)).calls, fake.state.requests)
+  await jobs.get(started.id)
+  await jobs.idle()
+  assert.equal((await store.get(started.id))!.status, 'not_enough_data')
+  assert.equal((await store.addUsage(ZERO)).calls, fake.state.requests, 'and nothing is counted twice')
+})
+
+test('a time zone has one spelling', () => {
+  assert.equal(canonicalTimeZone('europe/prague'), 'Europe/Prague')
+  assert.equal(canonicalTimeZone('Europe/Prague'), 'Europe/Prague')
+  assert.equal(canonicalTimeZone('Mars/Base'), null)
+  assert.equal(canonicalTimeZone(7), null)
+})
+
+test('the route answers 429 with the reason, and never starts the recap', async () => {
+  const { jobs, store } = setup(fakeCoingecko([]))
+  await store.addUsage({ ...ZERO, calls: DAY_MAX_CALLS })
+  const app = createApp({ auth: { readSession: () => WALLET } as unknown as Auth, jobs })
+  const response = await app.request('/recap', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ wallets: [WALLET], timeZone: 'UTC' }) })
+  assert.equal(response.status, 429)
+  assert.deepEqual(await response.json(), { error: 'no new recap right now', reason: 'busy' })
+})
+
+test('a recap that failed after a few calls does not take a place of the day, an expensive one does', async () => {
+  const { jobs, store } = setup(fakeCoingecko([]))
+  const failedJob = (id: string, calls: number) => store.create({ id, owner: WALLET, key: id, wallets: [WALLET], timeZone: 'UTC', status: 'failed', createdAt: NOW, touchedAt: NOW, claims: 1, done: 0, calls, rows: 0 })
+  for (let i = 0; i < 8; i++) await failedJob(`cheap${i}`, 60)
+  await jobs.start(WALLET, [WALLET], 'UTC')
+  for (let i = 0; i < 4; i++) await failedJob(`dear${i}`, JOB_MAX_CALLS)
+  await assert.rejects(jobs.start(WALLET, [WALLET, 'more'], 'UTC'), refusal('daily'))
+  await jobs.idle()
 })

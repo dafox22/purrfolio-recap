@@ -16,6 +16,12 @@ const SLOW_AFTER_MS = 15_000
 
 export type Outcome = Extract<JobStatus, 'ready' | 'not_enough_data' | 'bot'>
 
+// Why the server would not start a new recap (its stops for Coingecko credits). busy: too many
+// recaps were made today or this month. daily: this wallet made its recaps of the day.
+// wallets: this wallet added more different wallets than one wallet may.
+export type Refused = 'busy' | 'daily' | 'wallets'
+const REFUSALS: readonly string[] = ['busy', 'daily', 'wallets']
+
 export interface RecapJobView {
   slow: boolean
   retrying: boolean
@@ -28,10 +34,12 @@ export interface RecapJobView {
   botWallet: string | null
   // True when the session was refused: the user has to sign in again.
   signedOut: boolean
+  // Set when the server would not start the recap. Nothing is asked again after that.
+  refused: Refused | null
 }
 
 export function useRecapJob(token: string | null, wallets: string[], enabled: boolean): RecapJobView {
-  const [view, setView] = useState<RecapJobView>({ slow: false, retrying: false, outcome: null, ahead: null, botWallet: null, signedOut: false })
+  const [view, setView] = useState<RecapJobView>({ slow: false, retrying: false, outcome: null, ahead: null, botWallet: null, signedOut: false, refused: null })
   // The wallet list as one string, so the effect below restarts only when the set really changes.
   const walletsKey = wallets.join(',')
   const queryClient = useQueryClient()
@@ -88,6 +96,12 @@ export function useRecapJob(token: string | null, wallets: string[], enabled: bo
         if (!alive) return
         if (error instanceof ApiError && error.status === 401) {
           patch({ signedOut: true })
+          return
+        }
+        // A stop of the server: asking again would get the same answer, so the screen says why.
+        if (error instanceof ApiError && error.status === 429 && error.reason && REFUSALS.includes(error.reason)) {
+          clearTimeout(slowTimer)
+          patch({ refused: error.reason as Refused, retrying: false, slow: false, ahead: null })
           return
         }
         // The server forgot the job (restart): ask for it again.

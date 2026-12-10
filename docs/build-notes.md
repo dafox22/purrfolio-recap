@@ -532,3 +532,28 @@ Foxy: the first dApp Store release ships without any music, the music comes with
 - Not tested on the Seeker: the phone was unplugged.
 - `LICENSE`: the line in the appendix reads "Copyright 2026 Purrfolio" (Foxy's yes, no personal name).
 - The two audio files are still in `mobile/assets/music` in the public repo. Open for Foxy: whether they stay there while the approval is pending.
+
+## 20. Hard stops for Coingecko credits (Foxy's yes, 10 Dec, night)
+
+Why: sign in is free for any throwaway keypair, and a signed in wallet could add ten busy public wallets. One such recap can cost thousands of calls, and the plan gives 500 000 a month. Measured on 10 Dec: the 17 real recaps took 23 calls on average, 84 at most.
+
+The numbers live in `backend/src/recap-jobs.ts`. A recap that is stored already is always shown; the stops only stand before work that costs calls.
+
+| Stop | Number | What happens |
+|---|---|---|
+| One recap | 3 000 calls | No call past it. If the wallets and their tokens cannot be read within it, the recap fails: it is never told from a part of the year. The DNA and "You were early" are extras and are left out instead. |
+| The day, all recaps | 40 000 calls | New recaps are refused until the next UTC day. |
+| The month, all recaps | 425 000 calls | New recaps are refused until the next month. |
+| One signed in wallet, per UTC day | 5 new recaps | A recap that failed after fewer than 200 calls (Coingecko was down) takes no place. Claude's number: Foxy saw "3" in the proposal and then gave his own rule below; 5 leaves room for adding wallets one by one. |
+| One signed in wallet, for good | 10 different added wallets | Foxy's rule. The signed in wallet itself is not counted. Removing a wallet in the app does not give the place back. |
+
+- The time zone is brought to one spelling before the job key is made, so another spelling of the same zone is the same recap.
+- The server answers a refused recap with 429 and a reason (`busy`, `daily`, `wallets`). Its log line carries the reason only.
+- The database decides (`recap_admit` in `backend/supabase/schema.sql`), under a lock per owner. New table `owner_marks`: the signed in wallet and one mark per added wallet. A mark is a keyed hash made by the server (the key is the session secret), so the table shows how many different wallets an owner added, never which. If the session secret is changed, the old marks no longer match and an owner could add up to ten more.
+- `daily_cleanup` removes the marks with the recaps: kept to the end of 2026, after that for 2 days. So "for good" means for this Recap year.
+- Fixed on the way: the calls of a recap that ran out of time and was carried on by a later request were not added to the day's count. They are now, when each worker stops.
+- The day and month budgets are read from the usage counts, which grow when a worker stops. Recaps that are running at that moment are not in them yet, so the real stop can be late by the calls of those recaps.
+- App: the loading screen has a note for each reason and a "Back" button, and asks nothing again after a refusal (`mobile/app/loading.tsx`, previews `/loading?preview=busy`, `daily`, `wallets`). Wording by Claude, not confirmed by Foxy. The build in the dApp Store (version code 2) does not have it: there a refused recap looks like the usual "Trying again" and then the slow state.
+- Tested: 115 server tests, and `recap_admit` with `daily_cleanup` in a local Postgres outside the repo (32 checks, the schema file run twice). Not looked at on the Seeker: the phone was unplugged.
+- **Order when it goes live:** first run the new part of `schema.sql` in Supabase (the table, `recap_admit`, its rights, the new `daily_cleanup`), then deploy the server. The other way round every new recap fails, because the server calls a function that is not there yet.
+- The privacy page does not name the marks yet (sections 3 and 8). It changes before or with the deploy.

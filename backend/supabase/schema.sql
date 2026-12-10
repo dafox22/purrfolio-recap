@@ -122,6 +122,66 @@ as $$
   returning j.*;
 $$;
 
+-- The stops for Coingecko credits (src/recap-jobs.ts holds the numbers). Asked before a new
+-- recap job is made. Answers ok, or why not: busy (the day's or the month's calls are used up),
+-- daily (this owner started its recaps of the day), wallets (this owner added more different
+-- wallets than one owner may). On ok the marks are remembered.
+-- A mark stands for one added wallet of one owner. It is a keyed hash made by the server, not
+-- an address: the table shows how many different wallets an owner added, never which.
+create table if not exists public.owner_marks (
+  owner text not null,
+  mark text not null,
+  created_at timestamptz not null default now(),
+  primary key (owner, mark)
+);
+alter table public.owner_marks enable row level security;
+
+create or replace function public.recap_admit(who text, marks text[], max_marks int, max_day_jobs int, max_day_calls int, max_month_calls int)
+returns text
+language plpgsql
+as $$
+declare
+  calls_today bigint;
+  calls_month bigint;
+  jobs_today int;
+  marks_after int;
+begin
+  -- One request of an owner at a time, so two at once cannot both take the last place.
+  perform pg_advisory_xact_lock(hashtext('recap_admit:' || who));
+  select coalesce(sum(u.calls) filter (where u.day = current_date), 0), coalesce(sum(u.calls), 0)
+    into calls_today, calls_month
+    from public.usage u
+    where u.day >= date_trunc('month', current_date);
+  if calls_month >= max_month_calls or calls_today >= max_day_calls then
+    return 'busy';
+  end if;
+  -- A job that failed after only a few calls (Coingecko was down) does not take a place.
+  select count(*) into jobs_today
+    from public.jobs j
+    where j.owner = who and j.created_at >= current_date::timestamptz and (j.status <> 'failed' or j.calls >= 200);
+  if jobs_today >= max_day_jobs then
+    return 'daily';
+  end if;
+  select count(*) into marks_after from (
+    select m.mark from public.owner_marks m where m.owner = who
+    union
+    select x.mark from unnest(marks) as x(mark)
+  ) every_mark;
+  if marks_after > max_marks then
+    return 'wallets';
+  end if;
+  insert into public.owner_marks (owner, mark)
+    select who, x.mark from unnest(marks) as x(mark)
+    on conflict do nothing;
+  return 'ok';
+end;
+$$;
+
+grant all on table public.owner_marks to service_role;
+revoke all on table public.owner_marks from anon, authenticated;
+revoke execute on function public.recap_admit(text, text[], int, int, int, int) from public, anon, authenticated;
+grant execute on function public.recap_admit(text, text[], int, int, int, int) to service_role;
+
 -- Adds to today's usage and returns the totals of this month.
 create or replace function public.usage_add(add_recaps int, add_bot_hits int, add_calls int, add_ms bigint)
 returns table (recaps bigint, bot_hits bigint, calls bigint, ms bigint)
@@ -169,6 +229,9 @@ begin
       )
     );
   delete from public.rate r where r.minute < floor(extract(epoch from now()) / 60) - 60;
+  -- The marks of added wallets (table owner_marks) go with the recaps: kept to the end of the
+  -- recap year, after that for 2 days.
+  delete from public.owner_marks m where now() >= recaps_kept_until and m.created_at < now() - interval '2 days';
   -- The note of a sealed goal (table promises, further down) is kept to the end of the year
   -- after its recap year: a goal of the 2026 recap goes from 1 January 2028. The wallet's
   -- counter of tries goes with it, unless the wallet has a newer promise that still stands. A
