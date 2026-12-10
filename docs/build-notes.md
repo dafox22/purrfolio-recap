@@ -269,7 +269,7 @@ Decision (Foxy, 8 Dec, final): every group keeps its own line. He liked the line
 | 7 | Infrastructure (oracles, bridges) | Infra | "Someone has to like the pipes." |
 | 8 | Big coins from other chains (wrapped BTC, ETH and so on) | Majors | "Old money, new chain." |
 | 9 | Memecoins (any meme token that is not a cat coin, dog coins included) | Memes | "You came for the jokes." |
-| | Mixed: the top group has under 35% of the trades | Mixed | "You taste everything once." |
+| | Mixed: the top group has under 35% of the trades | Mixed | "Why pick just one?" |
 
 No Dog coins group (Foxy, 8 Dec): dog coins count as Memecoins. All 10 cases are drawn in the flow on the canvas (F02_DNAb for Memecoins, V02_DNA_* for the others).
 

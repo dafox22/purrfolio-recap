@@ -122,7 +122,7 @@ export function Dna({ dna }: { dna: DnaData }) {
         </View>
       </View>
       <SerifLine text={dna.mixed ? 'no clear favorite' : words.serif} size={44 * scale} style={{ marginTop: 22, maxWidth: 220 * scale }} />
-      <WarmLine text={dna.mixed ? 'You taste everything once.' : words.warm} style={{ maxWidth: 222 * scale }} />
+      <WarmLine text={dna.mixed ? 'Why pick just one?' : words.warm} style={{ maxWidth: 222 * scale }} />
       <View accessible accessibilityRole="image" accessibilityLabel={label} style={{ marginTop: 'auto' }}>
         <MonthBars dna={dna} width={width} />
         <Fade delay={900} style={styles.legend}>
