@@ -19,17 +19,24 @@ export function useLeave() {
   const still = useReducedMotion()
   const [leaving, setLeaving] = useState(false)
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null)
+  // True from the tap until this screen is on show again. The screen stays under the finger for
+  // a moment after the next one was asked for: a second tap must not open the next one twice.
+  const gone = useRef(false)
   useEffect(() => {
     // Back on this screen: its content shows again.
-    const off = navigation.addListener('focus', () => setLeaving(false))
+    const off = navigation.addListener('focus', () => {
+      gone.current = false
+      setLeaving(false)
+    })
     return () => {
       off()
       if (timer.current) clearTimeout(timer.current)
     }
   }, [navigation])
   const leave = (action: () => void) => {
+    if (gone.current) return
+    gone.current = true
     if (still) return action()
-    if (timer.current) return
     setLeaving(true)
     timer.current = setTimeout(() => {
       timer.current = null
