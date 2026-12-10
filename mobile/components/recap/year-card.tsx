@@ -77,28 +77,6 @@ export function cardStats(story: Story): { label: string; value: string; gold?: 
 }
 
 // The card itself, also drawn for the share image.
-// The widths of the pieces of the DNA strip: the shares of the trades. A piece too small for its
-// word is as wide as the word, and the others share what is left by their trades.
-export function pieceWidths(room: number, pieces: { trades: number; least: number }[]): number[] {
-  const widths = pieces.map(() => 0)
-  let open = pieces.map((_, index) => index)
-  let left = room
-  while (open.length > 0) {
-    const trades = open.reduce((sum, index) => sum + pieces[index].trades, 0)
-    const small = open.filter((index) => (trades > 0 ? (pieces[index].trades / trades) * left : left / open.length) < pieces[index].least)
-    if (small.length === 0) {
-      for (const index of open) widths[index] = trades > 0 ? (pieces[index].trades / trades) * left : left / open.length
-      break
-    }
-    for (const index of small) {
-      widths[index] = pieces[index].least
-      left -= pieces[index].least
-    }
-    open = open.filter((index) => !small.includes(index))
-  }
-  return widths
-}
-
 const PIECE_GAP = 2
 
 export function CardFace({ story, scale }: { story: Story; scale: number }) {
@@ -115,15 +93,16 @@ export function CardFace({ story, scale }: { story: Story; scale: number }) {
         ...(dna.other > 0 ? [{ word: 'Other', trades: dna.other, color: 'rgba(255,248,231,0.16)', ink: colors.muted }] : []),
       ]
     : []
+  // The pieces of the strip are as wide as their shares of the trades. When every word fits its
+  // piece the words stand inside. When one does not, the strip gets thin and the words go under
+  // it, each with a dot in the color of its piece. Until the strip and its words are measured the
+  // words stand inside.
   const pad = 6 * scale
-  // Known once the strip and its words were measured. Until then the pieces only grow by their trades.
+  const trades = pieces.reduce((sum, piece) => sum + piece.trades, 0)
+  const room = stripWidth - PIECE_GAP * (pieces.length - 1)
   const measured = stripWidth > 0 && pieces.every((piece) => wordWidths[piece.word] > 0)
-  const widths = measured
-    ? pieceWidths(
-        stripWidth - PIECE_GAP * (pieces.length - 1),
-        pieces.map((piece) => ({ trades: piece.trades, least: wordWidths[piece.word] + 2 * pad })),
-      )
-    : null
+  const wordsInside = !measured || pieces.every((piece) => (piece.trades / trades) * room >= wordWidths[piece.word] + 2 * pad)
+  const stripHeight = (wordsInside ? 34 : 14) * scale
   return (
     <View style={[styles.card, { borderRadius: 28 * scale, paddingVertical: 22 * scale, paddingHorizontal: 20 * scale }]}>
       <View accessible accessibilityRole="header" accessibilityLabel={lines.join(' ')}>
@@ -141,17 +120,33 @@ export function CardFace({ story, scale }: { story: Story; scale: number }) {
       {dna ? (
         <>
           <Text style={[styles.label, { fontSize: 11 * scale, letterSpacing: 1.1 * scale, color: colors.muted, marginTop: 18 * scale, marginBottom: 8 * scale }]}>2026 DNA</Text>
-          <View accessible accessibilityRole="image" accessibilityLabel={`2026 DNA: mostly ${pieces.map((piece) => piece.word).join(', then ')}`} style={[styles.pill, { height: 34 * scale, borderRadius: 17 * scale }]}
+          <View
+            accessible
+            accessibilityRole="image"
+            accessibilityLabel={`2026 DNA: mostly ${pieces.map((piece) => piece.word).join(', then ')}`}
+            style={[styles.pill, { height: stripHeight, borderRadius: stripHeight / 2 }]}
             onLayout={(event) => setStripWidth(event.nativeEvent.layout.width)}
           >
-            {pieces.map((piece, index) => (
-              <View key={piece.word} style={[styles.piece, widths ? { width: widths[index] } : { flexGrow: piece.trades, flexBasis: 0 }, { backgroundColor: piece.color }]}>
-                <Text numberOfLines={1} style={[styles.pieceText, { fontSize: 13 * scale, color: piece.ink }]}>
-                  {piece.word}
-                </Text>
+            {pieces.map((piece) => (
+              <View key={piece.word} style={[styles.piece, { flexGrow: piece.trades, backgroundColor: piece.color }]}>
+                {wordsInside ? (
+                  <Text numberOfLines={1} style={[styles.pieceText, { fontSize: 13 * scale, color: piece.ink }]}>
+                    {piece.word}
+                  </Text>
+                ) : null}
               </View>
             ))}
           </View>
+          {wordsInside ? null : (
+            <View style={[styles.legend, { marginTop: 9 * scale, columnGap: 14 * scale, rowGap: 4 * scale }]}>
+              {pieces.map((piece) => (
+                <View key={piece.word} style={[styles.legendItem, { gap: 6 * scale }]}>
+                  <View style={{ width: 8 * scale, height: 8 * scale, borderRadius: 4 * scale, backgroundColor: piece.word === 'Other' ? 'rgba(255,248,231,0.32)' : piece.color }} />
+                  <Text style={[styles.pieceText, { fontSize: 12 * scale, lineHeight: 15 * scale, color: colors.milk }]}>{piece.word}</Text>
+                </View>
+              ))}
+            </View>
+          )}
           {/* The words once more, unseen, only to be measured. */}
           <View pointerEvents="none" accessible={false} importantForAccessibility="no-hide-descendants" style={styles.measure}>
             {pieces.map((piece) => (
@@ -300,7 +295,9 @@ const styles = StyleSheet.create({
   title: { fontFamily: fonts.black, textTransform: 'uppercase', includeFontPadding: false },
   label: { fontFamily: fonts.bold, textTransform: 'uppercase' },
   pill: { flexDirection: 'row', overflow: 'hidden', gap: PIECE_GAP },
-  piece: { flexShrink: 0, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
+  piece: { flexBasis: 0, flexShrink: 0, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
+  legend: { flexDirection: 'row', flexWrap: 'wrap' },
+  legendItem: { flexDirection: 'row', alignItems: 'center' },
   measure: { position: 'absolute', left: 0, top: 0, opacity: 0, flexDirection: 'row', gap: 8 },
   pieceText: { fontFamily: fonts.bold },
   rule: { height: 1, backgroundColor: 'rgba(255,248,231,0.16)' },
