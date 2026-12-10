@@ -25,13 +25,14 @@ function shuffled<T>(items: T[]): T[] {
 
 export function QuickGuess({ symbols, onAnswered }: { symbols: string[]; onAnswered: () => void }) {
   const scale = useScale()
-  // The first symbol is the right answer.
-  const right = symbols[0]
-  const [options] = useState(() => shuffled(symbols))
-  const [picked, setPicked] = useState<string | null>(null)
+  // The first symbol is the right answer. The choices are told apart by their place in the
+  // list: two tokens can carry the same ticker.
+  const right = 0
+  const [options] = useState(() => shuffled(symbols.map((_, place) => place)))
+  const [picked, setPicked] = useState<number | null>(null)
 
   useEffect(() => {
-    if (!picked) return
+    if (picked === null) return
     const timer = setTimeout(onAnswered, ANSWER_AFTER_MS)
     return () => clearTimeout(timer)
   }, [onAnswered, picked])
@@ -43,17 +44,18 @@ export function QuickGuess({ symbols, onAnswered }: { symbols: string[]; onAnswe
         <HeroText size={50 * scale} leading={0.94} parts={[{ text: 'Which token did you ' }, { text: 'trade the most?', color: colors.gold }]} />
       </Rise>
       <View style={{ gap: 12, marginTop: 30 }}>
-        {options.map((symbol, index) => {
-          const isRight = symbol === right
-          const tone = !picked ? 'open' : isRight ? 'right' : symbol === picked ? 'wrong' : 'faded'
+        {options.map((place, index) => {
+          const symbol = symbols[place]
+          const isRight = place === right
+          const tone = picked === null ? 'open' : isRight ? 'right' : place === picked ? 'wrong' : 'faded'
           return (
-            <Fade key={symbol} delay={450 + index * 90}>
+            <Fade key={place} delay={450 + index * 90}>
               <Pressable
                 accessibilityRole="button"
                 accessibilityLabel={`$${symbol}`}
-                accessibilityState={{ disabled: picked !== null, selected: symbol === picked }}
+                accessibilityState={{ disabled: picked !== null, selected: place === picked }}
                 disabled={picked !== null}
-                onPress={() => setPicked(symbol)}
+                onPress={() => setPicked(place)}
                 style={({ pressed }) => [styles.option, tone === 'right' && styles.right, tone === 'wrong' && styles.wrong, tone === 'faded' && { opacity: 0.35 }, pressed && { opacity: 0.75 }]}
               >
                 <Text numberOfLines={1} adjustsFontSizeToFit style={[styles.symbol, (tone === 'right' || tone === 'wrong') && { color: colors.ink }]}>
@@ -65,7 +67,7 @@ export function QuickGuess({ symbols, onAnswered }: { symbols: string[]; onAnswe
           )
         })}
       </View>
-      {picked ? (
+      {picked !== null ? (
         <Fade key="answer" style={{ marginTop: 22 }}>
           <Text style={[styles.line, { color: colors.gold }]}>{picked === right ? 'You know yourself.' : 'Even you did not see that coming.'}</Text>
         </Fade>
