@@ -557,3 +557,28 @@ The numbers live in `backend/src/recap-jobs.ts`. A recap that is stored already 
 - Tested: 115 server tests, and `recap_admit` with `daily_cleanup` in a local Postgres outside the repo (32 checks, the schema file run twice). Not looked at on the Seeker: the phone was unplugged.
 - **Live since 10 Dec, about 20:50 UTC (Foxy's yes).** First the new part of `schema.sql` was run in the Supabase SQL editor (the table, `recap_admit`, its rights, the new `daily_cleanup`; the same text as tested, compared by its SHA-256, and tried before on a copy of the old schema), then the server was deployed by the push. Checked in Supabase: one `recap_admit`, one `daily_cleanup` with the marks and the seal rule in it, only the backend's role may run and read, row level security is on, no row was touched (1 promise, 1 counter, 17 jobs, 0 marks). Checked at Vercel: the deploy of that commit is ready, `/health` answers, `/recap` without a session answers 401. Not checked: a new recap of a signed in wallet through the live server (the phone was unplugged). The order matters for any later change too: the database first, then the server.
 - The privacy page does not name the marks yet (sections 3 and 8). It changes before or with the deploy.
+
+## 21. dApp Store review of 11 Dec: the name in the wallet's sheet
+
+The store sent the submission back. Two points: "Recap" looks identical or very similar to the publisher's existing app "Purrfolio" and they ask to make one app of the two; and when the app connects, the wallet shows the name "Purrfolioapp" and not "Recap".
+
+- What the app sent: name "Purrfolio Recap", uri `https://purrfolioapp.com`. The reviewer saw neither "Purrfolio Recap" nor "Recap", so the wallet's sheet is led by the host of the uri (the Seeker Connect guide says the same: the wallet shows the uri's host).
+- Done: the name is "Recap" now (`mobile/constants/app-config.ts`), the app's name in the store.
+- Not done, open for Foxy: the host. A host that reads as Recap would be `recap.purrfolioapp.com`. It answers already (the domain's DNS is at Vercel) but with 404: it is not tied to the website yet. It needs the website to serve it, `SIGN_IN_DOMAIN` on the server (the sign in message names the host and must match), one sentence in section 5 of the terms, and a look on the Seeker at what the wallet makes of a subdomain before anything is sent to the store again. Not tested: the phone was unplugged.
+- The first point is not a code matter: Foxy answers the store (one app or two).
+
+## 22. Where the Coingecko calls go (analysis, 11 Dec, nothing changed)
+
+Measured: 17 real recaps, 23 calls on average, 84 at most. At that price the plan's 500 000 calls are about 21 000 recaps a month.
+
+- A wallet's year is read in 30 day windows (the API allows no longer one), so a wallet costs 12 calls in December even when it never traded. That is half of an ordinary recap.
+- Token facts go 50 tokens per call and are shared by everyone for 12 hours. Token info (tags, holders) is one call per token, kept 24 hours; coin categories one call per coin, kept 7 days; a holders chart only for tokens that could be "You were early". For a wallet with many tokens this part is the largest.
+- The lists of SOL like coins and stablecoins and the two market lines are a few calls a day for everyone together.
+- The same wallet set reuses its recap for 12 hours. After that, and whenever a wallet is added or removed, every wallet of the set is read again from nothing.
+
+Ways to spend less, best first:
+1. Reuse a finished recap for 24 hours, not 12. No new stored data. A trade shows up to a day late.
+2. Keep token info for 3 days, not 1. The holders number shown as today's can then be 3 days old.
+3. Remember which closed 30 day windows of a wallet were empty and skip them. Saves up to 11 of 12 calls for a quiet wallet. Stores a new fact per wallet, so the privacy page needs a line.
+4. Keep the shortened trades of a wallet for a day, so adding a wallet does not read the others again. The privacy page says they are removed when the recap is done: that sentence would change.
+
