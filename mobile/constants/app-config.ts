@@ -8,9 +8,12 @@ import {
 } from '@wallet-ui/react-native-kit'
 
 export class AppConfig {
-  // Shown by the wallet in the connect and sign in sheet.
   static website = 'https://purrfolioapp.com'
-  static identity: DappIdentity = { name: 'Purrfolio Recap', uri: AppConfig.website }
+  // What the wallet shows in its connect and sign in sheet. The name is the app's name in the
+  // dApp Store, "Recap" (the store's review of 11 Dec asked for it; it was "Purrfolio Recap").
+  // The Seeker wallet shows the host of `uri` too, and the server's sign in message names the
+  // same host (SIGN_IN_DOMAIN in the backend): change both together.
+  static identity: DappIdentity = { name: 'Recap', uri: AppConfig.website }
 
   // The Recap terms of use and privacy page on the website. The opener links to both. Their text
   // is kept in docs/legal/recap-web-prompt.md.
