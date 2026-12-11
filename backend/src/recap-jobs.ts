@@ -14,6 +14,7 @@ import { classifyToken, type DnaResult } from './dna.ts'
 import { buildStory, firstBuys, STORY_VERSION, type Story } from './story.ts'
 import { MIN_HOLDERS_TODAY } from './story-early.ts'
 import type { HolderPoint, TokenInfos } from './token-info.ts'
+import { getOne, keepToYearEnd, type Store } from './store.ts'
 import { kindFinder, stillTrades, type Tokens } from './tokens.ts'
 import { BotCapError, fetchWalletYear } from './trades.ts'
 
@@ -23,8 +24,20 @@ export const RECAP_YEAR = 2026
 // Foxy, 8 Dec: under 10 trades or under 5 active days over all wallets together means no recap.
 export const MIN_TRADES = 10
 export const MIN_ACTIVE_DAYS = 5
-// A finished recap of the same wallet set is reused for this long.
+// What is read once is not read again in the recap year (Foxy, 11 Dec; build notes section 23):
+// - a recap of the same wallet set is reused to the end of the year,
+// - the decisions of a wallet are kept to the end of the year, for every recap it is part of.
+// So a recap shows a wallet as it was on the day it was first read. After the year both are
+// kept for this long, as before.
 const JOB_TTL_MS = 12 * 60 * 60 * 1000
+const yearEnd = Date.UTC(RECAP_YEAR + 1, 0, 1)
+const walletKey = (wallet: string) => `wallet:${RECAP_YEAR}:${wallet}`
+
+// A wallet's year as it is kept: the rows read and the decisions made of them.
+interface WalletYear {
+  rows: number
+  decisions: Decision[]
+}
 
 // The hard stops for Coingecko credits (Foxy, 10 Dec; build notes section 20). A recap that is
 // stored already is always shown: these only stand before work that costs calls.
@@ -64,6 +77,8 @@ export interface RecapJobsOptions {
   market?: Market
   // For token categories and holders. Without it the story has no DNA and no "You were early".
   infos?: TokenInfos
+  // The shared cache. With it a wallet is read from Coingecko once in the recap year.
+  cache?: Store
   now?: () => number
   log?: (line: string) => void
   // Keys the marks that stand for added wallets, so the stored marks are not addresses.
@@ -79,6 +94,7 @@ export class RecapJobs {
   private store: JobStore
   private market: Market | undefined
   private infos: TokenInfos | undefined
+  private cache: Store | undefined
   private now: () => number
   private log: (line: string) => void
   private background: (work: Promise<void>) => void
@@ -92,6 +108,7 @@ export class RecapJobs {
     this.store = options.store
     this.market = options.market
     this.infos = options.infos
+    this.cache = options.cache
     this.now = options.now ?? Date.now
     this.log = options.log ?? ((line) => console.log(line))
     this.background = options.background ?? (() => {})
@@ -99,10 +116,12 @@ export class RecapJobs {
     this.markSecret = options.markSecret ?? 'local'
   }
 
-  // The same wallet set gets the same job while it is fresh, so a second tap costs no calls.
+  // The same wallet set gets the same job to the end of the recap year, so opening the recap
+  // again costs no calls. (The database keeps the newest finished recap of a set that long; the
+  // other jobs go after two days and are then made again from the kept wallets.)
   async start(owner: string, wallets: string[], timeZone: string): Promise<Job> {
     const key = `${[...wallets].sort().join(',')}|${timeZone}`
-    const known = await this.store.findFresh(owner, key, this.now() - JOB_TTL_MS)
+    const known = await this.store.findFresh(owner, key, this.now() < yearEnd ? 0 : this.now() - JOB_TTL_MS)
     // A recap stored by an older version of the story is computed again.
     if (known && (known.status !== 'ready' || known.story?.version === STORY_VERSION)) return this.wake(known)
     // A new job costs calls: the stops are asked first. The signed in wallet is not an added one.
@@ -202,12 +221,19 @@ export class RecapJobs {
         let decisions: Decision[] = []
         let walletRows = 0
         try {
-          const trades = await fetchWalletYear(this.coingecko, wallet, RECAP_YEAR, this.now(), counter)
-          walletRows = trades.length
-          if (trades.length > 0) {
-            const addresses = [...new Set(trades.flatMap((trade) => [trade.fromToken, trade.toToken]))]
-            const [facts, kinds] = await Promise.all([this.tokens.facts(addresses, counter), this.tokens.kinds(counter)])
-            decisions = toDecisions(trades, kindFinder(facts, kinds))
+          const kept = await this.keptWallet(wallet)
+          if (kept) {
+            decisions = kept.decisions
+            walletRows = kept.rows
+          } else {
+            const trades = await fetchWalletYear(this.coingecko, wallet, RECAP_YEAR, this.now(), counter)
+            walletRows = trades.length
+            if (trades.length > 0) {
+              const addresses = [...new Set(trades.flatMap((trade) => [trade.fromToken, trade.toToken]))]
+              const [facts, kinds] = await Promise.all([this.tokens.facts(addresses, counter), this.tokens.kinds(counter)])
+              decisions = toDecisions(trades, kindFinder(facts, kinds))
+            }
+            await this.keepWallet(wallet, { rows: walletRows, decisions })
           }
         } catch (error) {
           if (!(error instanceof BotCapError)) throw error
@@ -230,6 +256,28 @@ export class RecapJobs {
       await this.finish(job, { status: 'failed' }, started, counter.calls, 0)
     } finally {
       clearInterval(touch)
+    }
+  }
+
+  // A wallet that was read this year already. A cache that cannot be read is a wallet not read.
+  private async keptWallet(wallet: string): Promise<WalletYear | null> {
+    if (!this.cache) return null
+    try {
+      const kept = await getOne<WalletYear>(this.cache, walletKey(wallet))
+      return kept && Array.isArray(kept.decisions) ? kept : null
+    } catch {
+      this.log('a kept wallet was not read')
+      return null
+    }
+  }
+
+  // Only a wallet that was read to the end is kept. A wallet that could not be kept is read again.
+  private async keepWallet(wallet: string, year: WalletYear) {
+    if (!this.cache) return
+    try {
+      await this.cache.setMany([[walletKey(wallet), year]], keepToYearEnd(this.now(), RECAP_YEAR, JOB_TTL_MS))
+    } catch {
+      this.log('a wallet was not kept')
     }
   }
 

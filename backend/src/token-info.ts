@@ -6,7 +6,7 @@
 // Used by the DNA (screen 6) and "You were early" (screen 7).
 
 import { CoingeckoError, type CallCounter, type Coingecko } from './coingecko.ts'
-import type { Store } from './store.ts'
+import { keepToYearEnd, type Store } from './store.ts'
 
 const INFO_KEEP_MS = 24 * 60 * 60 * 1000
 // Categories of a coin change rarely.
@@ -28,10 +28,17 @@ export type HolderPoint = [number, number]
 export class TokenInfos {
   private coingecko: Coingecko
   private store: Store
+  private now: () => number
+  private year: number | undefined
 
-  constructor(options: { coingecko: Coingecko; store: Store }) {
+  // With `year`, what was read about a token stays to the end of that year (Foxy, 11 Dec), so
+  // a token costs its calls once. The holders "today" are then the holders of the day it was
+  // first read. Without it the times above apply.
+  constructor(options: { coingecko: Coingecko; store: Store; year?: number; now?: () => number }) {
     this.coingecko = options.coingecko
     this.store = options.store
+    this.year = options.year
+    this.now = options.now ?? Date.now
   }
 
   // Token Info for every address. What the cache has costs no call.
@@ -90,7 +97,8 @@ export class TokenInfos {
     for (let i = 0; i < missing.length; i += SLICE) {
       const fresh = await Promise.all(missing.slice(i, i + SLICE).map(async (id) => [id, await fetchOne(id)] as [string, T]))
       for (const [id, value] of fresh) found.set(id, value)
-      await this.store.setMany(fresh.map(([id, value]) => [keyOf(id), value] as [string, T]), keepMs)
+      const keep = this.year === undefined ? keepMs : keepToYearEnd(this.now(), this.year, keepMs)
+      await this.store.setMany(fresh.map(([id, value]) => [keyOf(id), value] as [string, T]), keep)
     }
     return found
   }

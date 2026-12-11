@@ -37,7 +37,7 @@ const TAGS: Record<string, string[]> = { jup: ['Perpetuals Platforms'], wif: ['D
 // A stand in for Coingecko wallet trades: filters by wallet and window, pages by cursor.
 function fakeCoingecko(trades: FakeTrade[], options: { endless?: boolean; failFirst?: number } = {}) {
   let failures = options.failFirst ?? 0
-  const state = { requests: 0, keySeen: '' }
+  const state = { requests: 0, keySeen: '', asked: [] as string[] }
   const fetchFn = (async (input: string | URL | Request, init?: RequestInit) => {
     state.requests++
     state.keySeen = (init?.headers as Record<string, string>)['x-cg-pro-api-key']
@@ -67,6 +67,7 @@ function fakeCoingecko(trades: FakeTrade[], options: { endless?: boolean; failFi
       return Response.json(url.searchParams.get('category') === 'stablecoins' ? Object.values(COIN_IDS).map((id) => ({ id })) : [])
     }
     const wallet = url.pathname.split('/')[7]
+    state.asked.push(wallet)
     const from = Number(url.searchParams.get('from'))
     const to = Number(url.searchParams.get('to'))
     assert.ok(to - from <= 30 * DAY, 'window is 30 days at most')
@@ -119,9 +120,9 @@ function setup(fake: ReturnType<typeof fakeCoingecko>, options: { workBudgetMs?:
   const cache = new MemoryStore(clock)
   const tokens = new Tokens({ coingecko: fake.coingecko, store: cache })
   const market = options.mood ? new Market({ coingecko: fake.coingecko, store: cache, now: clock }) : undefined
-  const infos = options.infos ? new TokenInfos({ coingecko: fake.coingecko, store: cache }) : undefined
-  const jobs = new RecapJobs({ coingecko: fake.coingecko, tokens, market, infos, store, now: clock, log: (line) => lines.push(line), workBudgetMs: options.workBudgetMs })
-  return { jobs, store, lines }
+  const infos = options.infos ? new TokenInfos({ coingecko: fake.coingecko, store: cache, year: 2026, now: clock }) : undefined
+  const jobs = new RecapJobs({ coingecko: fake.coingecko, tokens, market, infos, cache, store, now: clock, log: (line) => lines.push(line), workBudgetMs: options.workBudgetMs })
+  return { jobs, store, lines, cache }
 }
 
 async function run(trades: FakeTrade[], wallets = [WALLET], options: Parameters<typeof fakeCoingecko>[1] = {}) {
@@ -483,3 +484,61 @@ test('a recap that failed after a few calls does not take a place of the day, an
   await assert.rejects(jobs.start(WALLET, [WALLET, 'more'], 'UTC'), refusal('daily'))
   await jobs.idle()
 })
+
+const twelve = Array.from({ length: 12 }, (_, i) => ({ wallet: WALLET, time: jan(1 + (i % 6)), tx: `tx${i}` }))
+
+test('a finished recap is given again to the end of the year, and costs no call', async () => {
+  let clock = NOW
+  const fake = fakeCoingecko(twelve)
+  const { jobs } = setup(fake, { clock: () => clock })
+  const first = await jobs.start(WALLET, [WALLET], 'UTC')
+  await jobs.idle()
+  const calls = fake.state.requests
+  clock = Date.UTC(2026, 11, 31, 23, 59)
+  assert.equal((await jobs.start(WALLET, [WALLET], 'UTC')).id, first.id, 'three weeks later it is the same recap')
+  await jobs.idle()
+  assert.equal(fake.state.requests, calls)
+  // After the year a recap is reused for 12 hours, as before.
+  clock = Date.UTC(2027, 0, 1, 0, 1)
+  assert.notEqual((await jobs.start(WALLET, [WALLET], 'UTC')).id, first.id)
+  await jobs.idle()
+})
+
+test('a wallet is read once in the year: another set with it reads only the new wallet', async () => {
+  const fake = fakeCoingecko(twelve)
+  const { jobs, lines } = setup(fake)
+  const alone = await jobs.start(WALLET, [WALLET], 'UTC')
+  await jobs.idle()
+  const walletCalls = () => fake.state.asked.filter((wallet) => wallet === WALLET).length
+  const read = walletCalls()
+  assert.equal(read, yearWindows(2026, NOW).length, 'the first recap reads every 30 day window of the wallet')
+  const both = await jobs.start(WALLET, [WALLET, OTHER], 'UTC')
+  await jobs.idle()
+  assert.equal(walletCalls(), read, 'the wallet that was read is not read again')
+  assert.equal(fake.state.asked.filter((wallet) => wallet === OTHER).length, read, 'the added wallet is read')
+  const [one, two] = [(await jobs.get(alone.id))!, (await jobs.get(both.id))!]
+  assert.equal(two.status, 'ready')
+  assert.equal(two.rows, one.rows, 'the kept wallet brings its rows and its trades')
+  assert.deepEqual(two.summary, one.summary)
+  assert.ok(!lines.some((line) => line.includes(WALLET)), 'no log line carries an address')
+})
+
+test('a wallet that trades like a bot is not kept, and a cache that fails only costs the calls again', async () => {
+  const bot = setup(fakeCoingecko([], { endless: true }))
+  const refused = await bot.jobs.start(WALLET, [WALLET], 'UTC')
+  await bot.jobs.idle()
+  assert.equal((await bot.jobs.get(refused.id))!.status, 'bot')
+  assert.equal((await bot.cache.getMany([`wallet:2026:${WALLET}`])).size, 0)
+
+  const fake = fakeCoingecko(twelve)
+  const broken = setup(fake)
+  broken.cache.getMany = async (keys: string[]) => {
+    if (keys.some((key) => key.startsWith('wallet:'))) throw new Error('down')
+    return new Map()
+  }
+  const started = await broken.jobs.start(WALLET, [WALLET], 'UTC')
+  await broken.jobs.idle()
+  assert.equal((await broken.jobs.get(started.id))!.status, 'ready')
+  assert.ok(broken.lines.includes('a kept wallet was not read'))
+})
+

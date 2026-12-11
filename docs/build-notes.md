@@ -582,3 +582,29 @@ Ways to spend less, best first:
 3. Remember which closed 30 day windows of a wallet were empty and skip them. Saves up to 11 of 12 calls for a quiet wallet. Stores a new fact per wallet, so the privacy page needs a line.
 4. Keep the shortened trades of a wallet for a day, so adding a wallet does not read the others again. The privacy page says they are removed when the recap is done: that sentence would change.
 
+## 23. Read once, kept to the end of the year (Foxy, 11 Dec)
+
+Foxy's call after section 22, stronger than the 24 hours and 3 days proposed there: what was read once is not read again in 2026.
+
+- **A finished recap** of the same wallet set and time zone is given again until 31 Dec 2026 (it was 12 hours). No call. `recap-jobs.ts` asks the job store for any job of the set, not only one of the last 12 hours. The database kept the newest finished recap of a set that long already, so nothing changes there.
+- **The trades of a wallet** are kept in the shortened form the server made of them (the decisions: time, tokens, amounts, dollars) until 31 Dec 2026, in the shared cache under `wallet:2026:<address>`. A wallet is read from Coingecko once, whoever adds it and in whatever set. A wallet that trades like a bot is not kept. A cache that cannot be read or written only costs the calls again.
+- **Empty months** need no rule of their own: a wallet that is kept is not read again at all, so a quiet wallet costs its 12 calls once.
+- **Token info** (tags, holders), coin categories and holders charts are kept until 31 Dec 2026 (they were 24 hours, 7 days, 24 hours).
+- Not changed: token facts (price, money in the pools, 24 h volume, 50 tokens per call) stay at 12 hours, because "Still trading" and "Gone" are read from them. The lists of SOL like coins and stablecoins and the two market lines stay as they were: a few calls a day for everyone.
+- After the year everything goes back to the old times.
+- No change in the database: the cache table takes the time to keep with every write, and `daily_cleanup` removes what is past it, so the kept wallets go on 1 January.
+
+What this means for the story, said to Foxy:
+- A recap shows a wallet as it was on the day it was first read. A trade made after that day is not in any recap of 2026, and a wallet that had too little data stays so. Raising `STORY_VERSION` makes the stories again but from the kept trades.
+- The holders of a token "today" are the holders of the day the token was first read.
+
+Before this goes live the privacy page changes (its section 12 says the page changes first): the server now keeps the shortened trades. The sentences were given to Foxy for the website. The copy in `docs/legal/recap-web-prompt.md` is behind the live pages (the limits paragraph, the backup sentence) and was not touched.
+
+To watch: the database is on the free plan (500 MB). A kept wallet is small for an ordinary wallet and a few MB for one near the bot rules.
+
+Checked: backend tests 119 pass (4 new: the recap to the end of the year, a wallet read once, a bot not kept and a failing cache, token info to the end of the year), `tsc` clean. Not checked: the live server.
+
+## 24. Second dApp Store build (11 Dec): version code 3
+
+Same as section 19, with the wallet name "Recap" (section 21) and the notes for a refused recap (section 20). Still no music. Signed with the same key.
+

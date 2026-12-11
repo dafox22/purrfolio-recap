@@ -13,7 +13,7 @@ import { Auth } from './auth.ts'
 import { Coingecko } from './coingecko.ts'
 import { MemoryJobStore } from './job-store.ts'
 import { Market } from './market.ts'
-import { RecapJobs } from './recap-jobs.ts'
+import { RECAP_YEAR, RecapJobs } from './recap-jobs.ts'
 import { createApp } from './routes.ts'
 import { MemoryPromiseStore, Seals } from './seal.ts'
 import { FeePayer, SolanaRpc } from './solana.ts'
@@ -46,7 +46,8 @@ const jobs = coingecko
       coingecko,
       tokens: new Tokens({ coingecko, store }),
       market,
-      infos: new TokenInfos({ coingecko, store }),
+      infos: new TokenInfos({ coingecko, store, year: RECAP_YEAR }),
+      cache: store,
       store: supabase?.jobs ?? new MemoryJobStore(),
       markSecret: secret,
       // On Vercel the function may go on with the job after the answer is sent.

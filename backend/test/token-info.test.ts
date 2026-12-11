@@ -48,3 +48,29 @@ test('coin categories and the holders chart, oldest point first', async () => {
   ])
   assert.equal(counter.calls, 2)
 })
+
+test('with a year, what was read about a token stays to the end of that year', async () => {
+  let clock = Date.UTC(2026, 11, 11, 12)
+  const state = { calls: 0 }
+  const fetchFn = (async () => {
+    state.calls++
+    return Response.json({ data: { attributes: { categories: ['Cat'], holders: { count: 4200 } } } })
+  }) as typeof fetch
+  const coingecko = new Coingecko({ apiKey: 'test-key', fetchFn, sleep: async () => {}, maxPerMinute: 1_000_000 })
+  const kept = new TokenInfos({ coingecko, store: new MemoryStore(() => clock), year: 2026, now: () => clock })
+  await kept.infos(['mew'])
+  clock = Date.UTC(2026, 11, 31, 23, 59)
+  await kept.infos(['mew'])
+  assert.equal(state.calls, 1, 'not asked again in the year')
+  clock = Date.UTC(2027, 0, 1, 0, 1)
+  await kept.infos(['mew'])
+  assert.equal(state.calls, 2, 'asked again when the year is over')
+  // After the year the old time applies: 24 hours.
+  clock += 23 * 60 * 60 * 1000
+  await kept.infos(['mew'])
+  assert.equal(state.calls, 2)
+  clock += 2 * 60 * 60 * 1000
+  await kept.infos(['mew'])
+  assert.equal(state.calls, 3)
+})
+

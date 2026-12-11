@@ -39,6 +39,13 @@ export class MemoryStore implements Store {
   }
 }
 
+// How long to keep something that stays to the end of the recap year (Foxy, 11 Dec: what was
+// read once is not read again this year). The year ends in UTC, like the cleanup in the database.
+// After the year it is kept for `afterMs`, as it was before.
+export function keepToYearEnd(now: number, year: number, afterMs: number): number {
+  return Math.max(Date.UTC(year + 1, 0, 1) - now, afterMs)
+}
+
 export async function getOne<T>(store: Store, key: string): Promise<T | null> {
   return (await store.getMany<T>([key])).get(key) ?? null
 }
