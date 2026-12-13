@@ -223,7 +223,7 @@ Každá část je samostatný commit s testy i na chybové cesty. Po každé sim
 | B2 | Přihlášený účet: **1 000 callů za den UTC** přes všechny jeho nové recapy, včetně dopočtu neúplného příběhu. Po vyčerpání nový recap → 429 `reason: "daily"` (stará appka: „This wallet made its Recaps for today“). Neúplný příběh se pak dá tak, jak je. Běžící recap se zastaví na tom, co zbývá (selže, nepřeleze). Uložené recapy se ukazují dál. Počet, který nejde přečíst nebo zapsat, recap nezastaví. | `recap-jobs.ts`, tabulka `owner_calls` | commit `f7a0284`, SQL nespuštěné |
 | B3 | **Seeker Genesis Token:** s SGT až 10 přidaných peněženek, bez něj 1. Kontrola při přihlášení přes Solana RPC, výsledek v podepsaném tokenu (ne v DB). Starý token nebo selhání RPC při přihlášení: kontrola při `/recap`, nic se neukládá; když RPC selže i tam, platí „bez SGT“ pro ten pokus. Přihlášení RPC nikdy nezablokuje. Překročení → `reason: "wallets"`. Dřív přidané peněženky fungují dál (odmítne se jen nová nad limit). | `seeker.ts`, `auth.ts`, `routes.ts`, `recap_admit` | commit `a2b4119`, SQL nespuštěné |
 | B4 | Verdikt „bot“ uložený k peněžence do konce roku (M1). Každé další otevření s toutéž bot peněženkou ušetří 85 callů. V simulaci 0, protože se tam žádná bot peněženka neopakuje (232 verdiktů na 232 bot recapů); příběhy se zapnutým i vypnutým 5 000 / 5 000 stejné. | `recap-jobs.ts` | commit `763893b`, **vypnuto** (`KEEP_BOT_VERDICTS`) |
-| B5 | Upozornění do Telegramu, jen čísla. Prahy níže čekají na schválení. | `alerts.ts`, `alert_counts` | commit `656dfc5`, SQL nespuštěné, bez env vypnuto |
+| B5 | Upozornění do Telegramu, jen čísla. Prahy níže jsou schválené (13. 12.). | `alerts.ts`, `alert_counts` | commit `656dfc5`, SQL nespuštěné, bez env vypnuto |
 | B6 | `/auth/challenge` bez zápisu do DB a limit velikosti těla | — | **jen návrh** (§9.4) |
 
 ### 9.1 B3 podrobně
@@ -242,9 +242,9 @@ Každá část je samostatný commit s testy i na chybové cesty. Po každé sim
 - Je to nový údaj o peněžence: zapnout až s privacy stránkou.
 - Vypnuto: nic se nezapisuje ani nečte navíc (test). Cache, která nejde přečíst nebo zapsat: peněženka se čte znovu jako dnes.
 
-### 9.3 B5 podrobně: prahy ke schválení
+### 9.3 B5 podrobně: prahy (schválené 13. 12.)
 
-| Typ | Navržený práh | Proč |
+| Typ | Práh | Proč |
 |---|---|---|
 | Denní spotřeba | 50 / 80 / 100 % ze 125 000, každý 1× za den UTC, jen nejvyšší dosažený | podle zadání |
 | Měsíční spotřeba | 70 / 90 % ze **470 000** (naše stopka), každý 1× za měsíc | 90 % = 423 000, rezerva 77 000 do plánu |

@@ -618,7 +618,7 @@ A wallet that broke a bot rule (more than 40 pages in one window, or more than 2
 
 `backend/src/alerts.ts`. Only with `TELEGRAM_BOT_TOKEN` and `TELEGRAM_CHAT_ID` on the server; without them nothing is sent and nothing is counted. A message carries numbers only, never a wallet, an account or the token. Each kind at most once an hour (over all server instances, through the shared cache; two at the same moment may both send). Telegram failing, or the counts failing, never touches a recap.
 
-| Kind | Level (Claude's proposal, waiting for Foxy's yes) |
+| Kind | Level (Claude's proposal, approved by Foxy on 13 Dec) |
 |---|---|
 | Calls of the UTC day | 50 %, 80 %, 100 % of 125 000, each once a day, only the highest passed |
 | Calls of the month | 70 %, 90 % of 470 000, each once a month |

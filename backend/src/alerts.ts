@@ -5,7 +5,7 @@
 
 import type { Store } from './store.ts'
 
-// The levels (Claude's proposal, 13 Dec, waiting for Foxy's yes). The day and month levels are
+// The levels (Claude's proposal, approved by Foxy on 13 Dec). The day and month levels are
 // shares of the stops in recap-jobs.ts (125,000 a day, 470,000 a month).
 export const ALERT_LEVELS = {
   dayPercent: [50, 80, 100],
