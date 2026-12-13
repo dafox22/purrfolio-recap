@@ -9,10 +9,13 @@ export class ApiError extends Error {
   status: number
   // A short word some answers carry next to the status, like "empty".
   reason: string | null
-  constructor(status: number, message: string, reason: string | null = null) {
+  // The whole answer, when it was JSON. A waiting recap comes as a refusal with its job in it.
+  data: unknown
+  constructor(status: number, message: string, reason: string | null = null, data: unknown = null) {
     super(message)
     this.status = status
     this.reason = reason
+    this.data = data
   }
 }
 
@@ -30,7 +33,7 @@ async function request<T>(path: string, options: { method?: string; token?: stri
       signal: controller.signal,
     })
     const data = await response.json().catch(() => null)
-    if (!response.ok) throw new ApiError(response.status, data?.error ?? `HTTP ${response.status}`, typeof data?.reason === 'string' ? data.reason : null)
+    if (!response.ok) throw new ApiError(response.status, data?.error ?? `HTTP ${response.status}`, typeof data?.reason === 'string' ? data.reason : null, data)
     return data as T
   } catch (error) {
     if (error instanceof ApiError) throw error
@@ -48,7 +51,8 @@ export interface Challenge {
   issuedAt: string
 }
 
-export type JobStatus = 'queued' | 'running' | 'ready' | 'not_enough_data' | 'bot' | 'failed'
+// waiting: the day's recaps were used up when it was asked for; it starts by itself at resetAt.
+export type JobStatus = 'waiting' | 'queued' | 'running' | 'ready' | 'not_enough_data' | 'bot' | 'failed'
 
 export type Mood = 'extreme_fear' | 'fear' | 'neutral' | 'greed' | 'extreme_greed'
 
@@ -130,6 +134,11 @@ export interface JobState {
   status: JobStatus
   // For a job that is not finished: how many recaps are in line before it. Left out when the server does not know.
   ahead?: number
+  // For a job that is not finished: when to ask again, in ms (servers from 13 Dec 2026).
+  nextPollMs?: number
+  // With status waiting: when it starts (ms, 00:00 UTC), and its place among the waiting ones (1 first).
+  resetAt?: number
+  position?: number
   wallets: number
   // With status bot: the wallet that hit the cap.
   botWallet?: string

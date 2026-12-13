@@ -1,7 +1,8 @@
 import { useQueryClient } from '@tanstack/react-query'
 import { useEffect, useState } from 'react'
 import { setStoryJob, STORY_KEY } from '@/features/recap/use-story'
-import { api, ApiError, JobStatus } from '@/utils/api'
+import { pollAfter, waitingOf } from '@/features/recap/poll'
+import { api, ApiError, type JobStatus } from '@/utils/api'
 
 // Follows the recap job on the server (build notes, section 16).
 // - a failed request shows the error hint and is tried again after 2 s, 5 s and 15 s
@@ -10,6 +11,8 @@ import { api, ApiError, JobStatus } from '@/utils/api'
 // - the job keeps running on the server either way
 
 // Foxy, 9 Dec: poll every 2 s while loading and stop when the job is done (keeps server usage low).
+// Since 13 Dec the server says when to ask again (nextPollMs): seldom far back in line, once a
+// minute while the recap waits for the next day. Within these bounds, whatever it says.
 const POLL_MS = 2000
 const RETRY_MS = [2000, 5000, 15000]
 const SLOW_AFTER_MS = 15_000
@@ -36,10 +39,13 @@ export interface RecapJobView {
   signedOut: boolean
   // Set when the server would not start the recap. Nothing is asked again after that.
   refused: Refused | null
+  // Set while the recap waits for the next day (the day's recaps were used up): when it starts
+  // (ms, 00:00 UTC) and its place among the waiting ones (1 first, null when not known).
+  waiting: { resetAt: number; position: number | null } | null
 }
 
 export function useRecapJob(token: string | null, wallets: string[], enabled: boolean): RecapJobView {
-  const [view, setView] = useState<RecapJobView>({ slow: false, retrying: false, outcome: null, ahead: null, botWallet: null, signedOut: false, refused: null })
+  const [view, setView] = useState<RecapJobView>({ slow: false, retrying: false, outcome: null, ahead: null, botWallet: null, signedOut: false, refused: null, waiting: null })
   // The wallet list as one string, so the effect below restarts only when the set really changes.
   const walletsKey = wallets.join(',')
   const queryClient = useQueryClient()
@@ -54,7 +60,18 @@ export function useRecapJob(token: string | null, wallets: string[], enabled: bo
     const later = (ms: number) => {
       timer = setTimeout(step, ms)
     }
-    const slowTimer = setTimeout(() => patch({ slow: true }), SLOW_AFTER_MS)
+    // The slow state counts from the moment the recap is being made: not while it waits for the next day.
+    let slowTimer: ReturnType<typeof setTimeout> | undefined = setTimeout(() => patch({ slow: true }), SLOW_AFTER_MS)
+    let waited = false
+    const wait = (job: { jobId: string; resetAt: number; position: number | null; nextPollMs?: number }) => {
+      jobId = job.jobId
+      failures = 0
+      waited = true
+      clearTimeout(slowTimer)
+      slowTimer = undefined
+      patch({ waiting: { resetAt: job.resetAt, position: job.position }, slow: false, retrying: false, ahead: null })
+      later(pollAfter(job))
+    }
 
     function failed() {
       // The place is as old as the last answer: without an answer it is not known.
@@ -76,6 +93,17 @@ export function useRecapJob(token: string | null, wallets: string[], enabled: bo
         const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone ?? 'UTC'
         const job = jobId ? await api.recap(token, jobId) : await api.startRecap(token, walletsKey.split(','), timeZone)
         if (!alive) return
+        const waiting = waitingOf(job)
+        if (waiting) {
+          wait(waiting)
+          return
+        }
+        if (waited) {
+          // It waited and has started now: the loading screen counts the slow state from here.
+          waited = false
+          patch({ waiting: null })
+          slowTimer = setTimeout(() => patch({ slow: true }), SLOW_AFTER_MS)
+        }
         jobId = job.jobId
         if (job.status === 'failed') {
           jobId = null
@@ -91,7 +119,7 @@ export function useRecapJob(token: string | null, wallets: string[], enabled: bo
           return
         }
         patch({ retrying: false, ahead: typeof job.ahead === 'number' && job.ahead >= 0 ? Math.floor(job.ahead) : null })
-        later(POLL_MS)
+        later(pollAfter(job))
       } catch (error) {
         if (!alive) return
         if (error instanceof ApiError && error.status === 401) {
@@ -99,6 +127,12 @@ export function useRecapJob(token: string | null, wallets: string[], enabled: bo
           return
         }
         // A stop of the server: asking again would get the same answer, so the screen says why.
+        // Past the day's stop the server does not refuse: the recap waits for the next day.
+        const waiting = error instanceof ApiError && error.status === 429 ? waitingOf(error.data) : null
+        if (waiting) {
+          wait(waiting)
+          return
+        }
         if (error instanceof ApiError && error.status === 429 && error.reason && REFUSALS.includes(error.reason)) {
           clearTimeout(slowTimer)
           patch({ refused: error.reason as Refused, retrying: false, slow: false, ahead: null })

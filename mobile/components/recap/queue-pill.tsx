@@ -4,6 +4,7 @@ import { StyleSheet, Text, View } from 'react-native'
 import Animated, { useReducedMotion } from 'react-native-reanimated'
 import { GroundContext } from '@/components/recap/screen'
 import { colors, fonts } from '@/constants/theme'
+import { countdownText } from '@/features/recap/poll'
 
 // The pill of the loading screen (Foxy, 10 Dec): the place in line and how long the user has
 // waited. It comes in under the progress dots when the recap is not ready after 5 s.
@@ -22,6 +23,7 @@ const inFrames = { from: { opacity: 0, transform: [{ translateY: 8 }] }, to: { o
 // 74 seconds is "1:14".
 export const waitedText = (seconds: number) => `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`
 
+
 interface QueuePillProps {
   // How many recaps are in line before this one. 0: it is this one's turn. Null: not known.
   ahead: number | null
@@ -31,14 +33,21 @@ interface QueuePillProps {
   slideIn?: boolean
   // True: the recap is there, the pill fades away.
   gone?: boolean
+  // A recap that waits for the next day: the right side counts down to its start instead of up.
+  startsIn?: number
 }
 
-export function QueuePill({ ahead, waited, slideIn = true, gone = false }: QueuePillProps) {
+export function QueuePill({ ahead, waited, slideIn = true, gone = false, startsIn }: QueuePillProps) {
   const still = useReducedMotion()
   const ground = useContext(GroundContext)
   const turn = ahead === 0
   const place = ahead === null ? null : turn ? 'Sniffing' : `#${ahead.toLocaleString('en-US')}`
-  const said = `${ahead === null ? '' : turn ? 'Your turn. ' : `In line, place ${ahead}. `}Waiting ${Math.floor(waited / 60)} minutes ${waited % 60} seconds.`
+  const counting = startsIn !== undefined
+  const timeLabel = counting ? 'Starts in' : 'Waiting'
+  const time = counting ? countdownText(startsIn) : waitedText(waited)
+  const left = counting ? Math.max(0, Math.floor(startsIn)) : waited
+  const span = counting ? `Starts in ${Math.floor(left / 3600)} hours ${Math.floor(left / 60) % 60} minutes.` : `Waiting ${Math.floor(waited / 60)} minutes ${waited % 60} seconds.`
+  const said = `${ahead === null ? '' : turn ? 'Your turn. ' : `In line, place ${ahead}. `}${span}`
   return (
     <Animated.View
       // A pill that has faded away is not there for a screen reader either.
@@ -63,8 +72,8 @@ export function QueuePill({ ahead, waited, slideIn = true, gone = false }: Queue
           </>
         )}
         <View>
-          <Text style={styles.label}>Waiting</Text>
-          <Text style={[styles.value, styles.time]}>{waitedText(waited)}</Text>
+          <Text style={styles.label}>{timeLabel}</Text>
+          <Text style={[styles.value, counting ? styles.countdown : styles.time]}>{time}</Text>
         </View>
       </Animated.View>
     </Animated.View>
@@ -79,5 +88,6 @@ const styles = StyleSheet.create({
   value: { fontFamily: fonts.bold, fontSize: 22, lineHeight: 27, fontVariant: ['tabular-nums'], includeFontPadding: false },
   // The time keeps its width while it counts, so the pill does not twitch.
   time: { color: colors.milk, minWidth: 50 },
+  countdown: { color: colors.milk, minWidth: 104 },
   divider: { width: 1, marginHorizontal: 16, backgroundColor: DIVIDER },
 })

@@ -55,6 +55,15 @@ const HINTS = {
   turn: 'Almost there. Thanks for waiting.',
 }
 
+// A recap that waits for the next day (Foxy, 13 Dec): the day's recaps were used up when it was
+// asked for, so it starts by itself at 00:00 UTC, in the order of asking. Wording by Claude, 13 Dec,
+// in the voice of the slow state; not confirmed by Foxy.
+const WAITING = {
+  title: 'Daily limit reached.',
+  text: 'So many Recaps were opened today that Mittens is out of sniffs until midnight UTC. Yours is saved in line and starts by itself then. You can close the app and come back later.',
+  now: 'Starting your Recap…',
+}
+
 // When the server would not start the recap (its stops for Coingecko credits). Wording by
 // Claude, 10 Dec, not confirmed by Foxy.
 const REFUSED: Record<RefusedReason, { title: string; text: string }> = {
@@ -68,7 +77,8 @@ export default function Loading() {
   const session = useSession()
   // In development the states can be looked at alone: /loading?preview=normal, slow or ready.
   // With ?ahead=7 a preview also shows that place in line; without it the place is not known.
-  const { preview, ahead: previewAhead } = useLocalSearchParams<{ preview?: string; ahead?: string }>()
+  // /loading?preview=waiting&position=12&startsIn=3725 shows a recap that waits for the next day.
+  const { preview, ahead: previewAhead, position: previewPosition, startsIn: previewStartsIn } = useLocalSearchParams<{ preview?: string; ahead?: string; position?: string; startsIn?: string }>()
   const previewing = __DEV__ && Boolean(preview)
   const job = useRecapJob(session.token, session.wallets, session.ready && session.signedIn && !previewing && session.wallets.length > 0)
   const slow = previewing ? preview === 'slow' : job.slow
@@ -129,6 +139,16 @@ export default function Loading() {
   // comes it fades away.
   // The server's stop, or its preview: /loading?preview=busy, daily or wallets.
   const refused: RefusedReason | null = previewing ? (preview === 'busy' || preview === 'daily' || preview === 'wallets' ? preview : null) : job.refused
+  // A recap that waits for the next day, or its preview.
+  const [previewOpened] = useState(() => Date.now())
+  const nextDay: { resetAt: number; position: number | null } | null = previewing
+    ? preview === 'waiting'
+      ? {
+          resetAt: previewOpened + 1000 * (previewStartsIn && /^\d+$/.test(previewStartsIn) ? Number(previewStartsIn) : 5 * 3600 + 42 * 60 + 10),
+          position: previewPosition && /^\d+$/.test(previewPosition) ? Number(previewPosition) : null,
+        }
+      : null
+    : job.waiting
   const waiting = previewing ? preview !== 'ready' : job.outcome === null
   const ahead = previewing ? (previewAhead && /^\d+$/.test(previewAhead) ? Number(previewAhead) : null) : job.ahead
   // The second at which the answer came. An answer from before the pill was due means no pill at all.
@@ -144,6 +164,8 @@ export default function Loading() {
         <MittensSniff done={ready} />
         {refused ? (
           <RefusedNote reason={refused} onBack={() => router.replace('/')} />
+        ) : nextDay ? (
+          <NextDay resetAt={nextDay.resetAt} position={nextDay.position} />
         ) : slow && !ready ? (
           <Slow pill={pill} />
         ) : (
@@ -241,6 +263,35 @@ function RefusedNote({ reason, onBack }: { reason: RefusedReason; onBack: () => 
   )
 }
 
+// The recap waits for 00:00 UTC: the count down to it, and its place among the waiting ones.
+function NextDay({ resetAt, position }: { resetAt: number; position: number | null }) {
+  const [now, setNow] = useState(() => Date.now())
+  useEffect(() => {
+    const timer = setInterval(() => setNow(Date.now()), 250)
+    return () => clearInterval(timer)
+  }, [])
+  const left = Math.max(0, Math.ceil((resetAt - now) / 1000))
+  return (
+    <>
+      <Fade>
+        <Text style={[styles.line, { marginTop: 40 }]}>{WAITING.title}</Text>
+      </Fade>
+      <View style={styles.pill}>
+        {/* The place is said in words below, so the pill counts down only. */}
+        <QueuePill ahead={null} waited={0} startsIn={left} />
+      </View>
+      {left > 0 && position === null ? null : (
+        <Fade delay={200}>
+          <Text style={styles.place}>{left > 0 && position !== null ? `You're #${position.toLocaleString('en-US')} in line.` : WAITING.now}</Text>
+        </Fade>
+      )}
+      <Fade delay={300}>
+        <Text style={styles.slowText}>{WAITING.text}</Text>
+      </Fade>
+    </>
+  )
+}
+
 function Slow({ pill }: { pill: Pill }) {
   const [granted, setGranted] = useState(true)
   useEffect(() => {
@@ -292,6 +343,7 @@ const styles = StyleSheet.create({
   hint: { marginTop: 22, maxWidth: 250, textAlign: 'center', fontFamily: fonts.regular, fontSize: 13, lineHeight: 19, color: colors.quiet },
   // The two hints about the line stay on one line.
   hintWide: { marginTop: 16, maxWidth: 340 },
+  place: { marginTop: 18, textAlign: 'center', fontFamily: fonts.bold, fontSize: 15, lineHeight: 22, color: colors.milk },
   slowText: { marginTop: 18, maxWidth: 290, textAlign: 'center', fontFamily: fonts.regular, fontSize: 15, lineHeight: 22, color: colors.muted },
   notify: {
     marginTop: 24,
