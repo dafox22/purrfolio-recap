@@ -9,6 +9,9 @@ export interface CallCounter {
   calls: number
   // The ceiling of one recap: no call is made once `calls` has reached it.
   max?: number
+  // Asks for more room once `calls` has reached `max` (the owner's day is reserved in parts,
+  // owner-budget.ts). True when `max` grew. Left out, or removed, when no more can come.
+  more?: () => Promise<boolean>
 }
 
 // A recap asked for more calls than one recap may make.
@@ -79,7 +82,10 @@ export class Coingecko {
       for (let attempt = 1; attempt <= MAX_ATTEMPTS; attempt++) {
         // Checked and counted in one step, before any wait: calls that run at the same time
         // cannot all pass the check and go past the ceiling together.
-        if (counter?.max !== undefined && counter.calls >= counter.max) throw new CallCapError()
+        // A wait for more room comes before the check, which is then made again.
+        while (counter?.max !== undefined && counter.calls >= counter.max) {
+          if (!counter.more || !(await counter.more())) throw new CallCapError()
+        }
         if (counter) counter.calls++
         await this.waitForRate()
         let response: Response

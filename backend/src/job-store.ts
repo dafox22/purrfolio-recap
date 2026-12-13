@@ -114,6 +114,11 @@ export interface JobStore {
   // Adds Coingecko calls to what this signed in wallet spent today (UTC) and returns today's
   // total; with 0 only reads it. Kept for three days (daily_cleanup).
   ownerCalls(owner: string, add: number): Promise<number>
+  // Reserves up to `want` calls of this wallet's day (UTC), never past `max` for the day, in one
+  // step. Returns the day it reserved on and how many it got (0 when the day is used up).
+  ownerReserve(owner: string, want: number, max: number): Promise<{ day: string; granted: number }>
+  // Gives back calls reserved on `day` and not used.
+  ownerRelease(owner: string, day: string, calls: number): Promise<void>
   // Numbers for the alerts (alerts.ts), nothing else: calls today and this month, signed in
   // wallets past `ownerMax` calls today that spent in the last hour, accounts whose first recap
   // was asked for in the last hour, and recaps asked for in the last hour (all, and failed).
@@ -265,6 +270,24 @@ export class MemoryJobStore implements JobStore {
       this.spentAt.set(key, this.now())
     }
     return total
+  }
+
+  async ownerReserve(owner: string, want: number, max: number) {
+    const day = this.day()
+    const key = `${owner}|${day}`
+    const have = this.spentOf.get(key) ?? 0
+    const granted = Math.max(0, Math.min(Math.max(0, want), max - have))
+    if (granted > 0) {
+      this.spentOf.set(key, have + granted)
+      this.spentAt.set(key, this.now())
+    }
+    return { day, granted }
+  }
+
+  async ownerRelease(owner: string, day: string, calls: number) {
+    const key = `${owner}|${day}`
+    const have = this.spentOf.get(key)
+    if (have !== undefined) this.spentOf.set(key, Math.max(0, have - Math.max(0, calls)))
   }
 
   async alertCounts(ownerMax: number) {

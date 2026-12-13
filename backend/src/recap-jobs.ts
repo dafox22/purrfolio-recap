@@ -7,6 +7,7 @@
 
 import { createHmac, randomBytes } from 'node:crypto'
 import { CallCapError, type CallCounter, type Coingecko } from './coingecko.ts'
+import { OwnerBudget } from './owner-budget.ts'
 import { toDecisions, type Decision } from './decisions.ts'
 import { utcDay, type Job, type JobStore, type Refusal } from './job-store.ts'
 import type { Market, Moods } from './market.ts'
@@ -394,13 +395,7 @@ export class RecapJobs {
     // Somebody else is on it, or it is finished.
     if (!job) return
     const started = this.now()
-    // The ceiling is the recap's own or what is left of its owner's day, the lower one. When the
-    // day's count cannot be read, the recap's own ceiling holds: a recap is not stopped by that.
-    const ownerSpent = await this.store.ownerCalls(job.owner, 0).catch(() => {
-      this.log('owner calls were not read')
-      return 0
-    })
-    const counter: CallCounter = { calls: 0, max: Math.max(0, Math.min(JOB_MAX_CALLS - job.calls, OWNER_MAX_DAY_CALLS - ownerSpent)) }
+    let counter: CallCounter = { calls: 0 }
     const spent = () => ({ calls: job.calls + counter.calls })
     // A job that was reopened to finish its story (reopen) still has its old story. If the new try
     // fails, that story is shown again as it was, and the next opening tries once more.
@@ -412,6 +407,11 @@ export class RecapJobs {
       await this.finish(job, unfinished, started, counter.calls, 0)
       return
     }
+    // The ceiling is the recap's own or what is left of its owner's day, the lower one: the day is
+    // reserved in parts as the calls are made, and what was not used is given back when this
+    // worker stops (owner-budget.ts). The database never stops the recap.
+    const budget = new OwnerBudget({ store: this.store, owner: job.owner, limit: JOB_MAX_CALLS - job.calls, dayMax: OWNER_MAX_DAY_CALLS, log: this.log })
+    counter = await budget.counter()
     // Shows other requests that this worker is alive.
     const touch = setInterval(() => void this.store.update(id, spent()).catch(() => {}), TOUCH_EVERY_MS)
     touch.unref?.()
@@ -424,7 +424,6 @@ export class RecapJobs {
           await this.store.update(id, { ...spent(), touchedAt: 0 })
           // The calls made so far count for the day now, not only when the job ends.
           await this.store.addUsage({ recaps: 0, botHits: 0, calls: counter.calls, ms: this.now() - started }).catch(() => this.log('usage was not saved'))
-          await this.spend(job.owner, counter.calls)
           return
         }
         const wallet = job.wallets[index]
@@ -469,6 +468,7 @@ export class RecapJobs {
       await this.finish(job, unfinished, started, counter.calls, 0)
     } finally {
       clearInterval(touch)
+      await budget.settle(counter.calls)
     }
   }
 
@@ -619,21 +619,10 @@ export class RecapJobs {
     }
   }
 
-  // Adds a worker's calls to its owner's day. A failure is logged and never stops the recap.
-  private async spend(owner: string, calls: number) {
-    if (calls <= 0) return
-    try {
-      await this.store.ownerCalls(owner, calls)
-    } catch {
-      this.log('owner calls were not saved')
-    }
-  }
-
   private async finish(job: Job, patch: Partial<Job>, started: number, calls: number, decisions: number) {
     const ms = this.now() - started
     await this.store.update(job.id, { ...patch, calls: job.calls + calls })
     await this.store.dropParts(job.id)
-    await this.spend(job.owner, calls)
     const failed = patch.status === 'failed'
     const bot = patch.status === 'bot'
     // A reopened job (it has its old story) was counted as a recap the first time.

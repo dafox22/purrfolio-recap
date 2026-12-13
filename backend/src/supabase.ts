@@ -235,6 +235,17 @@ class SupabaseJobStore implements JobStore {
     return Number(total ?? 0)
   }
 
+  async ownerReserve(owner: string, want: number, max: number) {
+    const row = await ask<{ day?: unknown; granted?: unknown } | null>('owner calls reserve', this.db.rpc('owner_calls_reserve', { who: owner, want: Math.max(0, Math.round(want)), max_calls: max }))
+    const granted = Number(row?.granted)
+    if (typeof row?.day !== 'string' || !Number.isSafeInteger(granted) || granted < 0) throw new StorageError('storage: owner calls reserve gave no answer')
+    return { day: row.day, granted }
+  }
+
+  async ownerRelease(owner: string, day: string, calls: number) {
+    await ask('owner calls release', this.db.rpc('owner_calls_release', { who: owner, on_day: day, give_back: Math.max(0, Math.round(calls)) }))
+  }
+
   async alertCounts(ownerMax: number) {
     const row = await ask<Record<string, unknown> | null>('alert counts', this.db.rpc('alert_counts', { owner_max: ownerMax }))
     const count = (name: string) => Number(row?.[name] ?? 0) || 0

@@ -777,20 +777,48 @@ test("remaking a partial story counts for the wallet's day, and with the day use
   assert.equal(fake.state.requests, before)
 })
 
-test("when the wallet's count cannot be read or written, a recap that runs is not stopped by it", async () => {
+test("when the wallet's count cannot be read, reserved or written, a recap that runs is not stopped by it", async () => {
   const { jobs, store, lines } = setup(fakeCoingecko(twelve))
-  // The check before the start answers; every later read and write fails.
+  // The check before the start answers; every later reservation, read and write fails.
   let asked = 0
   const ownerCalls = store.ownerCalls.bind(store)
   store.ownerCalls = async (owner, add) => {
     if (asked++ === 0) return ownerCalls(owner, add)
     throw new Error('database down')
   }
+  store.ownerReserve = async () => Promise.reject(new Error('database down'))
   const job = await jobs.start(WALLET, [WALLET], 'UTC')
   await jobs.idle()
   assert.equal((await store.get(job.id))!.status, 'ready')
-  assert.ok(lines.includes('owner calls were not read'))
+  assert.ok(lines.includes('owner calls were not reserved'))
   assert.ok(lines.includes('owner calls were not saved'))
+})
+
+// Five recaps of one wallet at once (Foxy, 13 Dec): before, each saw nothing spent and the five
+// could make 5,000 calls together.
+const ZONES = ['UTC', 'Europe/Prague', 'Asia/Tokyo', 'America/New_York', 'Australia/Sydney']
+
+test('five recaps of one wallet started at once never go past its day together', async () => {
+  const fake = fakeCoingecko([], { endless: true })
+  const { jobs, store } = setup(fake)
+  await store.ownerCalls(WALLET, OWNER_MAX_DAY_CALLS - 100)
+  const started = await Promise.all(ZONES.map((zone) => jobs.start(WALLET, [WALLET], zone)))
+  await jobs.idle()
+  const done = await Promise.all(started.map(async (job) => (await store.get(job.id))!))
+  const used = done.reduce((sum, job) => sum + job.calls, 0)
+  assert.ok(used > 0 && used <= 100, String(used))
+  assert.equal(fake.state.requests, used)
+  assert.equal(await store.ownerCalls(WALLET, 0), OWNER_MAX_DAY_CALLS - 100 + used)
+})
+
+test('five ordinary recaps of one wallet at once all finish, and what they did not use is given back', async () => {
+  const fake = fakeCoingecko(twelve)
+  const { jobs, store } = setup(fake)
+  const started = await Promise.all(ZONES.map((zone) => jobs.start(WALLET, [WALLET], zone)))
+  await jobs.idle()
+  const done = await Promise.all(started.map(async (job) => (await store.get(job.id))!))
+  assert.deepEqual(done.map((job) => job.status), ZONES.map(() => 'ready'))
+  assert.equal(await store.ownerCalls(WALLET, 0), done.reduce((sum, job) => sum + job.calls, 0))
 })
 
 test('the route refuses a wallet past its day of calls with 429 daily, the reason apps up to v3 know', async () => {

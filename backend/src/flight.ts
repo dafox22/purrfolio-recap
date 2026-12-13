@@ -20,7 +20,7 @@ export function deferred<T>(): Deferred<T> {
   return { promise, resolve, reject }
 }
 
-// Whether a recap may still make a call.
+// Whether a recap may still make a call (or may still get room for one, `more`).
 export function hasRoom(counter: CallCounter | undefined): boolean {
-  return !counter || counter.max === undefined || counter.calls < counter.max
+  return !counter || counter.max === undefined || counter.calls < counter.max || counter.more !== undefined
 }
