@@ -284,6 +284,43 @@ begin
 end;
 $$;
 
+-- The day's Coingecko calls of each signed in wallet (Foxy, 13 Dec): past 1,000 a new recap is
+-- refused as 'daily'. Kept three days.
+create table if not exists public.owner_calls (
+  owner text not null,
+  day date not null,
+  calls int not null default 0,
+  updated_at timestamptz not null default now(),
+  primary key (owner, day)
+);
+alter table public.owner_calls enable row level security;
+grant all on table public.owner_calls to service_role;
+revoke all on table public.owner_calls from anon, authenticated;
+
+-- Adds calls to this wallet's day (UTC) and returns the day's total. With 0 it only reads.
+create or replace function public.owner_calls_add(who text, add_calls int)
+returns int
+language plpgsql
+as $$
+declare
+  total int;
+begin
+  if add_calls > 0 then
+    insert into public.owner_calls as o (owner, day, calls)
+    values (who, current_date, add_calls)
+    on conflict (owner, day) do update
+      set calls = o.calls + excluded.calls, updated_at = now()
+    returning o.calls into total;
+  else
+    select o.calls into total from public.owner_calls o where o.owner = who and o.day = current_date;
+  end if;
+  return coalesce(total, 0);
+end;
+$$;
+
+revoke execute on function public.owner_calls_add(text, int) from public, anon, authenticated;
+grant execute on function public.owner_calls_add(text, int) to service_role;
+
 -- Daily housekeeping: drops what is expired or old, returns the totals of this month.
 --
 -- Recap jobs (Foxy, 10 Dec): the newest finished recap of a wallet set is kept until the end of
@@ -316,6 +353,8 @@ begin
       )
     );
   delete from public.rate r where r.minute < floor(extract(epoch from now()) / 60) - 60;
+  -- The day's calls of each signed in wallet: today and the two days before.
+  delete from public.owner_calls o where o.day < current_date - 2;
   -- The marks of added wallets (table owner_marks) go with the recaps: kept to the end of the
   -- recap year, after that for 2 days.
   delete from public.owner_marks m where now() >= recaps_kept_until and m.created_at < now() - interval '2 days';

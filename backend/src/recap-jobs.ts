@@ -53,6 +53,9 @@ export const DAY_MAX_CALLS = 125_000
 export const MONTH_MAX_CALLS = 470_000
 // One signed in wallet: new recaps per UTC day, and different added wallets for good.
 export const OWNER_MAX_DAY_JOBS = 5
+// One signed in wallet: Coingecko calls per UTC day over all its recaps, the remakes of a partial
+// story included (Foxy, 13 Dec). Past it a new recap is refused as 'daily'; stored ones show.
+export const OWNER_MAX_DAY_CALLS = 1_000
 export const OWNER_MAX_ADDED_WALLETS = 10
 
 // A new recap that was not started. The reason goes to the phone, which has a line for each.
@@ -159,11 +162,18 @@ export class RecapJobs {
     const known = await this.store.findFresh(owner, key, this.now() < yearEnd ? 0 : this.now() - JOB_TTL_MS)
     // A story that missed a part because Coingecko failed is made again on the same job.
     if (known?.status === 'ready' && known.story?.version === STORY_VERSION && known.story.partial && (known.story.partialTries ?? 0) < MAX_PARTIAL_TRIES) {
+      // Not with the day's calls of this wallet used up: the story is given as it is.
+      const spent = await this.store.ownerCalls(owner, 0).catch(() => 0)
+      if (spent >= OWNER_MAX_DAY_CALLS) return this.wake(known)
       return this.reopen(known)
     }
     // A recap stored by an older version of the story is computed again.
     if (known && (known.status !== 'ready' || known.story?.version === STORY_VERSION)) return this.wake(known)
     // A new job costs calls: the stops are asked first. The signed in wallet is not an added one.
+    if ((await this.store.ownerCalls(owner, 0)) >= OWNER_MAX_DAY_CALLS) {
+      this.log('recap refused: daily calls')
+      throw new RecapRefused('daily')
+    }
     const marks = wallets.filter((wallet) => wallet !== owner).map((wallet) => createHmac('sha256', this.markSecret).update(wallet).digest('hex').slice(0, 32))
     const answer = await this.store.admit(owner, marks, {
       maxMarks: OWNER_MAX_ADDED_WALLETS,
@@ -355,7 +365,13 @@ export class RecapJobs {
     // Somebody else is on it, or it is finished.
     if (!job) return
     const started = this.now()
-    const counter: CallCounter = { calls: 0, max: Math.max(0, JOB_MAX_CALLS - job.calls) }
+    // The ceiling is the recap's own or what is left of its owner's day, the lower one. When the
+    // day's count cannot be read, the recap's own ceiling holds: a recap is not stopped by that.
+    const ownerSpent = await this.store.ownerCalls(job.owner, 0).catch(() => {
+      this.log('owner calls were not read')
+      return 0
+    })
+    const counter: CallCounter = { calls: 0, max: Math.max(0, Math.min(JOB_MAX_CALLS - job.calls, OWNER_MAX_DAY_CALLS - ownerSpent)) }
     const spent = () => ({ calls: job.calls + counter.calls })
     // A job that was reopened to finish its story (reopen) still has its old story. If the new try
     // fails, that story is shown again as it was, and the next opening tries once more.
@@ -379,6 +395,7 @@ export class RecapJobs {
           await this.store.update(id, { ...spent(), touchedAt: 0 })
           // The calls made so far count for the day now, not only when the job ends.
           await this.store.addUsage({ recaps: 0, botHits: 0, calls: counter.calls, ms: this.now() - started }).catch(() => this.log('usage was not saved'))
+          await this.spend(job.owner, counter.calls)
           return
         }
         const wallet = job.wallets[index]
@@ -557,10 +574,21 @@ export class RecapJobs {
     }
   }
 
+  // Adds a worker's calls to its owner's day. A failure is logged and never stops the recap.
+  private async spend(owner: string, calls: number) {
+    if (calls <= 0) return
+    try {
+      await this.store.ownerCalls(owner, calls)
+    } catch {
+      this.log('owner calls were not saved')
+    }
+  }
+
   private async finish(job: Job, patch: Partial<Job>, started: number, calls: number, decisions: number) {
     const ms = this.now() - started
     await this.store.update(job.id, { ...patch, calls: job.calls + calls })
     await this.store.dropParts(job.id)
+    await this.spend(job.owner, calls)
     const failed = patch.status === 'failed'
     const bot = patch.status === 'bot'
     // A reopened job (it has its old story) was counted as a recap the first time.

@@ -109,6 +109,9 @@ export interface JobStore {
   dropParts(id: string): Promise<void>
   // Adds to this month's usage and returns the month's totals.
   addUsage(usage: Usage): Promise<Usage>
+  // Adds Coingecko calls to what this signed in wallet spent today (UTC) and returns today's
+  // total; with 0 only reads it. Kept for three days (daily_cleanup).
+  ownerCalls(owner: string, add: number): Promise<number>
 }
 
 // Waiting recaps go in the order they were asked for; the id decides between two of the same moment.
@@ -121,6 +124,8 @@ export class MemoryJobStore implements JobStore {
   // Usage per UTC day, as in the database.
   private usage = new Map<string, Usage>()
   private marksOf = new Map<string, Set<string>>()
+  // Calls per signed in wallet and UTC day, as `owner|2026-12-14`.
+  private spentOf = new Map<string, number>()
 
   constructor(now: () => number = Date.now) {
     this.now = now
@@ -241,6 +246,13 @@ export class MemoryJobStore implements JobStore {
 
   async dropParts(id: string) {
     this.partsOf.delete(id)
+  }
+
+  async ownerCalls(owner: string, add: number) {
+    const key = `${owner}|${this.day()}`
+    const total = (this.spentOf.get(key) ?? 0) + Math.max(0, add)
+    if (add > 0) this.spentOf.set(key, total)
+    return total
   }
 
   async addUsage(usage: Usage) {

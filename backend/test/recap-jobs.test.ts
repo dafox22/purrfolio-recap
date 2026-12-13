@@ -4,7 +4,7 @@ import type { Auth } from '../src/auth.ts'
 import { CallCapError, Coingecko } from '../src/coingecko.ts'
 import { MemoryJobStore } from '../src/job-store.ts'
 import { Market } from '../src/market.ts'
-import { canonicalTimeZone, DAY_MAX_CALLS, JOB_MAX_CALLS, MAX_PARTIAL_TRIES, MONTH_MAX_CALLS, nextPollMs, RecapJobs, RecapRefused } from '../src/recap-jobs.ts'
+import { canonicalTimeZone, DAY_MAX_CALLS, JOB_MAX_CALLS, MAX_PARTIAL_TRIES, MONTH_MAX_CALLS, nextPollMs, OWNER_MAX_DAY_CALLS, RecapJobs, RecapRefused } from '../src/recap-jobs.ts'
 import { createApp, MAX_DRAIN_HOPS } from '../src/routes.ts'
 import { MemoryStore } from '../src/store.ts'
 import { TokenInfos } from '../src/token-info.ts'
@@ -656,6 +656,97 @@ test('one recap stops at 1,000 calls: a wallet that cannot be read within them f
   assert.equal(job.status, 'failed')
   assert.equal(job.story, undefined)
   assert.ok(job.calls <= JOB_MAX_CALLS, String(job.calls))
+})
+
+// The day's calls of one signed in wallet (Foxy, 13 Dec).
+const PARTIAL_TRADES = Array.from({ length: 12 }, (_, i) => ({ wallet: WALLET, time: jan(1 + (i % 6)) + i, tx: `tx${i}`, from: 'usdc', to: ['jup', 'wif', 'pengu'][i % 3] }))
+
+test("a wallet's calls of the day add up over its recaps, and past 1,000 a new recap is refused as daily", async () => {
+  assert.equal(OWNER_MAX_DAY_CALLS, 1_000)
+  const fake = fakeCoingecko(twelve)
+  const { jobs, store } = setup(fake)
+  const first = await jobs.start(WALLET, [WALLET], 'UTC')
+  await jobs.idle()
+  const spent = (await store.get(first.id))!.calls
+  assert.ok(spent > 0)
+  assert.equal(await store.ownerCalls(WALLET, 0), spent)
+  await store.ownerCalls(WALLET, OWNER_MAX_DAY_CALLS - spent)
+  const before = fake.state.requests
+  await assert.rejects(jobs.start(WALLET, [WALLET], 'Europe/Prague'), refusal('daily'))
+  assert.equal(fake.state.requests, before)
+  // The stored recap is still given, with no call.
+  const again = await jobs.start(WALLET, [WALLET], 'UTC')
+  assert.equal(again.id, first.id)
+  assert.equal(again.status, 'ready')
+  // Another wallet is not touched by it.
+  await jobs.start(`other${'1'.repeat(39)}`, [`other${'1'.repeat(39)}`], 'UTC')
+})
+
+test("the wallet's budget is for one UTC day: the next day it is whole again", async () => {
+  let clock = Date.UTC(2026, 11, 9, 23)
+  const { jobs, store } = setup(fakeCoingecko(twelve, { now: () => clock }), { clock: () => clock })
+  await store.ownerCalls(WALLET, OWNER_MAX_DAY_CALLS)
+  await assert.rejects(jobs.start(WALLET, [WALLET], 'UTC'), refusal('daily'))
+  clock = MIDNIGHT + 1_000
+  assert.equal(await store.ownerCalls(WALLET, 0), 0)
+  const job = await jobs.start(WALLET, [WALLET], 'UTC')
+  assert.equal(job.status, 'queued')
+})
+
+test('a recap never takes more than is left of its wallet\'s day: it fails rather than go past it', async () => {
+  const fake = fakeCoingecko(twelve)
+  const { jobs, store } = setup(fake)
+  await store.ownerCalls(WALLET, OWNER_MAX_DAY_CALLS - 5)
+  const job = await jobs.start(WALLET, [WALLET], 'UTC')
+  await jobs.idle()
+  const done = (await store.get(job.id))!
+  assert.equal(done.status, 'failed')
+  assert.ok(done.calls <= 5, String(done.calls))
+  assert.equal(await store.ownerCalls(WALLET, 0), OWNER_MAX_DAY_CALLS - 5 + done.calls)
+})
+
+test("remaking a partial story counts for the wallet's day, and with the day used up the story is given as it is", async () => {
+  const fake = fakeCoingecko(PARTIAL_TRADES, { chartFailures: 1_000 })
+  const { jobs, store } = setup(fake, { infos: true })
+  const started = await jobs.start(WALLET, [WALLET], 'UTC')
+  await jobs.idle()
+  const first = await store.ownerCalls(WALLET, 0)
+  await jobs.start(WALLET, [WALLET], 'UTC')
+  await jobs.idle()
+  assert.ok((await store.ownerCalls(WALLET, 0)) > first, 'the remake was counted')
+  await store.ownerCalls(WALLET, OWNER_MAX_DAY_CALLS)
+  const before = fake.state.requests
+  const given = await jobs.start(WALLET, [WALLET], 'UTC')
+  await jobs.idle()
+  assert.equal(given.id, started.id)
+  assert.equal(given.status, 'ready')
+  assert.equal(given.story?.partial, true)
+  assert.equal(fake.state.requests, before)
+})
+
+test("when the wallet's count cannot be read or written, a recap that runs is not stopped by it", async () => {
+  const { jobs, store, lines } = setup(fakeCoingecko(twelve))
+  // The check before the start answers; every later read and write fails.
+  let asked = 0
+  const ownerCalls = store.ownerCalls.bind(store)
+  store.ownerCalls = async (owner, add) => {
+    if (asked++ === 0) return ownerCalls(owner, add)
+    throw new Error('database down')
+  }
+  const job = await jobs.start(WALLET, [WALLET], 'UTC')
+  await jobs.idle()
+  assert.equal((await store.get(job.id))!.status, 'ready')
+  assert.ok(lines.includes('owner calls were not read'))
+  assert.ok(lines.includes('owner calls were not saved'))
+})
+
+test('the route refuses a wallet past its day of calls with 429 daily, the reason apps up to v3 know', async () => {
+  const { jobs, store } = setup(fakeCoingecko([]))
+  await store.ownerCalls(WALLET, OWNER_MAX_DAY_CALLS)
+  const app = createApp({ auth: { readSession: () => WALLET } as unknown as Auth, jobs })
+  const response = await app.request('/recap', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ wallets: [WALLET], timeZone: 'UTC' }) })
+  assert.equal(response.status, 429)
+  assert.deepEqual(await response.json(), { error: 'no new recap right now', reason: 'daily' })
 })
 
 // The stops for Coingecko credits (build notes section 20).
