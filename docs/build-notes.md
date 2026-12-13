@@ -541,7 +541,7 @@ The numbers live in `backend/src/recap-jobs.ts`. A recap that is stored already 
 
 | Stop | Number | What happens |
 |---|---|---|
-| One recap | 10 000 calls (Foxy's number; Claude proposed 3 000) | No call past it. If the wallets and their tokens cannot be read within it, the recap fails: it is never told from a part of the year. The DNA and "You were early" are extras and are left out instead. |
+| One recap | 1 000 calls (Foxy, 13 Dec; before 10 000) | No call past it. If the wallets and their tokens cannot be read within it, the recap fails: it is never told from a part of the year. The DNA and "You were early" are extras and are left out instead. |
 | The day, all recaps | 40 000 calls | New recaps are refused until the next UTC day. |
 | The month, all recaps | no stop (Foxy's call; Claude proposed 425 000) | The daily check still only warns in the log at 70 % of the plan. With the day stop the month can reach about 1.2 million calls, more than the plan gives: what Coingecko does past the plan (refuse or bill) is for Foxy to check. |
 | One signed in wallet, per UTC day | 5 new recaps | A recap that failed after fewer than 200 calls (Coingecko was down) takes no place. Claude's number: Foxy saw "3" in the proposal and then gave his own rule below; 5 leaves room for adding wallets one by one. |

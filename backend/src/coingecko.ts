@@ -73,9 +73,11 @@ export class Coingecko {
     try {
       let lastError: unknown
       for (let attempt = 1; attempt <= MAX_ATTEMPTS; attempt++) {
+        // Checked and counted in one step, before any wait: calls that run at the same time
+        // cannot all pass the check and go past the ceiling together.
         if (counter?.max !== undefined && counter.calls >= counter.max) throw new CallCapError()
-        await this.waitForRate()
         if (counter) counter.calls++
+        await this.waitForRate()
         let response: Response
         try {
           response = await this.fetchFn(this.baseUrl + path, {

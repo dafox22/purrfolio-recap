@@ -41,8 +41,10 @@ interface WalletYear {
 
 // The hard stops for Coingecko credits (Foxy, 10 Dec; build notes section 20). A recap that is
 // stored already is always shown: these only stand before work that costs calls.
-// One recap: no call past this many (Foxy's number). An ordinary recap takes a few dozen.
-export const JOB_MAX_CALLS = 10_000
+// One recap: no call past this many (Foxy, 13 Dec: 1,000, before 10,000). An ordinary recap
+// takes a few dozen; the heaviest of 5,000 simulated recaps took 123. Past it the recap fails
+// when its wallets cannot be read, or leaves out the DNA and "You were early".
+export const JOB_MAX_CALLS = 1_000
 // All recaps of a UTC day together (Foxy, 13 Dec: 125,000, before 40,000). A recap asked for after
 // that is not refused: it waits for 00:00 UTC and starts then, in the order of asking (drain).
 export const DAY_MAX_CALLS = 125_000

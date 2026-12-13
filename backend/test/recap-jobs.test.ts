@@ -645,6 +645,19 @@ test('a part left out at the ceiling of calls is on purpose: the story is whole,
   assert.equal(fake.state.requests, before)
 })
 
+test('one recap stops at 1,000 calls: a wallet that cannot be read within them fails the recap, it is not told from a part of the year', async () => {
+  assert.equal(JOB_MAX_CALLS, 1_000)
+  const fake = fakeCoingecko(twelve)
+  const { jobs, store } = setup(fake)
+  await store.create({ id: 'nearly', owner: WALLET, key: `${WALLET}|UTC`, wallets: [WALLET], timeZone: 'UTC', status: 'queued', createdAt: NOW, touchedAt: 0, claims: 0, done: 0, calls: JOB_MAX_CALLS - 3, rows: 0 })
+  await jobs.get('nearly')
+  await jobs.idle()
+  const job = (await store.get('nearly'))!
+  assert.equal(job.status, 'failed')
+  assert.equal(job.story, undefined)
+  assert.ok(job.calls <= JOB_MAX_CALLS, String(job.calls))
+})
+
 // The stops for Coingecko credits (build notes section 20).
 const ZERO = { recaps: 0, botHits: 0, calls: 0, ms: 0 }
 const refusal = (reason: string) => (error: unknown) => error instanceof RecapRefused && error.reason === reason
