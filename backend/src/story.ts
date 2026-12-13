@@ -185,6 +185,14 @@ const SOLD_OUT_SHARE = 0.02
 
 export interface Story {
   version: number
+  // True when a part could not be loaded because Coingecko failed (an error after the retries,
+  // not a token without data): the first prices, the categories and holders, or the market mood.
+  // Such a story is made again the next time the recap is opened (recap-jobs.ts). A part left out
+  // on purpose, at the recap's ceiling of calls, does not make a story partial. Absent otherwise.
+  partial?: true
+  // How many times a partial story was made again and stayed partial (or the new try failed).
+  // At MAX_PARTIAL_TRIES the story is given as it is (recap-jobs.ts). Absent before the first try.
+  partialTries?: number
   first: FirstTrade | null
   activity: Activity | null
   top: TopTokens | null

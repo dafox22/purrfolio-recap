@@ -384,6 +384,16 @@ Share:
 - Story version 15: every stored recap is built once more when it is opened (the wallets come from the cache, so only the story's calls are paid). That counts as a new recap for the owner's 5 a day.
 - Tests: 121 pass (one test for the first price, one recap test where $PENGU's pool says 2026 and its first price 2024).
 
+## Coingecko audit and fixes (13 Dec)
+
+- **Audit** of every Coingecko call (E1 to E9) against live answers, 344 calls: `docs/audits/coingecko-audit-2026-12.md`. 2 high, 2 medium, 5 low, 5 info findings, 4 product questions.
+- **Fixed** (Foxy's yes):
+  - H2: a story that missed a part because Coingecko failed (first prices, categories and holders, market mood) is stored with `partial` and made again on the same job when the recap is next opened, at most 3 times (`MAX_PARTIAL_TRIES`). No new job, so it takes no place of the owner's 5 a day. A part left out at the ceiling of calls is not partial.
+  - L4: `TokenInfos` keeps only a 404 as an empty answer. A 400 is an error and is not kept.
+  - I4: `from` and `to` of wallet trades are inclusive to the second. Comment, test fake and a test for a row on the edge of two windows.
+- Story version stays 15. Tests: 129 pass.
+- **Open for Foxy:** H1 (a hold sold in pieces under $5 reads as still held; proposal in section 8 of the audit, it needs the kept wallets read again), M1 (keep the bot verdict, waits for a sentence on the privacy page), M2 and M3 (product questions). Known risk: while a partial story is made again its job is `queued`, and `daily_cleanup` would remove it if its worker died and the job is older than 2 days (SQL change proposed in the audit, not done).
+
 ## Waiting on Foxy
 
 1. Nothing for hosting. One real recap ran from the Seeker through Vercel and Supabase: ready in 2.3 s, 18 Coingecko calls, the usage table counted it.

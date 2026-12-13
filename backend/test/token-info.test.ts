@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { Coingecko } from '../src/coingecko.ts'
+import { Coingecko, CoingeckoError } from '../src/coingecko.ts'
 import { MemoryStore } from '../src/store.ts'
 import { TokenInfos } from '../src/token-info.ts'
 
@@ -9,6 +9,8 @@ function setup() {
   const fetchFn = (async (input: string | URL | Request) => {
     const url = new URL(String(input))
     state.paths.push(url.pathname)
+    // A request Coingecko does not take (a wrong parameter): 400.
+    if (url.pathname.includes('/refused')) return Response.json({ status: { error_code: 400, error_message: 'invalid parameter' } }, { status: 400 })
     if (url.pathname.endsWith('/gone/info')) return Response.json({ errors: [{ status: '404', title: 'Not Found' }] }, { status: 404 })
     if (url.pathname.endsWith('/info')) {
       return Response.json({ data: { attributes: { categories: ['Pump Fun', 'Cat'], holders: { count: 4200 }, coingecko_coin_id: null } } })
@@ -98,4 +100,18 @@ test('the first price of a listed coin, one call per coin, kept; a coin without 
   assert.equal(again.get('pudgy-penguins'), Date.UTC(2024, 11, 17, 6) / 1000)
   assert.equal(again.get('gone'), null)
   assert.equal(counter.calls, 3, 'from the cache, the coins without a chart too')
+})
+
+test('a 400 is an error and is not kept: only a 404 is an empty answer', async () => {
+  const { infos, state } = setup()
+  const counter = { calls: 0 }
+  await assert.rejects(infos.infos(['refused'], counter), (error) => error instanceof CoingeckoError && error.status === 400)
+  await assert.rejects(infos.firstPrices(['refused-coin'], counter), (error) => error instanceof CoingeckoError && error.status === 400)
+  // Nothing was kept: the next recap asks again.
+  await assert.rejects(infos.infos(['refused'], counter), CoingeckoError)
+  assert.equal(state.paths.filter((path) => path.includes('/refused')).length, 3)
+  // A 404 still is an empty answer, kept like any answer.
+  assert.deepEqual((await infos.infos(['gone'], counter)).get('gone'), { address: 'gone', tags: [], holders: null })
+  await infos.infos(['gone'], counter)
+  assert.equal(state.paths.filter((path) => path.endsWith('/gone/info')).length, 1)
 })

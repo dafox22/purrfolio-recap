@@ -69,6 +69,11 @@ export interface JobStore {
   // Takes a queued or running job that nobody touched since `staleBefore`. Only one caller gets it.
   claim(id: string, staleBefore: number): Promise<Job | null>
   update(id: string, patch: Partial<Job>): Promise<void>
+  // Puts a ready job back in line to be worked on again (its story missed a part because
+  // Coingecko failed): queued, no wallet done, no claim, free to take. Only when it is still ready,
+  // so of two requests at once only one gets true. The job keeps its id and its created time, so
+  // it takes no new place of the owner's day. Its old story stays until a new one is written.
+  reopen(id: string): Promise<boolean>
   // How many other jobs are in line before this one: queued or running, created earlier, and
   // touched since `aliveSince` (a job nobody works on or asks for any more is not in line).
   // Only a number leaves the store, never anything of another job.
@@ -152,6 +157,13 @@ export class MemoryJobStore implements JobStore {
   async update(id: string, patch: Partial<Job>) {
     const job = this.jobs.get(id)
     if (job) Object.assign(job, { touchedAt: this.now() }, patch)
+  }
+
+  async reopen(id: string) {
+    const job = this.jobs.get(id)
+    if (!job || job.status !== 'ready') return false
+    Object.assign(job, { status: 'queued', done: 0, rows: 0, claims: 0, touchedAt: 0 })
+    return true
   }
 
   async ahead(job: Job, aliveSince: number) {

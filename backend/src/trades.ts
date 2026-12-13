@@ -1,8 +1,11 @@
 // Reads every trade of one wallet for a year from Coingecko wallet trades.
 // Facts checked against the live API on 9 Dec 2026:
 // - from and to must come together, the window is 30 days at most
-// - to is exclusive and must not be in the future
-// - both take UNIX seconds
+// - to must not be in the future
+// - both take UNIX seconds, and both are inclusive to the second (checked 13 Dec: a row at second t
+//   comes with from=t and with to=t). So a row exactly where one window ends and the next begins
+//   comes twice; it is counted once because rows are told apart by their id (fetchWalletYear).
+//   (With a date like 2026-12-09, to=2026-12-09 is its first second, which reads as "exclusive".)
 // - a full page has 300 rows and meta.next_cursor, rows come newest first
 
 import type { CallCounter, Coingecko } from './coingecko.ts'

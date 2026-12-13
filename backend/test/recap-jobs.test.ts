@@ -4,7 +4,7 @@ import type { Auth } from '../src/auth.ts'
 import { CallCapError, Coingecko } from '../src/coingecko.ts'
 import { MemoryJobStore } from '../src/job-store.ts'
 import { Market } from '../src/market.ts'
-import { canonicalTimeZone, DAY_MAX_CALLS, JOB_MAX_CALLS, RecapJobs, RecapRefused } from '../src/recap-jobs.ts'
+import { canonicalTimeZone, DAY_MAX_CALLS, JOB_MAX_CALLS, MAX_PARTIAL_TRIES, RecapJobs, RecapRefused } from '../src/recap-jobs.ts'
 import { createApp } from '../src/routes.ts'
 import { MemoryStore } from '../src/store.ts'
 import { TokenInfos } from '../src/token-info.ts'
@@ -40,14 +40,17 @@ const POOLS: Record<string, number> = { jup: Date.UTC(2024, 2, 19), wif: Date.UT
 const TAGS: Record<string, string[]> = { jup: ['Perpetuals Platforms'], wif: ['Dog'], bonk: ['Dog'], mew: ['Cat'], popcat: ['Cat'] }
 
 // A stand in for Coingecko wallet trades: filters by wallet and window, pages by cursor.
-function fakeCoingecko(trades: FakeTrade[], options: { endless?: boolean; failFirst?: number } = {}) {
+// chartFailures: so many price chart requests answer 500 first (five is one call after its retries).
+function fakeCoingecko(trades: FakeTrade[], options: { endless?: boolean; failFirst?: number; chartFailures?: number } = {}) {
   let failures = options.failFirst ?? 0
-  const state = { requests: 0, keySeen: '', asked: [] as string[] }
+  let chartFailures = options.chartFailures ?? 0
+  // down: every request answers 429, as when Coingecko is busy for longer than the retries.
+  const state = { requests: 0, keySeen: '', asked: [] as string[], served: 0, down: false }
   const fetchFn = (async (input: string | URL | Request, init?: RequestInit) => {
     state.requests++
     state.keySeen = (init?.headers as Record<string, string>)['x-cg-pro-api-key']
-    if (failures > 0) {
-      failures--
+    if (failures > 0 || state.down) {
+      if (failures > 0) failures--
       return new Response('busy', { status: 429 })
     }
     const url = new URL(String(input))
@@ -64,6 +67,10 @@ function fakeCoingecko(trades: FakeTrade[], options: { endless?: boolean; failFi
     }
     if (/\/coins\/[^/]+$/.test(url.pathname) && !url.pathname.endsWith('/markets')) return Response.json({ categories: ['Meme'] })
     if (url.pathname.endsWith('/market_chart')) {
+      if (chartFailures > 0) {
+        chartFailures--
+        return new Response('down', { status: 500 })
+      }
       const first = FIRST_PRICES[url.pathname.split('/').at(-2)!]
       return Response.json({ prices: first ? [[first, 0.03], [NOW, 0.01]] : [] })
     }
@@ -93,10 +100,12 @@ function fakeCoingecko(trades: FakeTrade[], options: { endless?: boolean; failFi
     }
     const rows = trades
       .map((trade, index) => ({ trade, index }))
-      .filter(({ trade }) => trade.wallet === wallet && trade.time >= from && trade.time < to)
+      // Like Coingecko: from and to are both inclusive (to the second).
+      .filter(({ trade }) => trade.wallet === wallet && trade.time >= from && trade.time <= to)
       .sort((a, b) => b.trade.time - a.trade.time)
     const offset = Number(url.searchParams.get('cursor') ?? 0)
     const page = rows.slice(offset, offset + PAGE_SIZE)
+    state.served += page.length
     const next = offset + PAGE_SIZE < rows.length ? String(offset + PAGE_SIZE) : null
     return Response.json({ data: page.map(({ trade, index }) => row(trade, index)), meta: { next_cursor: next } })
   }) as typeof fetch
@@ -155,6 +164,15 @@ test('windows cover the year up to now, 30 days each', () => {
   for (let i = 1; i < windows.length; i++) assert.equal(windows[i].from, windows[i - 1].to)
   assert.ok(windows.every((window) => window.to - window.from <= 30 * DAY))
   assert.equal(yearWindows(2026, Date.UTC(2027, 5, 1)).at(-1)!.to, Date.UTC(2027, 0, 1) / 1000)
+})
+
+test('a row exactly where two windows meet comes twice and is counted once', async () => {
+  const edge = yearWindows(2026, NOW)[1].from
+  const trades = [...Array.from({ length: 11 }, (_, i) => ({ wallet: WALLET, time: jan(1 + (i % 6)) + i, tx: `tx${i}` })), { wallet: WALLET, time: edge, tx: 'edge' }]
+  const { job, state } = await run(trades)
+  assert.equal(state.served, 13, 'both windows return the row on their edge')
+  assert.equal(job.rows, 12)
+  assert.equal(job.summary?.trades, 12)
 })
 
 test('enough trades on enough days is ready', async () => {
@@ -405,6 +423,163 @@ test('crypto age: a listed coin is as old as its first price, not as its top poo
   // chart, for the one listed coin.
   assert.equal(job.calls, yearWindows(2026, NOW).length + TOKEN_CALLS + 3 + 1 + 3 + 1)
   assert.equal(lines.some((line) => line.includes('not loaded')), false)
+})
+
+test('a story whose first prices failed is partial, and the next opening makes it again on the same job', async () => {
+  const tokens = ['jup', 'wif', 'pengu']
+  const trades = Array.from({ length: 12 }, (_, i) => ({ wallet: WALLET, time: jan(1 + (i % 6)) + i, tx: `tx${i}`, from: 'usdc', to: tokens[i % 3] }))
+  // The one price chart answers 500 five times: the call fails after its retries.
+  const fake = fakeCoingecko(trades, { chartFailures: 5 })
+  const { jobs, store, lines } = setup(fake, { infos: true })
+  let admits = 0
+  const admit = store.admit.bind(store)
+  store.admit = (...args) => {
+    admits++
+    return admit(...args)
+  }
+  const started = await jobs.start(WALLET, [WALLET], 'UTC')
+  await jobs.idle()
+  const partial = (await jobs.get(started.id))!
+  assert.equal(partial.status, 'ready')
+  assert.equal(partial.story?.partial, true)
+  assert.equal(partial.story?.version, STORY_VERSION)
+  // Without the first price $PENGU falls back to its pool of May 2026: the bug of 13 Dec.
+  assert.deepEqual(partial.story?.age?.youngest, { symbol: 'PENGU', year: 2026, image: null })
+  assert.ok(lines.some((line) => line.includes('first prices were not loaded')))
+  assert.ok(lines.some((line) => line.includes('recap ready partial:')))
+
+  const before = fake.state.requests
+  const again = await jobs.start(WALLET, [WALLET], 'UTC')
+  assert.equal(again.id, started.id, 'the same job, not a new recap')
+  assert.equal(again.status, 'queued')
+  await jobs.idle()
+  const whole = (await jobs.get(started.id))!
+  assert.equal(whole.status, 'ready')
+  assert.equal(whole.story?.partial, undefined)
+  assert.deepEqual(whole.story?.age, {
+    year: 2024,
+    tokens: 3,
+    oldest: { symbol: 'WIF', year: 2023, image: null },
+    youngest: { symbol: 'PENGU', year: 2024, image: null },
+  })
+  // The wallet, the token facts, the token infos and the charts come from the cache: only the
+  // price chart that failed is asked for again.
+  assert.equal(fake.state.requests - before, 1)
+  // The stops for credits were asked once, for the first recap only, and the second build is
+  // not counted as one more recap of the day.
+  assert.equal(admits, 1)
+  assert.equal((await store.addUsage(ZERO)).recaps, 1)
+
+  // A whole story is given as it is.
+  const third = await jobs.start(WALLET, [WALLET], 'UTC')
+  await jobs.idle()
+  assert.equal(third.status, 'ready')
+  assert.equal(fake.state.requests - before, 1)
+})
+
+test('a reopened story that fails again stays as it was, and is tried again next time', async () => {
+  const tokens = ['jup', 'wif', 'pengu']
+  const trades = Array.from({ length: 12 }, (_, i) => ({ wallet: WALLET, time: jan(1 + (i % 6)) + i, tx: `tx${i}`, from: 'usdc', to: tokens[i % 3] }))
+  const fake = fakeCoingecko(trades, { chartFailures: 10 })
+  const { jobs } = setup(fake, { infos: true })
+  const started = await jobs.start(WALLET, [WALLET], 'UTC')
+  await jobs.idle()
+  await jobs.start(WALLET, [WALLET], 'UTC')
+  await jobs.idle()
+  const still = (await jobs.get(started.id))!
+  assert.equal(still.status, 'ready')
+  assert.equal(still.story?.partial, true)
+  await jobs.start(WALLET, [WALLET], 'UTC')
+  await jobs.idle()
+  assert.equal((await jobs.get(started.id))!.story?.age?.youngest.year, 2024)
+})
+
+test('a story that stays partial is made again three times at most, then given as it is', async () => {
+  const tokens = ['jup', 'wif', 'pengu']
+  const trades = Array.from({ length: 12 }, (_, i) => ({ wallet: WALLET, time: jan(1 + (i % 6)) + i, tx: `tx${i}`, from: 'usdc', to: tokens[i % 3] }))
+  // The price chart of $PENGU fails for good.
+  const fake = fakeCoingecko(trades, { chartFailures: 1_000 })
+  const { jobs } = setup(fake, { infos: true })
+  const started = await jobs.start(WALLET, [WALLET], 'UTC')
+  await jobs.idle()
+  assert.equal((await jobs.get(started.id))!.story?.partialTries, undefined)
+  // Openings 2 to 4 make the story again, each pays the failing chart (one call, five tries).
+  for (let tries = 1; tries <= MAX_PARTIAL_TRIES; tries++) {
+    const before = fake.state.requests
+    const again = await jobs.start(WALLET, [WALLET], 'UTC')
+    assert.equal(again.status, 'queued')
+    await jobs.idle()
+    const job = (await jobs.get(started.id))!
+    assert.equal(job.status, 'ready')
+    assert.equal(job.story?.partial, true)
+    assert.equal(job.story?.partialTries, tries)
+    assert.equal(fake.state.requests - before, 5)
+  }
+  // The next opening gives the story as it is: no wait, no call.
+  const before = fake.state.requests
+  const last = await jobs.start(WALLET, [WALLET], 'UTC')
+  assert.equal(last.status, 'ready')
+  assert.equal(last.story?.partialTries, MAX_PARTIAL_TRIES)
+  await jobs.idle()
+  assert.equal(fake.state.requests, before)
+})
+
+test('a new try that fails outright counts as a try too', async () => {
+  const tokens = ['jup', 'wif', 'pengu']
+  const trades = Array.from({ length: 12 }, (_, i) => ({ wallet: WALLET, time: jan(1 + (i % 6)) + i, tx: `tx${i}`, from: 'usdc', to: tokens[i % 3] }))
+  const fake = fakeCoingecko(trades, { chartFailures: 5 })
+  const { jobs, store, cache } = setup(fake, { infos: true })
+  const started = await jobs.start(WALLET, [WALLET], 'UTC')
+  await jobs.idle()
+  // The kept wallet is gone and Coingecko is busy: the new try cannot read the wallet and fails.
+  await cache.setMany([[`wallet:2026:${WALLET}`, null]], HOURS_24)
+  fake.state.down = true
+  await jobs.start(WALLET, [WALLET], 'UTC')
+  await jobs.idle()
+  const job = (await store.get(started.id))!
+  assert.equal(job.status, 'ready')
+  assert.equal(job.story?.partial, true)
+  assert.equal(job.story?.partialTries, 1)
+})
+
+test('two openings at once reopen a partial story once', async () => {
+  const tokens = ['jup', 'wif', 'pengu']
+  const trades = Array.from({ length: 12 }, (_, i) => ({ wallet: WALLET, time: jan(1 + (i % 6)) + i, tx: `tx${i}`, from: 'usdc', to: tokens[i % 3] }))
+  const fake = fakeCoingecko(trades, { chartFailures: 5 })
+  const { jobs } = setup(fake, { infos: true })
+  const started = await jobs.start(WALLET, [WALLET], 'UTC')
+  await jobs.idle()
+  const before = fake.state.requests
+  const [a, b] = await Promise.all([jobs.start(WALLET, [WALLET], 'UTC'), jobs.start(WALLET, [WALLET], 'UTC')])
+  assert.deepEqual([a.id, b.id], [started.id, started.id])
+  await jobs.idle()
+  assert.equal(fake.state.requests - before, 1)
+  assert.equal((await jobs.get(started.id))!.story?.partial, undefined)
+})
+
+test('a part left out at the ceiling of calls is on purpose: the story is whole, not partial', async () => {
+  const tokens = ['jup', 'wif', 'pengu']
+  const trades = Array.from({ length: 12 }, (_, i) => ({ wallet: WALLET, time: jan(1 + (i % 6)) + i, tx: `tx${i}`, from: 'usdc', to: tokens[i % 3] }))
+  const fake = fakeCoingecko(trades)
+  const { jobs, store, lines } = setup(fake, { infos: true })
+  // Room for the wallet and its token facts, none for the token infos and the price chart.
+  const room = yearWindows(2026, NOW).length + TOKEN_CALLS
+  const key = `${WALLET}|UTC`
+  await store.create({ id: 'tight', owner: WALLET, key, wallets: [WALLET], timeZone: 'UTC', status: 'queued', createdAt: NOW, touchedAt: 0, claims: 0, done: 0, calls: JOB_MAX_CALLS - room, rows: 0 })
+  await jobs.get('tight')
+  await jobs.idle()
+  const job = (await store.get('tight'))!
+  assert.equal(job.status, 'ready')
+  assert.equal(job.story?.partial, undefined)
+  assert.equal(job.story?.dna, null)
+  assert.ok(lines.some((line) => line.includes('left out at the ceiling of calls')))
+  assert.equal(lines.some((line) => line.includes('not loaded')), false)
+  // It is given as it is: no new call.
+  const before = fake.state.requests
+  const again = await jobs.start(WALLET, [WALLET], 'UTC')
+  assert.equal(again.id, 'tight')
+  await jobs.idle()
+  assert.equal(fake.state.requests, before)
 })
 
 // The stops for Coingecko credits (build notes section 20).

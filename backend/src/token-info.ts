@@ -94,12 +94,16 @@ export class TokenInfos {
     return new Map([...kept].map(([id, value]) => [id, value.at]))
   }
 
-  // A token Coingecko does not know answers 404: that is an empty answer, not a failure.
+  // A token or coin Coingecko does not know answers 404 (checked live, 13 Dec): that is an empty
+  // answer, not a failure, and it is kept like any answer. Every other error is thrown and nothing
+  // is kept, also a 400: it says our request was wrong (a parameter Coingecko no longer takes),
+  // and kept as empty it would stand for every token to the end of the year. The story that asked
+  // is then partial and asks again next time (recap-jobs.ts).
   private async ask(path: string, counter?: CallCounter): Promise<any> {
     try {
       return await this.coingecko.get(path, counter)
     } catch (error) {
-      if (error instanceof CoingeckoError && (error.status === 404 || error.status === 400)) return null
+      if (error instanceof CoingeckoError && error.status === 404) return null
       throw error
     }
   }

@@ -6,7 +6,7 @@
 // function runs out of time, the next poll from the phone carries on where it stopped.
 
 import { createHmac, randomBytes } from 'node:crypto'
-import type { CallCounter, Coingecko } from './coingecko.ts'
+import { CallCapError, type CallCounter, type Coingecko } from './coingecko.ts'
 import { toDecisions, type Decision } from './decisions.ts'
 import type { Job, JobStore, Refusal } from './job-store.ts'
 import type { Market, Moods } from './market.ts'
@@ -58,6 +58,9 @@ export class RecapRefused extends Error {
     this.reason = reason
   }
 }
+// A partial story (Story.partial) is made again at most this many times. When Coingecko keeps
+// failing for one coin, the recap is then shown as it is, and opening it costs no call and no wait.
+export const MAX_PARTIAL_TRIES = 3
 // A running job that nobody touched for this long has lost its worker.
 const STALE_MS = 30_000
 const TOUCH_EVERY_MS = 10_000
@@ -122,6 +125,10 @@ export class RecapJobs {
   async start(owner: string, wallets: string[], timeZone: string): Promise<Job> {
     const key = `${[...wallets].sort().join(',')}|${timeZone}`
     const known = await this.store.findFresh(owner, key, this.now() < yearEnd ? 0 : this.now() - JOB_TTL_MS)
+    // A story that missed a part because Coingecko failed is made again on the same job.
+    if (known?.status === 'ready' && known.story?.version === STORY_VERSION && known.story.partial && (known.story.partialTries ?? 0) < MAX_PARTIAL_TRIES) {
+      return this.reopen(known)
+    }
     // A recap stored by an older version of the story is computed again.
     if (known && (known.status !== 'ready' || known.story?.version === STORY_VERSION)) return this.wake(known)
     // A new job costs calls: the stops are asked first. The signed in wallet is not an added one.
@@ -179,6 +186,18 @@ export class RecapJobs {
     while (this.working.size > 0) await Promise.all(this.working)
   }
 
+  // The job is not a new recap: it keeps its id and its created time, so the stops for credits
+  // (admit, five new recaps a day) are not asked and it takes no place of the day. The wallets
+  // come from the cache, so only the calls that failed last time are paid again. If two requests
+  // come at once, one reopens the job and the other gets it as it then is.
+  private async reopen(job: Job): Promise<Job> {
+    if (await this.store.reopen(job.id)) {
+      this.spawn(job.id)
+      return { ...job, status: 'queued', done: 0, rows: 0, claims: 0, touchedAt: 0 }
+    }
+    return this.wake((await this.store.get(job.id)) ?? job)
+  }
+
   private wake(job: Job): Job {
     const unfinished = job.status === 'queued' || job.status === 'running'
     if (unfinished && job.touchedAt <= this.now() - STALE_MS) this.spawn(job.id)
@@ -199,8 +218,14 @@ export class RecapJobs {
     const started = this.now()
     const counter: CallCounter = { calls: 0, max: Math.max(0, JOB_MAX_CALLS - job.calls) }
     const spent = () => ({ calls: job.calls + counter.calls })
+    // A job that was reopened to finish its story (reopen) still has its old story. If the new try
+    // fails, that story is shown again as it was, and the next opening tries once more.
+    // Every new try counts, whether it ends partial again or fails, so a coin that always fails
+    // stops being asked for after MAX_PARTIAL_TRIES.
+    const tries = job.story ? (job.story.partialTries ?? 0) + 1 : 0
+    const unfinished: Partial<Job> = job.story ? { status: 'ready', story: { ...job.story, partialTries: tries } } : { status: 'failed' }
     if (job.claims > MAX_CLAIMS) {
-      await this.finish(job, { status: 'failed' }, started, counter.calls, 0)
+      await this.finish(job, unfinished, started, counter.calls, 0)
       return
     }
     // Shows other requests that this worker is alive.
@@ -247,13 +272,14 @@ export class RecapJobs {
       const decisions = (await this.store.parts(id)).flatMap((part) => part.decisions).sort((a, b) => a.time - b.time)
       const summary = { trades: decisions.length, activeDays: countDays(decisions, job.timeZone) }
       const status = summary.trades < MIN_TRADES || summary.activeDays < MIN_ACTIVE_DAYS ? 'not_enough_data' : 'ready'
-      const story = status === 'ready' ? await this.story(decisions, job.timeZone, counter) : undefined
+      const made = status === 'ready' ? await this.story(decisions, job.timeZone, counter) : undefined
+      const story = made?.partial && tries > 0 ? { ...made, partialTries: tries } : made
       await this.finish(job, { status, summary, rows, story }, started, counter.calls, decisions.length)
     } catch (error) {
       // Reading the wallets and their tokens is the story itself: a recap that cannot finish it
       // within its ceiling fails, it is never told from a part of the year.
       this.log(`recap failed: ${error instanceof Error ? error.message : 'unknown error'}`)
-      await this.finish(job, { status: 'failed' }, started, counter.calls, 0)
+      await this.finish(job, unfinished, started, counter.calls, 0)
     } finally {
       clearInterval(touch)
     }
@@ -283,7 +309,8 @@ export class RecapJobs {
 
   // The token facts were fetched while the wallets were read, so they come from the cache here.
   private async story(decisions: Decision[], timeZone: string, counter: { calls: number }): Promise<Story> {
-    const [kinds, moods] = await Promise.all([this.tokens.kinds(counter), this.moods(counter)])
+    const gaps: Gaps = { failed: false }
+    const [kinds, moods] = await Promise.all([this.tokens.kinds(counter), this.moods(counter, gaps)])
     const traded = [...new Set(decisions.flatMap((decision) => [...decision.sold, ...decision.bought].map((leg) => leg.token)))]
     const facts = await this.tokens.facts(traded, counter)
     const base = {
@@ -294,8 +321,8 @@ export class RecapJobs {
       kindOf: kindFinder(facts, kinds),
       aliveOf: (token: string) => stillTrades(facts.get(token)),
     }
-    const [taste, firstPrices] = await Promise.all([this.taste(traded, base, facts, counter), this.firstPrices(traded, base, facts, counter)])
-    return buildStory({
+    const [taste, firstPrices] = await Promise.all([this.taste(traded, base, facts, counter, gaps), this.firstPrices(traded, base, facts, counter, gaps)])
+    const story = buildStory({
       ...base,
       moods,
       now: Math.floor(this.now() / 1000),
@@ -310,6 +337,21 @@ export class RecapJobs {
       nameOf: (token) => facts.get(token)?.name ?? null,
       ...taste,
     })
+    // A part that failed makes the story partial: it is made again when the recap is next opened.
+    return gaps.failed ? { ...story, partial: true } : story
+  }
+
+  // Notes why a part of the story is missing. A part left out at the recap's ceiling of calls is
+  // left out on purpose (build notes section 20); any other error is a failure of Coingecko or of
+  // the cache, and the part is asked for again next time. "No data" (a token Coingecko does not
+  // know answers 404) is not an error: it never comes here.
+  private missed(gaps: Gaps, error: unknown, what: string) {
+    if (error instanceof CallCapError) {
+      this.log(`${what} were left out at the ceiling of calls`)
+      return
+    }
+    gaps.failed = true
+    this.log(`${what} were not loaded`)
   }
 
   // The slow part: categories of every traded token for the DNA, and the holders of the tokens
@@ -319,6 +361,7 @@ export class RecapJobs {
     base: Parameters<typeof firstBuys>[0],
     facts: Awaited<ReturnType<Tokens['facts']>>,
     counter: { calls: number },
+    gaps: Gaps,
   ): Promise<{ groupOf?: (token: string) => DnaResult; holdersOf?: (token: string) => { today: number | null; chart: HolderPoint[] } }> {
     if (!this.infos) return {}
     try {
@@ -337,37 +380,40 @@ export class RecapJobs {
         groupOf: (token) => groups.get(token) ?? 'other',
         holdersOf: (token) => ({ today: infos.get(token)?.holders ?? null, chart: charts.get(token) ?? [] }),
       }
-    } catch {
-      this.log('token categories and holders were not loaded')
+    } catch (error) {
+      this.missed(gaps, error, 'token categories and holders')
       return {}
     }
   }
 
   // When each traded listed coin was first priced, for crypto age. One call per coin, kept for
-  // all users. Without it the age comes from the top pool alone, as before.
+  // all users. Without it the age comes from the top pool alone, so a failure here makes the
+  // story partial: a top pool is often years younger than the token ($PENGU).
   private async firstPrices(
     traded: string[],
     base: Parameters<typeof firstBuys>[0],
     facts: Awaited<ReturnType<Tokens['facts']>>,
     counter: { calls: number },
+    gaps: Gaps,
   ): Promise<Map<string, number | null>> {
     if (!this.infos) return new Map()
     try {
       const coinIds = traded.filter((token) => base.kindOf(token) === 'token').map((token) => facts.get(token)?.coinId).filter((id): id is string => !!id)
       return await this.infos.firstPrices(coinIds, counter)
-    } catch {
-      this.log('first prices were not loaded')
+    } catch (error) {
+      this.missed(gaps, error, 'first prices')
       return new Map()
     }
   }
 
-  // A recap is still a recap when the market mood cannot be loaded: its place stays empty.
-  private async moods(counter: { calls: number }): Promise<Moods> {
+  // A recap is still a recap when the market mood cannot be loaded: its place stays empty until
+  // the story is made again (Story.partial).
+  private async moods(counter: { calls: number }, gaps: Gaps): Promise<Moods> {
     if (!this.market) return {}
     try {
       return await this.market.moods(RECAP_YEAR, counter)
-    } catch {
-      this.log('market mood was not loaded')
+    } catch (error) {
+      this.missed(gaps, error, 'market moods')
       return {}
     }
   }
@@ -378,15 +424,23 @@ export class RecapJobs {
     await this.store.dropParts(job.id)
     const failed = patch.status === 'failed'
     const bot = patch.status === 'bot'
+    // A reopened job (it has its old story) was counted as a recap the first time.
+    const again = job.story !== undefined
     // Log lines carry counts only, never an address.
     try {
-      const month = await this.store.addUsage({ recaps: failed ? 0 : 1, botHits: bot ? 1 : 0, calls, ms })
+      const month = await this.store.addUsage({ recaps: failed || again ? 0 : 1, botHits: bot ? 1 : 0, calls, ms })
       if (bot) this.log(`bot cap hit: ${month.botHits} of ${month.recaps} recaps this month`)
     } catch {
       this.log('usage was not saved')
     }
-    this.log(`recap ${patch.status}: wallets=${job.wallets.length} calls=${job.calls + calls} rows=${patch.rows ?? job.rows} decisions=${decisions} ms=${ms}`)
+    const partial = patch.story?.partial ? ' partial' : ''
+    this.log(`recap ${patch.status}${partial}${again ? ' again' : ''}: wallets=${job.wallets.length} calls=${job.calls + calls} rows=${patch.rows ?? job.rows} decisions=${decisions} ms=${ms}`)
   }
+}
+
+// Whether a part of the story failed to load (Story.partial).
+interface Gaps {
+  failed: boolean
 }
 
 // Days with at least one decision, counted in the phone's time zone.

@@ -145,6 +145,20 @@ class SupabaseJobStore implements JobStore {
     await ask('job update', this.db.from('jobs').update({ touched_at: new Date().toISOString(), ...toRow(patch) }).eq('id', id))
   }
 
+  // The status check is part of the update, so the database lets only one request reopen a job.
+  async reopen(id: string) {
+    const rows = await ask<Row[] | null>(
+      'job reopen',
+      this.db
+        .from('jobs')
+        .update(toRow({ status: 'queued', done: 0, rows: 0, claims: 0, touchedAt: 0 }))
+        .eq('id', id)
+        .eq('status', 'ready')
+        .select('id'),
+    )
+    return (rows?.length ?? 0) > 0
+  }
+
   // A count only: no row of another job is read.
   async ahead(job: Job, aliveSince: number) {
     const { count, error } = await this.db
