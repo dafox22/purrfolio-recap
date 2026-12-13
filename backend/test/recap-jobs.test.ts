@@ -150,7 +150,7 @@ function row(trade: FakeTrade, index: number) {
 
 const jan = (day: number, hour = 12) => Date.UTC(2026, 0, day, hour) / 1000
 
-function setup(fake: ReturnType<typeof fakeCoingecko>, options: { workBudgetMs?: number; clock?: () => number; mood?: boolean; infos?: boolean } = {}) {
+function setup(fake: ReturnType<typeof fakeCoingecko>, options: { workBudgetMs?: number; clock?: () => number; mood?: boolean; infos?: boolean; keepBotVerdicts?: boolean } = {}) {
   const clock = options.clock ?? (() => NOW)
   const lines: string[] = []
   const store = new MemoryJobStore(clock)
@@ -158,7 +158,7 @@ function setup(fake: ReturnType<typeof fakeCoingecko>, options: { workBudgetMs?:
   const tokens = new Tokens({ coingecko: fake.coingecko, store: cache })
   const market = options.mood ? new Market({ coingecko: fake.coingecko, store: cache, now: clock }) : undefined
   const infos = options.infos ? new TokenInfos({ coingecko: fake.coingecko, store: cache, year: 2026, now: clock }) : undefined
-  const jobs = new RecapJobs({ coingecko: fake.coingecko, tokens, market, infos, cache, store, now: clock, log: (line) => lines.push(line), workBudgetMs: options.workBudgetMs })
+  const jobs = new RecapJobs({ coingecko: fake.coingecko, tokens, market, infos, cache, store, now: clock, log: (line) => lines.push(line), workBudgetMs: options.workBudgetMs, keepBotVerdicts: options.keepBotVerdicts })
   return { jobs, store, lines, cache }
 }
 
@@ -248,6 +248,59 @@ test('a wallet that fills 40 pages in one window gets the bot answer', async () 
   assert.ok(lines.includes('bot cap hit: 1 of 1 recaps this month'))
   assert.ok(state.requests >= MAX_PAGES_PER_WINDOW)
   assert.ok(lines.every((line) => !line.includes(WALLET)), 'no address in the logs')
+})
+
+// The bot verdict kept to the end of the year (audit M1): off unless switched on.
+async function botTwice(keepBotVerdicts: boolean | undefined, cacheFails: { read?: boolean; write?: boolean } = {}) {
+  const fake = fakeCoingecko([], { endless: true })
+  const { jobs, cache, lines } = setup(fake, { keepBotVerdicts })
+  const first = await jobs.start(WALLET, [WALLET], 'UTC')
+  await jobs.idle()
+  const before = fake.state.requests
+  if (cacheFails.read) cache.getMany = async () => Promise.reject(new Error('db down'))
+  if (cacheFails.write) cache.setMany = async () => Promise.reject(new Error('db down'))
+  const second = await jobs.start(WALLET, [WALLET], 'Europe/Prague')
+  await jobs.idle()
+  return { first: (await jobs.get(first.id))!, second: (await jobs.get(second.id))!, again: fake.state.requests - before, cache, lines }
+}
+
+test('off by default: a bot wallet is read again in the next recap, and no verdict is kept', async () => {
+  const { first, second, again, cache } = await botTwice(undefined)
+  assert.equal(first.status, 'bot')
+  assert.equal(second.status, 'bot')
+  assert.ok(again >= MAX_PAGES_PER_WINDOW)
+  assert.equal((await cache.getMany([`bot:2026:${WALLET}`])).size, 0)
+  assert.equal((await botTwice(false)).again >= MAX_PAGES_PER_WINDOW, true)
+})
+
+test('switched on: a bot wallet is kept as a bot to the end of the year and costs no call again', async () => {
+  const { first, second, again, cache, lines } = await botTwice(true)
+  assert.equal(first.status, 'bot')
+  assert.equal(second.status, 'bot')
+  assert.equal(second.botWallet, WALLET)
+  assert.equal(second.calls, 0)
+  assert.equal(again, 0)
+  assert.equal((await cache.getMany([`bot:2026:${WALLET}`])).get(`bot:2026:${WALLET}`), true)
+  assert.ok(lines.every((line) => !line.includes(WALLET)), 'no address in the logs')
+})
+
+test('switched on, with the cache down: the wallet is read again and the recap still ends as bot', async () => {
+  const read = await botTwice(true, { read: true })
+  assert.equal(read.second.status, 'bot')
+  assert.ok(read.again >= MAX_PAGES_PER_WINDOW)
+  assert.ok(read.lines.includes('a kept wallet was not read'))
+  const write = await botTwice(true, { write: true })
+  assert.equal(write.second.status, 'bot')
+  assert.equal(write.again, 0)
+})
+
+test('switched on: a wallet that is no bot is not marked', async () => {
+  const fake = fakeCoingecko(Array.from({ length: 12 }, (_, i) => ({ wallet: WALLET, time: jan(1 + (i % 6)), tx: `ok${i}` })))
+  const { jobs, cache } = setup(fake, { keepBotVerdicts: true })
+  const started = await jobs.start(WALLET, [WALLET], 'UTC')
+  await jobs.idle()
+  assert.equal((await jobs.get(started.id))!.status, 'ready')
+  assert.equal((await cache.getMany([`bot:2026:${WALLET}`])).size, 0)
 })
 
 test('a wallet with more than 25,000 rows in the year gets the bot answer too', async () => {

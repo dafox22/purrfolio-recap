@@ -14,7 +14,7 @@ import { classifyToken, type DnaResult } from './dna.ts'
 import { buildStory, firstBuys, STORY_VERSION, type Story } from './story.ts'
 import { MIN_HOLDERS_TODAY } from './story-early.ts'
 import type { HolderPoint, TokenInfos } from './token-info.ts'
-import { getOne, keepToYearEnd, type Store } from './store.ts'
+import { keepToYearEnd, type Store } from './store.ts'
 import { kindFinder, stillTrades, type Tokens } from './tokens.ts'
 import { BotCapError, fetchWalletYear } from './trades.ts'
 
@@ -32,6 +32,10 @@ export const MIN_ACTIVE_DAYS = 5
 const JOB_TTL_MS = 12 * 60 * 60 * 1000
 const yearEnd = Date.UTC(RECAP_YEAR + 1, 0, 1)
 const walletKey = (wallet: string) => `wallet:${RECAP_YEAR}:${wallet}`
+// A wallet that broke a bot rule, kept to the end of the year so it is not read again (audit M1).
+// Off unless keepBotVerdicts is set: it keeps a new fact about a wallet, which the privacy page
+// has to name first (Foxy, 13 Dec: on only once the new privacy page is out).
+const botKey = (wallet: string) => `bot:${RECAP_YEAR}:${wallet}`
 
 // A wallet's year as it is kept: the rows read and the decisions made of them.
 interface WalletYear {
@@ -123,6 +127,8 @@ export interface RecapJobsOptions {
   // Hands background work to the host, so it may go on after the answer is sent.
   background?: (work: Promise<void>) => void
   workBudgetMs?: number
+  // Keep "this wallet is a bot" to the end of the year (env KEEP_BOT_VERDICTS=1). Off by default.
+  keepBotVerdicts?: boolean
 }
 
 export class RecapJobs {
@@ -134,6 +140,7 @@ export class RecapJobs {
   private cache: Store | undefined
   private now: () => number
   private log: (line: string) => void
+  private keepBotVerdicts: boolean
   // The place in line of jobs asked for in the last AHEAD_KEEP_MS (see ahead()).
   private aheadKept = new Map<string, { at: number; value: number }>()
   // The go of drain() that is running in this process, if any.
@@ -155,6 +162,7 @@ export class RecapJobs {
     this.background = options.background ?? (() => {})
     this.workBudgetMs = options.workBudgetMs ?? WORK_BUDGET_MS
     this.markSecret = options.markSecret ?? 'local'
+    this.keepBotVerdicts = options.keepBotVerdicts ?? false
   }
 
   // The same wallet set gets the same job to the end of the recap year, so opening the recap
@@ -406,6 +414,7 @@ export class RecapJobs {
         let walletRows = 0
         try {
           const kept = await this.keptWallet(wallet)
+          if (kept === 'bot') throw new BotCapError()
           if (kept) {
             decisions = kept.decisions
             walletRows = kept.rows
@@ -421,6 +430,7 @@ export class RecapJobs {
           }
         } catch (error) {
           if (!(error instanceof BotCapError)) throw error
+          await this.keepBot(wallet)
           await this.finish(job, { status: 'bot', botWallet: wallet }, started, counter.calls, 0)
           return
         }
@@ -444,15 +454,29 @@ export class RecapJobs {
     }
   }
 
-  // A wallet that was read this year already. A cache that cannot be read is a wallet not read.
-  private async keptWallet(wallet: string): Promise<WalletYear | null> {
+  // A wallet that was read this year already, or 'bot' when it broke a bot rule this year (only
+  // with keepBotVerdicts). A cache that cannot be read is a wallet not read.
+  private async keptWallet(wallet: string): Promise<WalletYear | 'bot' | null> {
     if (!this.cache) return null
     try {
-      const kept = await getOne<WalletYear>(this.cache, walletKey(wallet))
+      const keys = this.keepBotVerdicts ? [walletKey(wallet), botKey(wallet)] : [walletKey(wallet)]
+      const found = await this.cache.getMany<unknown>(keys)
+      if (this.keepBotVerdicts && found.get(botKey(wallet)) === true) return 'bot'
+      const kept = found.get(walletKey(wallet)) as WalletYear | undefined
       return kept && Array.isArray(kept.decisions) ? kept : null
     } catch {
       this.log('a kept wallet was not read')
       return null
+    }
+  }
+
+  // Only with keepBotVerdicts. A verdict that could not be kept is found again the next time.
+  private async keepBot(wallet: string) {
+    if (!this.cache || !this.keepBotVerdicts) return
+    try {
+      await this.cache.setMany([[botKey(wallet), true]], keepToYearEnd(this.now(), RECAP_YEAR, JOB_TTL_MS))
+    } catch {
+      this.log('a bot verdict was not kept')
     }
   }
 

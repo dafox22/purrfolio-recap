@@ -609,3 +609,7 @@ Checked: backend tests 119 pass (4 new: the recap to the end of the year, a wall
 
 Same as section 19, with the wallet name "Recap" (section 21) and the notes for a refused recap (section 20). Still no music. Signed with the same key.
 
+
+## 25. Bot verdict kept to the end of the year, switched off (Foxy, 13 Dec)
+
+A wallet that broke a bot rule (more than 40 pages in one window, or more than 25 000 rows in the year) can be kept as `bot:2026:<wallet>` in the shared cache to the end of the year, so the next recap with it costs no calls (audit M1). It is a new fact about a wallet, so it is **off** until the privacy page names it: `KEEP_BOT_VERDICTS=1` on the server switches it on, anything else leaves it off. Off, nothing is written and a bot wallet is read again as before. A cache that cannot be read or written only means the wallet is read again.

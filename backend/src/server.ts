@@ -55,6 +55,8 @@ const jobs = coingecko
       markSecret: secret,
       // On Vercel the function may go on with the job after the answer is sent.
       background: hosted ? (work) => waitUntil(work) : undefined,
+      // Off until the privacy page names it (Foxy, 13 Dec).
+      keepBotVerdicts: process.env.KEEP_BOT_VERDICTS === '1',
     })
   : undefined
 
