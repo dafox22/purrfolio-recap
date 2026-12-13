@@ -16,6 +16,7 @@ import { Market } from './market.ts'
 import { RECAP_YEAR, RecapJobs } from './recap-jobs.ts'
 import { createApp } from './routes.ts'
 import { MemoryPromiseStore, Seals } from './seal.ts'
+import { holdsGenesisToken } from './seeker.ts'
 import { FeePayer, SolanaRpc } from './solana.ts'
 import { MemoryStore } from './store.ts'
 import { connectSupabase } from './supabase.ts'
@@ -80,8 +81,13 @@ if (feePayerKey) {
 
 // Vercel looks for the file that imports hono and exports the app: this one.
 const app = new Hono()
+// The Seeker Genesis Token check (src/seeker.ts) on the same node as the seal. Short timeout: a
+// slow node must not hold up a sign in or a recap; it then counts as no token this time.
+const seekerRpc = new SolanaRpc({ url: process.env.SOLANA_MAINNET_RPC_URL || 'https://api.mainnet-beta.solana.com', timeoutMs: 3_000 })
+const seeker = (address: string) => holdsGenesisToken(seekerRpc, address)
 const routes = createApp({
-  auth: new Auth({ domain, secret, store }),
+  auth: new Auth({ domain, secret, store, seeker }),
+  seeker,
   jobs,
   market,
   seals,

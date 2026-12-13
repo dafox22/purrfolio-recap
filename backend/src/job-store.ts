@@ -77,6 +77,7 @@ const nextDay = (day: string) => utcDay(Date.parse(`${day}T00:00:00Z`) + 24 * 60
 export interface JobStore {
   // Asked before a new job is made. `marks` stand for the wallets the owner added (never the
   // addresses themselves). When the answer is ok or wait, the marks are remembered for the owner.
+  // 'wallets' only when the request brings a new mark and the owner's marks would pass maxMarks.
   // A recap counts for the owner's day it runs on: today, or tomorrow when it waits.
   admit(owner: string, marks: string[], limits: AdmitLimits): Promise<Admission | Refusal>
   create(job: Job): Promise<void>
@@ -155,7 +156,9 @@ export class MemoryJobStore implements JobStore {
     for (const job of this.jobs.values()) if (job.owner === owner && (job.runDay ?? utcDay(job.createdAt)) === runDay && (job.status !== 'failed' || job.calls >= 200)) dayJobs++
     if (dayJobs >= limits.maxDayJobs) return 'daily' as const
     const known = this.marksOf.get(owner) ?? new Set<string>()
-    if (new Set([...known, ...marks]).size > limits.maxMarks) return 'wallets' as const
+    // Only a new mark past the number is refused: the wallets added before keep working.
+    const after = new Set([...known, ...marks]).size
+    if (after > limits.maxMarks && after > known.size) return 'wallets' as const
     for (const mark of marks) known.add(mark)
     this.marksOf.set(owner, known)
     return runDay === this.day() ? ('ok' as const) : ('wait' as const)

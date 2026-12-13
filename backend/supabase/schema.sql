@@ -200,6 +200,7 @@ declare
   calls_today bigint;
   run_on date := current_date;
   jobs_that_day int;
+  marks_before int;
   marks_after int;
 begin
   -- One request of an owner at a time, so two at once cannot both take the last place.
@@ -220,12 +221,15 @@ begin
   if jobs_that_day >= max_day_jobs then
     return 'daily';
   end if;
+  select count(*) into marks_before from public.owner_marks m where m.owner = who;
   select count(*) into marks_after from (
     select m.mark from public.owner_marks m where m.owner = who
     union
     select x.mark from unnest(marks) as x(mark)
   ) every_mark;
-  if marks_after > max_marks then
+  -- Only a new mark past the number is refused: the wallets added before keep working (a wallet
+  -- without a Seeker Genesis Token may add one, but one that added three before 13 Dec keeps them).
+  if marks_after > max_marks and marks_after > marks_before then
     return 'wallets';
   end if;
   insert into public.owner_marks (owner, mark)

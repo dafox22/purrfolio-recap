@@ -146,8 +146,8 @@ interface RpcOptions {
   timeoutMs?: number
 }
 
-// The three questions the seal asks a Solana RPC node. Coingecko stays the only source of market
-// data; this node is used for nothing but the seal.
+// The questions the backend asks a Solana RPC node: three for the seal, two for the Seeker
+// Genesis Token at sign in (src/seeker.ts). Coingecko stays the only source of market data.
 export class SolanaRpc {
   private url: string
   private fetchFn: typeof fetch
@@ -190,6 +190,25 @@ export class SolanaRpc {
     const result = await this.call<{ value: number }>('getBalance', [address, { commitment: 'confirmed' }])
     if (!Number.isSafeInteger(result.value)) throw new Error('solana rpc: getBalance gave no balance')
     return result.value
+  }
+
+  // The token accounts of a wallet under one token program, parsed by the node.
+  async tokenAccountsByOwner(owner: string, programId: string): Promise<unknown[]> {
+    const result = await this.call<{ value: unknown[] }>('getTokenAccountsByOwner', [owner, { programId }, { commitment: 'confirmed', encoding: 'jsonParsed' }])
+    if (!Array.isArray(result.value)) throw new Error('solana rpc: getTokenAccountsByOwner gave no list')
+    return result.value
+  }
+
+  // Accounts by address, at most 100: their owner program and their bytes. Null where none is.
+  async accountsBase64(addresses: string[]): Promise<({ owner: string; data: Uint8Array } | null)[]> {
+    const result = await this.call<{ value: unknown[] }>('getMultipleAccounts', [addresses, { commitment: 'confirmed', encoding: 'base64' }])
+    if (!Array.isArray(result.value) || result.value.length !== addresses.length) throw new Error('solana rpc: getMultipleAccounts gave no list')
+    return result.value.map((item) => {
+      if (item === null) return null
+      const account = item as { owner?: unknown; data?: unknown }
+      if (typeof account.owner !== 'string' || !Array.isArray(account.data) || typeof account.data[0] !== 'string') throw new Error('solana rpc: an account came in an unknown shape')
+      return { owner: account.owner, data: Buffer.from(account.data[0], 'base64') }
+    })
   }
 
   // landed: the cluster confirmed the transaction and it ran without an error.

@@ -56,7 +56,10 @@ export const OWNER_MAX_DAY_JOBS = 5
 // One signed in wallet: Coingecko calls per UTC day over all its recaps, the remakes of a partial
 // story included (Foxy, 13 Dec). Past it a new recap is refused as 'daily'; stored ones show.
 export const OWNER_MAX_DAY_CALLS = 1_000
+// Different wallets one signed in wallet may add: ten with a Seeker Genesis Token, one without
+// (Foxy, 13 Dec). Marks it added before keep working; only a new one past the number is refused.
 export const OWNER_MAX_ADDED_WALLETS = 10
+export const OWNER_MAX_ADDED_WALLETS_NO_SEEKER = 1
 
 // A new recap that was not started. The reason goes to the phone, which has a line for each.
 export class RecapRefused extends Error {
@@ -157,7 +160,7 @@ export class RecapJobs {
   // The same wallet set gets the same job to the end of the recap year, so opening the recap
   // again costs no calls. (The database keeps the newest finished recap of a set that long; the
   // other jobs go after two days and are then made again from the kept wallets.)
-  async start(owner: string, wallets: string[], timeZone: string): Promise<Job> {
+  async start(owner: string, wallets: string[], timeZone: string, limits: { addedWallets?: number } = {}): Promise<Job> {
     const key = `${[...wallets].sort().join(',')}|${timeZone}`
     const known = await this.store.findFresh(owner, key, this.now() < yearEnd ? 0 : this.now() - JOB_TTL_MS)
     // A story that missed a part because Coingecko failed is made again on the same job.
@@ -176,7 +179,7 @@ export class RecapJobs {
     }
     const marks = wallets.filter((wallet) => wallet !== owner).map((wallet) => createHmac('sha256', this.markSecret).update(wallet).digest('hex').slice(0, 32))
     const answer = await this.store.admit(owner, marks, {
-      maxMarks: OWNER_MAX_ADDED_WALLETS,
+      maxMarks: limits.addedWallets ?? OWNER_MAX_ADDED_WALLETS,
       maxDayJobs: OWNER_MAX_DAY_JOBS,
       maxDayCalls: DAY_MAX_CALLS,
       maxMonthCalls: MONTH_MAX_CALLS,

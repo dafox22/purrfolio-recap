@@ -23,6 +23,13 @@ export interface SignInFields {
 
 export type VerifyResult = { ok: true; address: string; token: string; expiresAt: number } | { ok: false; reason: string }
 
+// A session: the signed in wallet, and whether it held a Seeker Genesis Token at sign in. null:
+// not known (a token from before 13 Dec, or the RPC node did not answer at sign in).
+export interface Session {
+  address: string
+  seeker: boolean | null
+}
+
 export function parseSignInMessage(text: string): SignInFields | null {
   const lines = text.split('\n')
   const header = /^(.+) wants you to sign in with your Solana account:$/.exec(lines[0] ?? '')
@@ -60,12 +67,16 @@ export class Auth {
   private secret: Buffer
   private domain: string
   private now: () => number
+  private seeker?: (address: string) => Promise<boolean>
 
-  constructor(options: { domain: string; secret: string; store?: Store; now?: () => number }) {
+  // seeker: asks whether a wallet holds a Seeker Genesis Token (src/seeker.ts). Without it the
+  // session says nothing about it.
+  constructor(options: { domain: string; secret: string; store?: Store; now?: () => number; seeker?: (address: string) => Promise<boolean> }) {
     this.store = options.store ?? new MemoryStore(options.now)
     this.domain = options.domain
     this.secret = Buffer.from(options.secret)
     this.now = options.now ?? Date.now
+    this.seeker = options.seeker
   }
 
   // The values the app passes to the wallet's sign in call.
@@ -94,23 +105,43 @@ export class Auth {
     // A nonce works once: taking it removes it.
     if (!(await this.store.take(`nonce:${fields.nonce}`))) return { ok: false, reason: 'nonce unknown or expired' }
     const expiresAt = this.now() + SESSION_TTL_MS
-    return { ok: true, address: input.address, token: this.sign(input.address, expiresAt), expiresAt }
+    // The Seeker Genesis Token. A node that fails or is slow never stops the sign in: the token
+    // then says nothing, and the recap asks again (routes.ts).
+    let seeker: boolean | null = null
+    if (this.seeker) {
+      try {
+        seeker = await this.seeker(input.address)
+      } catch {
+        console.log('seeker genesis token not checked: rpc failed')
+      }
+    }
+    return { ok: true, address: input.address, token: this.sign(input.address, expiresAt, seeker), expiresAt }
   }
 
   // Returns the signed in wallet address, or null when the token is missing, forged or expired.
   readSession(token: string | undefined | null): string | null {
+    return this.readSessionInfo(token)?.address ?? null
+  }
+
+  // Tokens: address.expires.mac (before 13 Dec, or the Seeker Genesis Token not known), or
+  // address.expires.seeker.mac with seeker 1 or 0. The mac covers everything before it.
+  readSessionInfo(token: string | undefined | null): Session | null {
     if (!token) return null
-    const [address, expiresText, mac] = token.split('.')
-    if (!address || !expiresText || !mac) return null
-    const expected = this.mac(`${address}.${expiresText}`)
+    const parts = token.split('.')
+    if (parts.length !== 3 && parts.length !== 4) return null
+    const mac = parts.at(-1)!
+    const [address, expiresText] = parts
+    const flag = parts.length === 4 ? parts[2] : null
+    if (!address || !expiresText || !mac || (flag !== null && flag !== '0' && flag !== '1')) return null
+    const expected = this.mac(parts.slice(0, -1).join('.'))
     const given = Buffer.from(mac, 'base64url')
     if (given.length !== expected.length || !timingSafeEqual(given, expected)) return null
     if (Number(expiresText) < this.now()) return null
-    return address
+    return { address, seeker: flag === null ? null : flag === '1' }
   }
 
-  private sign(address: string, expiresAt: number): string {
-    const body = `${address}.${expiresAt}`
+  private sign(address: string, expiresAt: number, seeker: boolean | null = null): string {
+    const body = seeker === null ? `${address}.${expiresAt}` : `${address}.${expiresAt}.${seeker ? 1 : 0}`
     return `${body}.${this.mac(body).toString('base64url')}`
   }
 

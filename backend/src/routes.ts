@@ -6,7 +6,7 @@ import { Hono, type Context } from 'hono'
 import type { Auth } from './auth.ts'
 import { isSolanaAddress } from './base58.ts'
 import type { Market } from './market.ts'
-import { canonicalTimeZone, nextPollMs, RECAP_YEAR, RecapRefused, type Job, type RecapJobs } from './recap-jobs.ts'
+import { canonicalTimeZone, nextPollMs, OWNER_MAX_ADDED_WALLETS, OWNER_MAX_ADDED_WALLETS_NO_SEEKER, RECAP_YEAR, RecapRefused, type Job, type RecapJobs } from './recap-jobs.ts'
 import type { Seals } from './seal.ts'
 
 export const MAX_WALLETS = 10
@@ -59,6 +59,10 @@ export interface AppOptions {
   cronSecret?: string
   // How /cron/drain asks for its next go. For tests.
   fetchFn?: typeof fetch
+  // Whether a wallet holds a Seeker Genesis Token (src/seeker.ts), for a session that does not
+  // say (a token from before 13 Dec, or the node failed at sign in). The answer is not kept.
+  // Without it (tests) every wallet may add ten.
+  seeker?: (address: string) => Promise<boolean>
 }
 
 export function createApp(options: AppOptions) {
@@ -67,6 +71,15 @@ export function createApp(options: AppOptions) {
   const app = new Hono()
   const session = (c: Context) => auth.readSession(c.req.header('authorization')?.replace(/^Bearer /, ''))
   const json = async (c: Context) => (await c.req.json().catch(() => null)) as Record<string, unknown> | null
+  // How many different wallets this signed in wallet may add: ten with a Seeker Genesis Token,
+  // one without. A session that does not say is asked now; a node that fails counts as no token
+  // this time and is asked again the next time.
+  const addedWallets = async (c: Context, signedIn: string) => {
+    if (!options.seeker) return OWNER_MAX_ADDED_WALLETS
+    let seeker = auth.readSessionInfo(c.req.header('authorization')?.replace(/^Bearer /, ''))?.seeker ?? null
+    if (seeker === null) seeker = await options.seeker(signedIn).catch(() => false)
+    return seeker ? OWNER_MAX_ADDED_WALLETS : OWNER_MAX_ADDED_WALLETS_NO_SEEKER
+  }
 
   app.get('/health', (c) => c.json({ ok: true }))
 
@@ -107,7 +120,7 @@ export function createApp(options: AppOptions) {
     if (!check.ok) return c.json({ error: check.error }, check.status)
     const timeZone = canonicalTimeZone(body?.timeZone) ?? 'UTC'
     try {
-      const job = await jobs.start(signedIn, check.wallets, timeZone)
+      const job = await jobs.start(signedIn, check.wallets, timeZone, { addedWallets: await addedWallets(c, signedIn) })
       // The day's calls are used up: the recap waits for 00:00 UTC. Apps up to v3 know only the
       // refusal and show their "come back tomorrow" line for "busy"; apps from v4 read the job.
       if (job.status === 'waiting') return c.json({ error: 'no new recap right now', reason: 'busy', ...publicJob(job, null, await jobs.waiting(job)) }, 429)

@@ -69,7 +69,7 @@ const WAITING = {
 const REFUSED: Record<RefusedReason, { title: string; text: string }> = {
   busy: { title: 'Mittens needs a nap.', text: 'Too many Recaps were opened today. Please come back tomorrow.' },
   daily: { title: 'That is enough for today.', text: 'This wallet made its Recaps for today. Please come back tomorrow.' },
-  wallets: { title: 'That is too many wallets.', text: 'One wallet can add ten different wallets in total. Remove the new ones and try again.' },
+  wallets: { title: 'That is too many wallets.', text: 'A wallet with a Seeker Genesis Token can add ten different wallets, any other wallet one. Remove the new ones and try again.' },
 }
 
 export default function Loading() {
