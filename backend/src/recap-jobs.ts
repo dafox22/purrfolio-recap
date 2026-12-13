@@ -71,6 +71,20 @@ const MAX_CLAIMS = 8
 // A waiting job counts as in line while somebody touched it in this time: its worker (every
 // 10 s) or the phone that asks for it. A job of an app that was closed drops out of the line.
 const IN_LINE_MS = 60_000
+// The place in line is counted in the job table. Every waiting phone asks every few seconds, so a
+// count is kept this long per job in this process: one count serves several asks.
+export const AHEAD_KEEP_MS = 5_000
+
+// How long a phone should wait before it asks for its job again, by its place in line. Far back in
+// line the place changes slowly, so asking less often loses nothing. Every step stays well under
+// IN_LINE_MS (a job is in line while it is asked for) and STALE_MS (a job whose worker stopped is
+// carried on by the next ask). Apps up to v3 ignore it and ask every 2 s.
+export function nextPollMs(ahead: number | null): number {
+  if (ahead === null || ahead < 10) return 2_000
+  if (ahead < 50) return 4_000
+  if (ahead < 200) return 7_000
+  return 10_000
+}
 
 export interface RecapJobsOptions {
   coingecko: Coingecko
@@ -100,6 +114,8 @@ export class RecapJobs {
   private cache: Store | undefined
   private now: () => number
   private log: (line: string) => void
+  // The place in line of jobs asked for in the last AHEAD_KEEP_MS (see ahead()).
+  private aheadKept = new Map<string, { at: number; value: number }>()
   private background: (work: Promise<void>) => void
   private workBudgetMs: number
   private markSecret: string
@@ -172,9 +188,21 @@ export class RecapJobs {
   // and share one Coingecko limit, so the older ones are served first in effect. Null for a
   // finished job, and when the count could not be read (the phone then shows no place).
   async ahead(job: Job): Promise<number | null> {
-    if (job.status !== 'queued' && job.status !== 'running') return null
+    if (job.status !== 'queued' && job.status !== 'running') {
+      this.aheadKept.delete(job.id)
+      return null
+    }
+    const now = this.now()
+    const kept = this.aheadKept.get(job.id)
+    if (kept && now - kept.at < AHEAD_KEEP_MS && now >= kept.at) return kept.value
     try {
-      return await this.store.ahead(job, this.now() - IN_LINE_MS)
+      const value = await this.store.ahead(job, now - IN_LINE_MS)
+      if (this.aheadKept.size >= 10_000) {
+        for (const [id, entry] of this.aheadKept) if (now - entry.at >= AHEAD_KEEP_MS) this.aheadKept.delete(id)
+        if (this.aheadKept.size >= 10_000) this.aheadKept.clear()
+      }
+      this.aheadKept.set(job.id, { at: now, value })
+      return value
     } catch {
       this.log('the place in line was not read')
       return null

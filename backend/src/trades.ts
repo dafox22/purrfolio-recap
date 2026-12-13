@@ -8,7 +8,7 @@
 //   (With a date like 2026-12-09, to=2026-12-09 is its first second, which reads as "exclusive".)
 // - a full page has 300 rows and meta.next_cursor, rows come newest first
 
-import type { CallCounter, Coingecko } from './coingecko.ts'
+import { CallCapError, type CallCounter, type Coingecko } from './coingecko.ts'
 
 export const PAGE_SIZE = 300
 // Bot rules. A wallet that breaks one of them trades like a bot and gets no recap.
@@ -63,28 +63,75 @@ export function yearWindows(year: number, nowMs: number): TimeWindow[] {
   return windows
 }
 
+// Shared by all windows of one wallet: its rows of the year, and its pages being asked for.
+// A page is not asked for while the pages already on their way could break the 25,000 row rule
+// alone: a bot is then caught by the page that breaks the rule, with no pages after it. Which
+// pages are read and the verdict stay the same, only their order changes near the rule.
+export class YearRows {
+  rows = 0
+  private asking = 0
+  private waiting: (() => void)[] = []
+
+  async ask<T>(page: () => Promise<T>): Promise<T> {
+    while (this.asking > 0 && this.rows + (this.asking + 1) * PAGE_SIZE > MAX_ROWS_PER_YEAR) {
+      await new Promise<void>((resolve) => this.waiting.push(resolve))
+    }
+    this.asking++
+    try {
+      return await page()
+    } finally {
+      this.asking--
+      for (const wake of this.waiting.splice(0)) wake()
+    }
+  }
+}
+
 export async function fetchWindow(
   coingecko: Coingecko,
   wallet: string,
   window: TimeWindow,
   counter?: CallCounter,
   stopped?: () => boolean,
-  // Shared by all windows of one wallet: counts its rows of the year.
-  year: { rows: number } = { rows: 0 },
+  year: YearRows = new YearRows(),
 ): Promise<Trade[]> {
   const trades: Trade[] = []
   let cursor: string | null = null
   for (let page = 1; ; page++) {
     if (stopped?.()) return trades
     const query = `from=${window.from}&to=${window.to}&per_page=${PAGE_SIZE}` + (cursor ? `&cursor=${encodeURIComponent(cursor)}` : '')
-    const body = await coingecko.get(`/onchain/networks/solana/wallets/${wallet}/trades?${query}`, counter)
+    const body = await year.ask(async () => {
+      // A page that waited for its turn is not asked for once a rule is broken: the window that
+      // broke it has not thrown yet when the waiting pages are woken.
+      if (stopped?.() || year.rows > MAX_ROWS_PER_YEAR) return null
+      const body = await coingecko.get(`/onchain/networks/solana/wallets/${wallet}/trades?${query}`, counter)
+      // Counted before the next page may go, so the rule above sees these rows.
+      year.rows += body?.data?.length ?? 0
+      return body
+    })
+    if (body === null) return trades
     const rows = body?.data ?? []
     for (const row of rows) trades.push(toTrade(row, wallet))
-    year.rows += rows.length
     if (year.rows > MAX_ROWS_PER_YEAR) throw new BotCapError()
     cursor = body?.meta?.next_cursor ?? null
     if (!cursor) return trades
     if (page >= MAX_PAGES_PER_WINDOW) throw new BotCapError()
+  }
+}
+
+// Whether Coingecko's wallet PnL says the wallet never traded a token on Solana. Its numbers are
+// for all time, so "never" also means "not this year". Checked on 13 Dec 2026: a wallet without
+// trades has total_tokens 0, and the PnL of two wallets read in full lists every token they traded
+// in 2026. Any doubt (an error, another answer) is "maybe", and the windows are read as before.
+export async function neverTraded(coingecko: Coingecko, wallet: string, counter?: CallCounter): Promise<boolean> {
+  try {
+    const body = await coingecko.get(`/onchain/wallets/${wallet}/pnl?networks=solana&per_page=1`, counter)
+    const attributes = body?.data?.attributes
+    const solana = Array.isArray(attributes?.networks) ? attributes.networks.find((n: { network?: string }) => n?.network === 'solana') : undefined
+    const stats = attributes?.token_stats
+    return attributes?.total_tokens === 0 && Array.isArray(stats) && stats.length === 0 && (solana === undefined || solana.tokens === 0)
+  } catch (error) {
+    if (error instanceof CallCapError) throw error
+    return false
   }
 }
 
@@ -100,8 +147,10 @@ export async function fetchWalletYear(
   if (windows.length === 0) return []
   // The newest window goes first and alone: a bot is usually busy right now, so its cap shows up
   // after 40 calls instead of after 40 calls in every window at once.
-  const seenRows = { rows: 0 }
+  const seenRows = new YearRows()
   const newest = await fetchWindow(coingecko, wallet, windows[windows.length - 1], counter, undefined, seenRows)
+  // Nothing in the last 30 days: a wallet that never traded on Solana needs no more windows.
+  if (newest.length === 0 && windows.length > 1 && (await neverTraded(coingecko, wallet, counter))) return []
   let stop = false
   const older = await Promise.all(
     windows.slice(0, -1).map((window) =>

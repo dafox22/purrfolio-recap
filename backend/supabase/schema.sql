@@ -32,6 +32,9 @@ create table if not exists public.jobs (
 -- Added after the first version of the table.
 alter table public.jobs add column if not exists story jsonb;
 create index if not exists jobs_owner_key on public.jobs (owner, key, created_at desc);
+-- The place in line counts unfinished jobs only (supabase/2026-12-ahead-index.sql).
+create index if not exists jobs_in_line on public.jobs (created_at) include (touched_at)
+  where status in ('queued', 'running');
 
 -- The finished wallets of a job that is still running.
 create table if not exists public.job_parts (

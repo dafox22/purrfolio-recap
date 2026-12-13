@@ -6,7 +6,7 @@ import { Hono, type Context } from 'hono'
 import type { Auth } from './auth.ts'
 import { isSolanaAddress } from './base58.ts'
 import type { Market } from './market.ts'
-import { canonicalTimeZone, RECAP_YEAR, RecapRefused, type Job, type RecapJobs } from './recap-jobs.ts'
+import { canonicalTimeZone, nextPollMs, RECAP_YEAR, RecapRefused, type Job, type RecapJobs } from './recap-jobs.ts'
 import type { Seals } from './seal.ts'
 
 export const MAX_WALLETS = 10
@@ -27,12 +27,15 @@ function checkWallets(input: unknown): Check {
 // What the phone may see of a job. Never the raw trades.
 // `ahead`: for a job that is not finished, how many recaps are in line before it. A number
 // only, nothing of the other jobs. Left out when it is not known.
+// `nextPollMs`: for a job that is not finished, when the phone should ask again (apps from v4).
 function publicJob(job: Job, ahead: number | null = null) {
+  const unfinished = job.status === 'queued' || job.status === 'running'
   return {
     jobId: job.id,
     status: job.status,
     wallets: job.wallets.length,
     ...(ahead === null ? {} : { ahead }),
+    ...(unfinished ? { nextPollMs: nextPollMs(ahead) } : {}),
     ...(job.status === 'bot' ? { botWallet: job.botWallet } : {}),
     ...(job.status === 'ready' ? { story: job.story } : {}),
   }

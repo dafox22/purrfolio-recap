@@ -4,7 +4,7 @@ import type { Auth } from '../src/auth.ts'
 import { CallCapError, Coingecko } from '../src/coingecko.ts'
 import { MemoryJobStore } from '../src/job-store.ts'
 import { Market } from '../src/market.ts'
-import { canonicalTimeZone, DAY_MAX_CALLS, JOB_MAX_CALLS, MAX_PARTIAL_TRIES, RecapJobs, RecapRefused } from '../src/recap-jobs.ts'
+import { canonicalTimeZone, DAY_MAX_CALLS, JOB_MAX_CALLS, MAX_PARTIAL_TRIES, nextPollMs, RecapJobs, RecapRefused } from '../src/recap-jobs.ts'
 import { createApp } from '../src/routes.ts'
 import { MemoryStore } from '../src/store.ts'
 import { TokenInfos } from '../src/token-info.ts'
@@ -28,6 +28,9 @@ interface FakeTrade {
 
 // One tokens/multi call for the two tokens, and one page for each of the four category lists.
 const TOKEN_CALLS = 5
+// The trades of these tests are in January, so the newest 30 days of a wallet are empty and one
+// wallet PnL call asks whether it ever traded before the older windows are read.
+const QUIET_CHECK = 1
 const COIN_IDS: Record<string, string> = { usdc: 'usd-coin', usdt: 'tether' }
 // Tokens Coingecko knows by ticker only.
 const TICKERS: Record<string, string> = { jup: 'JUP', wif: 'WIF', bonk: 'BONK', mew: 'MEW', popcat: 'POPCAT', pengu: 'PENGU' }
@@ -45,7 +48,7 @@ function fakeCoingecko(trades: FakeTrade[], options: { endless?: boolean; failFi
   let failures = options.failFirst ?? 0
   let chartFailures = options.chartFailures ?? 0
   // down: every request answers 429, as when Coingecko is busy for longer than the retries.
-  const state = { requests: 0, keySeen: '', asked: [] as string[], served: 0, down: false }
+  const state = { requests: 0, keySeen: '', asked: [] as string[], served: 0, down: false, pnl: [] as string[] }
   const fetchFn = (async (input: string | URL | Request, init?: RequestInit) => {
     state.requests++
     state.keySeen = (init?.headers as Record<string, string>)['x-cg-pro-api-key']
@@ -86,6 +89,15 @@ function fakeCoingecko(trades: FakeTrade[], options: { endless?: boolean; failFi
     }
     if (url.pathname.endsWith('/coins/markets')) {
       return Response.json(url.searchParams.get('category') === 'stablecoins' ? Object.values(COIN_IDS).map((id) => ({ id })) : [])
+    }
+    if (url.pathname.endsWith('/pnl')) {
+      // Like Coingecko: all time, every token the wallet ever traded.
+      const wallet = url.pathname.split('/').at(-2)!
+      state.pnl.push(wallet)
+      assert.equal(url.searchParams.get('networks'), 'solana')
+      const tokens = [...new Set(trades.filter((trade) => trade.wallet === wallet).flatMap((trade) => [trade.from ?? 'a', trade.to ?? 'b']))]
+      const stats = tokens.slice(0, Number(url.searchParams.get('per_page') ?? 100)).map((address) => ({ network: 'solana', address }))
+      return Response.json({ data: { attributes: { total_tokens: tokens.length, networks: [{ network: 'solana', tokens: tokens.length }], token_stats: stats } } })
     }
     const wallet = url.pathname.split('/')[7]
     state.asked.push(wallet)
@@ -180,7 +192,7 @@ test('enough trades on enough days is ready', async () => {
   const { job, lines } = await run(trades)
   assert.equal(job.status, 'ready')
   assert.deepEqual(job.summary, { trades: 12, activeDays: 6 })
-  assert.equal(job.calls, yearWindows(2026, NOW).length + TOKEN_CALLS)
+  assert.equal(job.calls, yearWindows(2026, NOW).length + QUIET_CHECK + TOKEN_CALLS)
   assert.ok(lines.some((line) => line.startsWith('recap ready: wallets=1 calls=')))
 })
 
@@ -253,7 +265,7 @@ test('a busy answer is retried, and the key goes in the header only', async () =
   const { job, state } = await run(trades, [WALLET], { failFirst: 3 })
   assert.equal(job.status, 'ready')
   assert.equal(state.keySeen, 'test-key')
-  assert.equal(job.calls, yearWindows(2026, NOW).length + 3 + TOKEN_CALLS)
+  assert.equal(job.calls, yearWindows(2026, NOW).length + QUIET_CHECK + 3 + TOKEN_CALLS)
 })
 
 test('the same wallet set reuses its job', async () => {
@@ -291,7 +303,7 @@ test('a job that ran out of time is carried on by the next poll, wallet by walle
   assert.equal(finished.claims, 2)
   assert.equal(finished.calls, fake.state.requests)
   // The second worker read only the second wallet: its windows, nothing of the first wallet again.
-  assert.equal(fake.state.requests - callsSoFar, yearWindows(2026, NOW - 10 * 60_000).length)
+  assert.equal(fake.state.requests - callsSoFar, yearWindows(2026, NOW - 10 * 60_000).length + QUIET_CHECK)
   assert.deepEqual(await store.parts(started.id), [], 'the saved parts are dropped at the end')
   assert.ok(lines.some((line) => line.startsWith('recap ready: wallets=2 ')))
 })
@@ -336,6 +348,55 @@ test('a place in line that cannot be read is no place, not a number', async () =
   assert.ok(lines.includes('the place in line was not read'))
 })
 
+test('the place in line is counted once per 5 s per job, and not kept after an error', async () => {
+  let clock = NOW
+  const fake = fakeCoingecko([])
+  const { jobs, store } = setup(fake, { clock: () => clock })
+  const base = { owner: OTHER, key: 'k', wallets: [OTHER], timeZone: 'UTC', claims: 1, done: 0, calls: 0, rows: 0 }
+  await store.create({ ...base, id: 'older', status: 'running', createdAt: NOW - 40_000, touchedAt: NOW })
+  await store.create({ ...base, id: 'mine', owner: WALLET, status: 'running', createdAt: NOW - 10_000, touchedAt: NOW })
+  let counts = 0
+  const count = store.ahead.bind(store)
+  store.ahead = async (job, aliveSince) => {
+    counts++
+    return count(job, aliveSince)
+  }
+  const mine = (await store.get('mine'))!
+  assert.equal(await jobs.ahead(mine), 1)
+  clock += 2_000
+  assert.equal(await jobs.ahead(mine), 1)
+  clock += 2_000
+  assert.equal(await jobs.ahead(mine), 1)
+  assert.equal(counts, 1, 'three asks in 4 s, one count')
+  // The job ahead finishes: within 5 s the old place may still show, after it the new one.
+  await store.update('older', { status: 'ready' })
+  clock += 1_000
+  assert.equal(await jobs.ahead(mine), 0)
+  assert.equal(counts, 2)
+  // A count that fails is not kept: the next ask counts again.
+  store.ahead = async () => {
+    counts++
+    throw new Error('storage is down')
+  }
+  clock += 5_000
+  assert.equal(await jobs.ahead(mine), null)
+  store.ahead = async (job, aliveSince) => {
+    counts++
+    return count(job, aliveSince)
+  }
+  assert.equal(await jobs.ahead(mine), 0)
+  assert.equal(counts, 4)
+})
+
+test('a phone far back in line is told to ask less often', () => {
+  assert.equal(nextPollMs(null), 2_000)
+  assert.equal(nextPollMs(0), 2_000)
+  assert.equal(nextPollMs(9), 2_000)
+  assert.equal(nextPollMs(10), 4_000)
+  assert.equal(nextPollMs(60), 7_000)
+  assert.equal(nextPollMs(5_000), 10_000)
+})
+
 test('a ready recap carries its story: the first trade and the mood of that day', async () => {
   const trades = Array.from({ length: 12 }, (_, i) => ({ wallet: WALLET, time: jan(1 + (i % 6), 14) + 20 * 60, tx: `tx${i}`, from: 'usdc', to: 'jup' }))
   const fake = fakeCoingecko(trades)
@@ -351,7 +412,7 @@ test('a ready recap carries its story: the first trade and the mood of that day'
   assert.equal(job.story?.activity?.moodDays, null)
   assert.equal(job.story?.top, null)
   // The story costs one more call (the mood chart); the token facts come from the cache.
-  assert.equal(job.calls, yearWindows(2026, NOW).length + TOKEN_CALLS + 1)
+  assert.equal(job.calls, yearWindows(2026, NOW).length + QUIET_CHECK + TOKEN_CALLS + 1)
 })
 
 test('without the mood chart the recap is still ready, and too little data has no story', async () => {
@@ -395,7 +456,7 @@ test('with categories and holders the story has a DNA and "You were early"', asy
   assert.equal(job.story?.standing?.tokens.length, 5)
   assert.ok(job.story?.standing?.tokens.every((token) => token.alive && token.symbol))
   // Five token infos and five holder charts on top of the trades and the token facts.
-  assert.equal(job.calls, yearWindows(2026, NOW).length + TOKEN_CALLS + 10)
+  assert.equal(job.calls, yearWindows(2026, NOW).length + QUIET_CHECK + TOKEN_CALLS + 10)
   assert.equal(lines.some((line) => line.includes('not loaded')), false)
 })
 
@@ -421,7 +482,7 @@ test('crypto age: a listed coin is as old as its first price, not as its top poo
   })
   // On top of three token infos, the categories of $PENGU and three holder charts: one price
   // chart, for the one listed coin.
-  assert.equal(job.calls, yearWindows(2026, NOW).length + TOKEN_CALLS + 3 + 1 + 3 + 1)
+  assert.equal(job.calls, yearWindows(2026, NOW).length + QUIET_CHECK + TOKEN_CALLS + 3 + 1 + 3 + 1)
   assert.equal(lines.some((line) => line.includes('not loaded')), false)
 })
 
@@ -563,7 +624,7 @@ test('a part left out at the ceiling of calls is on purpose: the story is whole,
   const fake = fakeCoingecko(trades)
   const { jobs, store, lines } = setup(fake, { infos: true })
   // Room for the wallet and its token facts, none for the token infos and the price chart.
-  const room = yearWindows(2026, NOW).length + TOKEN_CALLS
+  const room = yearWindows(2026, NOW).length + QUIET_CHECK + TOKEN_CALLS
   const key = `${WALLET}|UTC`
   await store.create({ id: 'tight', owner: WALLET, key, wallets: [WALLET], timeZone: 'UTC', status: 'queued', createdAt: NOW, touchedAt: 0, claims: 0, done: 0, calls: JOB_MAX_CALLS - room, rows: 0 })
   await jobs.get('tight')
@@ -690,6 +751,22 @@ test('the route answers 429 with the reason, and never starts the recap', async 
   assert.deepEqual(await response.json(), { error: 'no new recap right now', reason: 'busy' })
 })
 
+test('an unfinished job tells the phone when to ask again, a finished one does not', async () => {
+  const { jobs, store } = setup(fakeCoingecko(twelve))
+  const app = createApp({ auth: { readSession: () => WALLET } as unknown as Auth, jobs })
+  const base = { owner: OTHER, key: 'k', wallets: [OTHER], timeZone: 'UTC', status: 'running' as const, touchedAt: NOW, claims: 1, done: 0, calls: 0, rows: 0 }
+  for (let i = 0; i < 12; i++) await store.create({ ...base, id: `older${i}`, createdAt: NOW - 60_000 + i })
+  const response = await app.request('/recap', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ wallets: [WALLET], timeZone: 'UTC' }) })
+  const started = await response.json()
+  assert.equal(started.status, 'queued')
+  assert.equal(started.ahead, 12)
+  assert.equal(started.nextPollMs, 4_000)
+  await jobs.idle()
+  const done = await (await app.request(`/recap/${started.jobId}`)).json()
+  assert.equal(done.status, 'ready')
+  assert.equal('nextPollMs' in done, false)
+})
+
 test('a recap that failed after a few calls does not take a place of the day, an expensive one does', async () => {
   const { jobs, store } = setup(fakeCoingecko([]))
   const failedJob = (id: string, calls: number) => store.create({ id, owner: WALLET, key: id, wallets: [WALLET], timeZone: 'UTC', status: 'failed', createdAt: NOW, touchedAt: NOW, claims: 1, done: 0, calls, rows: 0 })
@@ -730,7 +807,9 @@ test('a wallet is read once in the year: another set with it reads only the new 
   const both = await jobs.start(WALLET, [WALLET, OTHER], 'UTC')
   await jobs.idle()
   assert.equal(walletCalls(), read, 'the wallet that was read is not read again')
-  assert.equal(fake.state.asked.filter((wallet) => wallet === OTHER).length, read, 'the added wallet is read')
+  // The added wallet never traded: its newest window and its PnL say so, the older windows are not read.
+  assert.equal(fake.state.asked.filter((wallet) => wallet === OTHER).length, 1, 'the added wallet is read')
+  assert.deepEqual(fake.state.pnl, [WALLET, OTHER])
   const [one, two] = [(await jobs.get(alone.id))!, (await jobs.get(both.id))!]
   assert.equal(two.status, 'ready')
   assert.equal(two.rows, one.rows, 'the kept wallet brings its rows and its trades')
