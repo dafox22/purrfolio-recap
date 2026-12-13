@@ -1,6 +1,6 @@
 # Optimalizace Coingecko callů (13. 12. 2026)
 
-Zadání: `docs/prompts/coingecko-optimize.md` (necommitované). Výchozí stav: `main` @ `f2c67c1`, po prvním kroku `d4e75a7` (nasazeno 13. 12.). Vše ostatní v tomto reportu je **commitnuté na `main`, nepushnuté a nenasazené** (§8). SQL soubory jsou připravené, nespuštěné. Ochrana proti zneužití (zadání B) je v §9.
+Zadání: `docs/prompts/coingecko-optimize.md` (necommitované). Výchozí stav: `main` @ `f2c67c1`, po prvním kroku `d4e75a7` (nasazeno 13. 12.). Vše ostatní v tomto reportu je **commitnuté na `main`, nepushnuté a nenasazené** (§8). Prvních pět SQL souborů už běží v produkční Supabase (ověřil uživatel 13. 12.); `2026-12-owner-reserve.sql` a `2026-12-nonce-claim.sql` jsou připravené, nespuštěné. Ochrana proti zneužití (zadání B) je v §9.
 
 Živé cally za celou práci: **144 z 300** (nahrávky pro simulaci a ověření PnL). Žádný živý call po nahrávání.
 
@@ -13,7 +13,7 @@ Zadání: `docs/prompts/coingecko-optimize.md` (necommitované). Výchozí stav:
 - **Supabase:** `ahead` z indexu (8 221 → 32 bufferů na dotaz) a kešovaný 5 s; nová appka se ptá podle pořadí, ne každé 2 s (~−77 % dotazů při 1 000 čekajících).
 - **#6:** Postgres už JSON komprimuje sám. Kompaktní formát by ušetřil jen **~11 %** místa (§5). Free plán při dnešním provozu do 31. 12. nenaplní ani 2 %. **Doporučení: #6 nedělat; když provoz vyroste nad ~1 000 recapů denně, přejít na Supabase Pro.**
 - **Ochrana proti zneužití (§9):** strop 1 000 callů na recap, 1 000 callů denně na přihlášený účet, 10 přidaných peněženek se Seeker Genesis Tokenem a 1 bez něj, upozornění do Telegramu. Uložení verdiktu „bot“ je napsané, ale **vypnuté**.
-- **Testy:** backend 191/191, `tsc` čisté; mobil 86/86 (vitest), `tsc` čisté, lint čistý. SQL ověřené v PGlite (produkční schéma + všechny migrace 2×, nové schéma 2×).
+- **Testy:** backend 209/209, `tsc` čisté; mobil 86/86 (vitest), `tsc` čisté, lint čistý. SQL ověřené v PGlite (produkční schéma + všechny migrace 2×, nové schéma 2×).
 
 ## 2. Jak se měřilo
 
@@ -168,9 +168,9 @@ Náhled na Seekeru (vývojový build, `/loading?preview=waiting&position=12&star
 
 ## 8. Deploy checklist
 
-Commity jsou na `main` v tomto pořadí (nepushnuté): `ffe0b79` (commit 1), `5894e01` (2), `30ab3d5` (3), `1d32c57` (4, B1), `f7a0284` (5, B2), `a2b4119` (6, B3), `763893b` (7, B4), `656dfc5` (8, B5) a tento report. Každý commit prošel testy sám o sobě.
+Commity jsou na `main` v tomto pořadí (nepushnuté): `ffe0b79` (commit 1), `5894e01` (2), `30ab3d5` (3), `1d32c57` (4, B1), `f7a0284` (5, B2), `a2b4119` (6, B3), `763893b` (7, B4), `656dfc5` (8, B5), `ff2c04b` (report), `ab7f28d` (9, schválené prahy), `76fd51c` (10, rezervace rozpočtu účtu), `a751c63` (11, B6), `4e7ff71` (12, Helius) a tento doplněk reportu. Každý commit prošel testy sám o sobě. Uživatel pushne jen po `ff2c04b`; commity 9–12 zůstávají na později.
 
-**SQL v Supabase, v tomto pořadí, vždy před pushem commitu, který ho potřebuje:** `2026-12-ahead-index.sql` → `2026-12-waiting-recaps.sql` → `2026-12-owner-budget.sql` → `2026-12-seeker-wallets.sql` → `2026-12-alerts.sql`. Pushuje se všechno najednou, takže prakticky: spustit všech pět, pak push. Každý soubor jde spustit víckrát a každý má na konci část „Undo“.
+**SQL v Supabase, v tomto pořadí, vždy před pushem commitu, který ho potřebuje:** `2026-12-ahead-index.sql` → `2026-12-waiting-recaps.sql` → `2026-12-owner-budget.sql` → `2026-12-seeker-wallets.sql` → `2026-12-alerts.sql` (těchto pět už běží) → `2026-12-owner-reserve.sql` (commit 10) → `2026-12-nonce-claim.sql` (commit 11). Každý soubor jde spustit víckrát a každý má na konci část „Undo“.
 
 **Commit 1: backend #4, #5, #1, #2** (`trades.ts`, `recap-jobs.ts` `ahead`/`nextPollMs`, `routes.ts` `nextPollMs`, testy, `2026-12-ahead-index.sql`, `schema.sql` index)
 1. Před pushem (nebo kdykoli, kód funguje i bez něj): v Supabase SQL editoru spustit `backend/supabase/2026-12-ahead-index.sql`. Index se staví nad částí tabulky `jobs`, trvá zlomek sekundy.
@@ -200,7 +200,7 @@ Commity jsou na `main` v tomto pořadí (nepushnuté): `ffe0b79` (commit 1), `58
 
 **Commit 6: B3, Seeker Genesis Token** (`seeker.ts`, `solana.ts`, `auth.ts`, `routes.ts`, `server.ts`, `job-store.ts`, `recap-jobs.ts`, `loading.tsx`, testy, `2026-12-seeker-wallets.sql`, `schema.sql`)
 1. **Před pushem povinně** `2026-12-seeker-wallets.sql`. Bez něj by `recap_admit` odmítl i peněženky, které účet bez SGT přidal dřív (měl jich víc než 1).
-2. Ve Vercelu zkontrolovat `SOLANA_MAINNET_RPC_URL` (placený uzel). Bez něj jde kontrola na veřejný uzel, který rád odmítá `getTokenAccountsByOwner`: kdo má SGT, dostane pak limit 1 peněženky (pro ten pokus).
+2. Ve Vercelu musí být `SOLANA_MAINNET_RPC_URL` = Helius (nastavuje Foxy). Prázdná proměnná znamená veřejný uzel jen jako záložní: ten `getTokenAccountsByOwner` rád odmítá a majitel SGT pak pro ten pokus dostane limit 1 peněženky.
 3. Ověřit: přihlášení na Seekeru s peněženkou, která má SGT, pak recap se 2+ peněženkami projde. Peněženka bez SGT s 2 přidanými dostane hlášku „A wallet with a Seeker Genesis Token…“ (jen nová appka; stará ukáže svou hlášku pro `wallets`).
 4. Vrácení: `git revert`. Tokeny se 4 částmi pak starý kód nepřečte: uživatelé se musí přihlásit znovu. SQL může zůstat (s limitem 10 pro všechny se chová jako dřív).
 
@@ -210,6 +210,19 @@ Commity jsou na `main` v tomto pořadí (nepushnuté): `ffe0b79` (commit 1), `58
 1. **Před pushem** `2026-12-alerts.sql` (index `jobs_created` a funkce `alert_counts`). Bez něj a s Telegramem zapnutým by se počty nečetly (log `alert counts were not read`), recap by šel dál.
 2. Zapnout: `TELEGRAM_BOT_TOKEN` a `TELEGRAM_CHAT_ID` ve Vercelu. Bez nich se nic neposílá ani nepočítá.
 3. Ověřit: zprávu zatím nic nevyvolá (prahy jsou vysoko). Na zkoušku jde dočasně spustit test `alerts.test.ts` lokálně; v produkci nic neposílat uměle.
+
+**Commit 9: schválené prahy upozornění.** Jen komentáře a dokumenty.
+
+**Commit 10: rezervace denního rozpočtu účtu** (`owner-budget.ts`, `coingecko.ts`, `flight.ts`, `recap-jobs.ts`, `job-store.ts`, `supabase.ts`, testy, `2026-12-owner-reserve.sql`, `schema.sql`)
+1. Před pushem `2026-12-owner-reserve.sql` (po `2026-12-owner-budget.sql`). Bez něj kód funguje jako dřív: rezervace selže (log `owner calls were not reserved`) a cally se připíší na konci.
+2. Kontrola: `select proname from pg_proc where proname in ('owner_calls_reserve', 'owner_calls_release');` → dva řádky.
+
+**Commit 11: B6** (`auth.ts`, `store.ts`, `supabase.ts`, `routes.ts`, testy, `2026-12-nonce-claim.sql`, `schema.sql`)
+1. **Před pushem povinně** `2026-12-nonce-claim.sql`. Bez funkce `cache_claim` by žádné přihlášení neprošlo (500).
+2. Ověřit na Seekeru jedno přihlášení: nonce má teď 76 znaků místo 32. Standard délku neomezuje, ale peněženku jsem s ním nezkoušel.
+3. Vrácení: `git revert`. Nonce vydané novým kódem pak starý neuzná: kdo byl zrovna v půlce přihlášení, přihlásí se znovu.
+
+**Commit 12: Helius.** Bez SQL. `SOLANA_MAINNET_RPC_URL` = Helius ve Vercelu.
 
 **Před nasazením #3 ověřit u Coingecka:** kdy se resetují měsíční kredity (dashboard). Měsíční stopka počítá kalendářní měsíc UTC (§4.3).
 
@@ -224,14 +237,14 @@ Každá část je samostatný commit s testy i na chybové cesty. Po každé sim
 | B3 | **Seeker Genesis Token:** s SGT až 10 přidaných peněženek, bez něj 1. Kontrola při přihlášení přes Solana RPC, výsledek v podepsaném tokenu (ne v DB). Starý token nebo selhání RPC při přihlášení: kontrola při `/recap`, nic se neukládá; když RPC selže i tam, platí „bez SGT“ pro ten pokus. Přihlášení RPC nikdy nezablokuje. Překročení → `reason: "wallets"`. Dřív přidané peněženky fungují dál (odmítne se jen nová nad limit). | `seeker.ts`, `auth.ts`, `routes.ts`, `recap_admit` | commit `a2b4119`, SQL nespuštěné |
 | B4 | Verdikt „bot“ uložený k peněžence do konce roku (M1). Každé další otevření s toutéž bot peněženkou ušetří 85 callů. V simulaci 0, protože se tam žádná bot peněženka neopakuje (232 verdiktů na 232 bot recapů); příběhy se zapnutým i vypnutým 5 000 / 5 000 stejné. | `recap-jobs.ts` | commit `763893b`, **vypnuto** (`KEEP_BOT_VERDICTS`) |
 | B5 | Upozornění do Telegramu, jen čísla. Prahy níže jsou schválené (13. 12.). | `alerts.ts`, `alert_counts` | commit `656dfc5`, SQL nespuštěné, bez env vypnuto |
-| B6 | `/auth/challenge` bez zápisu do DB a limit velikosti těla | — | **jen návrh** (§9.4) |
+| B6 | `/auth/challenge` bez zápisu do DB a limit 16 KB na tělo, větší 413 | `auth.ts`, `routes.ts`, `cache_claim` | commit `a751c63`, SQL nespuštěné |
 
 ### 9.1 B3 podrobně
 
 - Pravidlo SGT je stejné jako v balíčku Solana Mobile `@solana-mobile/skr-genesis-token` (přečtený zdroj 13. 12.), napsané na čistém RPC jako zbytek backendu (bez nové knihovny): `getTokenAccountsByOwner` (Token-2022, jen účty se zůstatkem > 0, zamrazené se počítají), pak `getMultipleAccounts` mintů po 100; mint je SGT, když jeho `TokenGroupMember.group` i `MetadataPointer.metadataAddress` jsou skupina SGT (`GT22s89n…f99Te`).
 - Podpis přihlášení se ověřuje proti adrese, na kterou se pak ptáme na SGT (stejná adresa, klíč z adresy, ne z požadavku).
 - Token: `adresa.expirace.mac` (starý, nebo SGT neznámý) nebo `adresa.expirace.1|0.mac`. MAC kryje i příznak: změnit, přidat nebo odebrat ho nejde (testy). Appka token nečte, jen ho posílá.
-- Timeout RPC 3 s na dotaz. Přihlášení se tím může prodloužit až o ~6 s, když je uzel pomalý.
+- Timeout 3 s na celou kontrolu, oba dotazy dohromady (dřív 3 s na každý dotaz, tedy 6 s i víc). Přihlášení se tím prodlouží nejvýš o 3 s.
 - Příznak platí do konce platnosti tokenu (30 dní): kdo SGT pošle pryč, má 10 peněženek do dalšího přihlášení.
 - Hláška v appce (`wallets`): „A wallet with a Seeker Genesis Token can add ten different wallets, any other wallet one. Remove the new ones and try again.“ Verze appky nezměněna; stará appka (v3, dApp Store) ukazuje dál starou hlášku o deseti peněženkách.
 - SQL: `recap_admit` odmítne jen požadavek, který přináší **novou** značku nad limit. Bez toho by účet bez SGT, který dřív přidal 3 peněženky, nemohl otevřít ani svůj starý set.
@@ -259,17 +272,35 @@ Každá část je samostatný commit s testy i na chybové cesty. Po každé sim
 - Počty se z DB ptají nejvýš 1× za 5 minut na instanci (`alert_counts`), když recap začíná nebo končí. 429 se počítají v paměti instance.
 - Telegram ani DB nikdy neovlivní recap (test s rozbitými upozorněními: recap doběhne).
 
-### 9.4 B6: návrh (neděláno, čeká na ano)
+### 9.4 B6 podrobně (schválené 13. 12.)
 
-- **Dnes:** každé `POST /auth/challenge` zapíše nonce do tabulky `cache` (5 min). Cesta je bez přihlášení, takže kdokoli může psát do DB v rychlosti požadavků. Na Free plánu (2 GB disk) je to jediné místo, kde cizí člověk zapisuje bez podpisu.
-- **Návrh:** nonce = náhodných 16 B + expirace + HMAC serveru. `/auth/challenge` nic nezapisuje. `/auth/verify` ověří MAC a expiraci a teprve po platném podpisu peněženky zapíše „použito“ (jednorázově, atomicky: nová SQL funkce `cache_add`, insert bez přepsání). Zápis tak stojí platný podpis.
-- **Limit těla:** `hono/body-limit` na všech cestách, **16 KB** (největší běžné tělo, `/auth/verify`, má ~1 KB; `/recap` s 10 peněženkami ~0,5 KB). Větší → 413.
-- Rozsah: jeden commit, malé SQL, testy (opakované použití, expirace, podvržený MAC, souběh dvou verify se stejným nonce, 413). Stará appka funguje beze změny (nonce je pro ni jen text).
+- **Před:** každé `POST /auth/challenge` zapsalo nonce do tabulky `cache` (5 min). Cesta je bez přihlášení, takže kdokoli mohl psát do DB v rychlosti požadavků.
+- **Teď:** nonce dělá server: 32 náhodných hex znaků, expirace v ms (12 hex), klíčovaný hash obou (32 hex), celkem 76 písmen a číslic. `/auth/challenge` nic nezapisuje (test: 50 nonce, 0 zápisů).
+- `/auth/verify` ověří hash a expiraci (5 min), pak podpis peněženky, a teprve potom zapíše „použito“ (`cache_claim`, řádek v `cache`, drží minutu po expiraci, maže ho `daily_cleanup`). Zápis tak stojí platný podpis. Nonce platí jednou i pro dvě přihlášení naráz (test).
+- Podvržený nonce, posunutá expirace, nonce jiného serveru nebo špatný podpis: odmítnuto bez zápisu (test).
+- DB nejde zapsat: přihlášení neprojde (500), žádný token.
+- Nonce starého druhu (32 hex v DB), vydané těsně před nasazením, projdou ještě jednou. Tu cestu jde po 13. 12. smazat.
+- **Limit těla:** 16 KB na všech cestách, větší → 413 `request too large`, i bez hlavičky délky (test). Největší skutečné tělo, přihlášení, má ~1 KB.
+
+### 9.4a Rezervace denního rozpočtu účtu (oprava díry v B2)
+
+- **Díra:** cally se připisovaly až po doběhnutí recapu. Pět recapů jednoho účtu spuštěných naráz vidělo každý 0 utraceno, takže dohromady šlo až 5 000 callů. Test na starém kódu: se zbývajícími 100 cally spálil 200.
+- **Oprava:** worker si v `owner_calls` rezervuje denní rozpočet atomicky v SQL (zámek řádku, nikdy přes 1 000 za den) a po skončení vrátí nevyužité.
+- **Odchylka od zadání:** nerezervuje celý zbytek dne najednou, ale **po dílech po 100 callech** a o další si řekne, až díl spotřebuje. Při rezervaci celého zbytku by druhý až pátý souběžný recap téhož účtu dostal 0 a selhal, i když běžný recap potřebuje ~24 callů (třeba když uživatel přidá peněženku, zatímco první recap ještě běží, nebo když se o půlnoci rozjede jeho pět čekajících recapů). Limit 1 000 platí stejně (test: 5 workerů naráz = přesně 1 000, ani o jeden víc). Kdo chce doslova celý zbytek najednou, mění jednu konstantu (`OWNER_RESERVE_STEP`).
+- Výpadek DB recap nezastaví: platí strop recapu a cally se připíší na konci (testy pro výpadek na startu, uprostřed, při vracení i při připisování).
+- Simulace: 5 000 / 5 000 stejných příběhů, max 123 callů. Dotazy do DB na recap zůstávají 3 (kontrola na startu, rezervace, vrácení); 4 doplňující rezervace na 5 000 recapů.
+
+### 9.4b Helius (bod 4)
+
+- Timeout 3 s byl na **každý dotaz** zvlášť a kontrola dělá aspoň dva za sebou (víc, když má peněženka přes 100 Token-2022 tokenů): přihlášení mohlo čekat 6 s i víc. Teď 3 s na **celou kontrolu**; po nich platí „bez SGT“ pro ten pokus a recap se zeptá znovu.
+- Selhání (Helius vrátí chybu, 429, nebo neodpoví): přihlášení projde bez příznaku, recap se zeptá znovu, při dalším selhání platí limit 1 pro ten pokus (testy).
+- Adresa Heliusu nese API klíč. Síťová chyba nebo timeout uzlu teď nenese svůj vlastní text (pečeť texty chyb loguje), jen metodu a stav (test s klíčem v adrese).
+- Komentáře a build notes: uzel je Helius (privacy stránka), veřejný uzel jen záloha při prázdné proměnné.
 
 ### 9.5 Rizika B
 
 - **B2:** `owner_calls` ukládá přihlášenou peněženku + den + počet (3 dny). Privacy stránka by ji měla jmenovat stejně jako značky.
-- **B2:** rozpočet se čte na začátku recapu a zapisuje na konci: dva souběžné recapy jednoho účtu můžou dohromady přelézt 1 000 (každý nejvýš o svůj strop). Účet má nejvýš 5 nových recapů denně, takže horní mez je 5 000 callů.
-- **B3:** veřejný uzel Solany může `getTokenAccountsByOwner` odmítat nebo zpomalit. Pak majitel SGT dostane pro ten pokus limit 1. Řešení: placený uzel v `SOLANA_MAINNET_RPC_URL`.
+- **B2:** opraveno rezervací (§9.4a). Zbývá: rezervace, kterou kvůli výpadku DB nejde vrátit, propadne účtu na ten den (nejvýš 100 callů na worker). Stopka tím drží o kousek dřív, nikdy později.
+- **B3:** kontrola jde přes Helius. Když Helius odpoví chybou, 429 nebo do 3 s vůbec, majitel SGT dostane pro ten pokus limit 1 a při dalším recapu se kontrola zopakuje. Adresa Heliusu nese API klíč, proto žádná chyba ani log adresu uzlu nejmenuje (test).
 - **B3:** SGT se nedá vyzkoušet v emulátoru; ověřeno testy s byty mintu postavenými podle rozložení Token-2022 a s falešným uzlem. Na živém uzlu jsem nic nevolal.
 - **B5:** „nový účet“ je odhad (DB nevede seznam účtů). Účet, jehož starší recapy už `daily_cleanup` smazal, se počítá jako nový.
