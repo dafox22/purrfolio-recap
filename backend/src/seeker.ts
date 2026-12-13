@@ -11,6 +11,11 @@
 // 2. getMultipleAccounts of those mints, base64: a mint owned by Token-2022 is an SGT when both
 //    its TokenGroupMember group and its MetadataPointer metadata address are the SGT group mint.
 // An RPC failure throws: it is never read as "no SGT" by this function. The caller decides.
+//
+// The node is Helius (SOLANA_MAINNET_RPC_URL, named on the privacy page as the Solana node
+// provider); the public mainnet node is only the fallback when that variable is empty. The node
+// sees the address of the signed in wallet, nothing else of ours. Its address carries the API key,
+// so it is never logged: errors here name the method and the status only (src/solana.ts).
 
 import { base58Decode } from './base58.ts'
 import type { SolanaRpc } from './solana.ts'
@@ -47,6 +52,26 @@ export function isGenesisMint(data: Uint8Array): boolean {
     offset = start + length
   }
   return member && pointer
+}
+
+// The whole check, both questions and every batch, gets this long. Helius answers each question in
+// well under a second; past this the check fails, which counts as no token that time (a sign in
+// is never held up longer, and the recap asks again).
+export const SEEKER_CHECK_MS = 3_000
+
+export async function checkGenesisToken(rpc: SolanaRpc, wallet: string, deadlineMs = SEEKER_CHECK_MS): Promise<boolean> {
+  const work = holdsGenesisToken(rpc, wallet)
+  // The check may still end after the deadline: its answer or error is then dropped.
+  work.catch(() => {})
+  let timer: ReturnType<typeof setTimeout> | undefined
+  const late = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => reject(new Error('solana rpc: no answer in time')), deadlineMs)
+  })
+  try {
+    return await Promise.race([work, late])
+  } finally {
+    clearTimeout(timer)
+  }
 }
 
 export async function holdsGenesisToken(rpc: SolanaRpc, wallet: string): Promise<boolean> {

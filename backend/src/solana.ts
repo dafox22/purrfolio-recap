@@ -160,12 +160,19 @@ export class SolanaRpc {
   }
 
   private async call<T>(method: string, params: unknown[]): Promise<T> {
-    const response = await this.fetchFn(this.url, {
-      method: 'POST',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ jsonrpc: '2.0', id: 1, method, params }),
-      signal: AbortSignal.timeout(this.timeoutMs),
-    })
+    let response: Response
+    try {
+      response = await this.fetchFn(this.url, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ jsonrpc: '2.0', id: 1, method, params }),
+        signal: AbortSignal.timeout(this.timeoutMs),
+      })
+    } catch {
+      // A network error or the timeout. Its text is dropped: it may name the node's address, and
+      // the address of a paid node (Helius) carries its API key.
+      throw new Error(`solana rpc: ${method} did not answer`)
+    }
     // The answer of the node is not put into the error: it may hold anything.
     if (!response.ok) throw new Error(`solana rpc: ${method} answered ${response.status}`)
     const body = (await response.json()) as { result?: T; error?: unknown }

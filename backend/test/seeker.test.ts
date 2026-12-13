@@ -217,3 +217,56 @@ test('a token that says no SGT is believed: the node is not asked at the recap',
   assert.equal(asked, 0)
   await jobs.idle()
 })
+
+// Helius (Foxy, 13 Dec): 3 s for the whole check, and its address, which carries the API key, in no error.
+const HELIUS = 'https://mainnet.helius-rpc.com/?api-key=secret-key-123'
+
+test('the whole check gets 3 s, both questions together; a node that hangs fails it in time', async () => {
+  const { checkGenesisToken, SEEKER_CHECK_MS } = await import('../src/seeker.ts')
+  assert.equal(SEEKER_CHECK_MS, 3_000)
+  // Each question alone is under its own timeout, together they are past the deadline.
+  const slow = (async (_url: string, init: RequestInit) => {
+    await new Promise((resolve) => setTimeout(resolve, 40))
+    const { method } = JSON.parse(String(init.body))
+    if (method === 'getTokenAccountsByOwner') return Response.json({ jsonrpc: '2.0', id: 1, result: { value: [{ account: { data: { parsed: { info: { mint: address(1), tokenAmount: { amount: '1' } } } } } }] } })
+    return Response.json({ jsonrpc: '2.0', id: 1, result: { value: [{ owner: TOKEN_2022_PROGRAM, data: [mint().toString('base64'), 'base64'] }] } })
+  }) as unknown as typeof fetch
+  const rpc = new SolanaRpc({ url: HELIUS, fetchFn: slow, timeoutMs: 60 })
+  assert.equal(await checkGenesisToken(rpc, address(9), 200), true)
+  const started = Date.now()
+  await assert.rejects(checkGenesisToken(rpc, address(9), 60), /no answer in time/)
+  assert.ok(Date.now() - started < 150)
+  // A node that never answers: the timeout of the question ends it.
+  const hang = new SolanaRpc({ url: HELIUS, timeoutMs: 30, fetchFn: ((_url: string, init: RequestInit) => new Promise((_, reject) => init.signal!.addEventListener('abort', () => reject(init.signal!.reason)))) as unknown as typeof fetch })
+  await assert.rejects(checkGenesisToken(hang, address(9), 1_000), (error: Error) => error.message === 'solana rpc: getTokenAccountsByOwner did not answer')
+})
+
+test('no error of the node names its address: refused, down, 429 or slow', async () => {
+  const answers: (() => Promise<Response>)[] = [
+    async () => Promise.reject(new TypeError(`fetch failed: ${HELIUS}`)),
+    async () => new Response('Too Many Requests', { status: 429 }),
+    async () => Response.json({ jsonrpc: '2.0', id: 1, error: { code: -32005, message: `rate limited ${HELIUS}` } }),
+  ]
+  for (const answer of answers) {
+    const rpc = new SolanaRpc({ url: HELIUS, fetchFn: answer as unknown as typeof fetch })
+    const error = await holdsGenesisToken(rpc, address(9)).then(() => null, (caught: Error) => caught)
+    assert.ok(error)
+    assert.ok(!error.message.includes('secret-key') && !error.message.includes('helius'), error.message)
+  }
+})
+
+test('a sign in with Helius down or slow still signs in, saying nothing, within the deadline', async () => {
+  const { checkGenesisToken } = await import('../src/seeker.ts')
+  const down = new SolanaRpc({ url: HELIUS, fetchFn: (async () => new Response('Too Many Requests', { status: 429 })) as unknown as typeof fetch })
+  const lines: string[] = []
+  const log = console.log
+  console.log = (line: string) => lines.push(String(line))
+  try {
+    const auth = new Auth({ domain: 'purrfolioapp.com', secret: 's', seeker: (wallet) => checkGenesisToken(down, wallet, 100) })
+    const { token } = await signIn(auth)
+    assert.equal(auth.readSessionInfo(token)?.seeker, null)
+  } finally {
+    console.log = log
+  }
+  assert.deepEqual(lines, ['seeker genesis token not checked: rpc failed'])
+})
