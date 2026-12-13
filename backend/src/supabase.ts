@@ -87,6 +87,10 @@ class SupabaseStore implements Store {
   async take<T>(key: string): Promise<T | null> {
     return ((await ask<unknown>('cache take', this.db.rpc('cache_take', { wanted: key }))) as T | null) ?? null
   }
+
+  async claim(key: string, keepMs: number): Promise<boolean> {
+    return (await ask<unknown>('cache claim', this.db.rpc('cache_claim', { wanted: key, keep_seconds: keepMs / 1000 }))) === true
+  }
 }
 
 class SupabaseJobStore implements JobStore {

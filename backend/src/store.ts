@@ -6,6 +6,9 @@ export interface Store {
   setMany<T>(entries: [string, T][], keepMs: number): Promise<void>
   // Reads a value and removes it in one step: only one caller ever gets it.
   take<T>(key: string): Promise<T | null>
+  // Puts a mark under `key` unless one is kept there already, in one step: true for the one
+  // caller that put it.
+  claim(key: string, keepMs: number): Promise<boolean>
 }
 
 export class MemoryStore implements Store {
@@ -36,6 +39,13 @@ export class MemoryStore implements Store {
     const entry = this.kept.get(key)
     this.kept.delete(key)
     return entry && entry.until > this.now() ? (entry.value as T) : null
+  }
+
+  async claim(key: string, keepMs: number): Promise<boolean> {
+    const entry = this.kept.get(key)
+    if (entry && entry.until > this.now()) return false
+    this.kept.set(key, { until: this.now() + keepMs, value: true })
+    return true
   }
 }
 

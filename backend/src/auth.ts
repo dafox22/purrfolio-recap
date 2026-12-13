@@ -2,6 +2,10 @@
 // 1. The app asks for a nonce. 2. The wallet signs a sign in message that carries the nonce.
 // 3. The server checks the signature, the domain and the nonce, then hands out a session token.
 // The signature proves the wallet belongs to the person who signs in. Nothing is sent on chain.
+//
+// The nonce is signed by the server and carries its own expiry (Foxy, 13 Dec), so asking for one
+// writes nothing: anyone may ask, and before this every ask was a row in the database. Only a
+// sign in with a good signature writes, once, that its nonce is used: a nonce works once.
 
 import { MemoryStore, type Store } from './store.ts'
 import { createHmac, createPublicKey, randomBytes, timingSafeEqual, verify } from 'node:crypto'
@@ -82,8 +86,7 @@ export class Auth {
   // The values the app passes to the wallet's sign in call.
   async createChallenge() {
     const now = this.now()
-    const nonce = randomBytes(16).toString('hex')
-    await this.store.setMany([[`nonce:${nonce}`, true]], NONCE_TTL_MS)
+    const nonce = this.makeNonce(now + NONCE_TTL_MS)
     return {
       domain: this.domain,
       uri: `https://${this.domain}`,
@@ -91,6 +94,27 @@ export class Auth {
       nonce,
       issuedAt: new Date(now).toISOString(),
     }
+  }
+
+  // random (32 hex) + expiry in ms (12 hex) + mac of both (32 hex): letters and digits only, as
+  // the sign in message wants.
+  private makeNonce(expiresAt: number): string {
+    const body = `${randomBytes(16).toString('hex')}${expiresAt.toString(16).padStart(12, '0')}`
+    return `${body}${this.nonceMac(body)}`
+  }
+
+  private nonceMac(body: string): string {
+    return createHmac('sha256', this.secret).update(`nonce:${body}`).digest('hex').slice(0, 32)
+  }
+
+  // The expiry of a nonce this server made, or null when it is not one, or forged.
+  private nonceExpiry(nonce: string): number | null {
+    if (!/^[0-9a-f]{76}$/.test(nonce)) return null
+    const body = nonce.slice(0, 44)
+    const given = Buffer.from(nonce.slice(44), 'hex')
+    const expected = Buffer.from(this.nonceMac(body), 'hex')
+    if (given.length !== expected.length || !timingSafeEqual(given, expected)) return null
+    return parseInt(body.slice(32), 16)
   }
 
   async verifySignIn(input: { address: string; signedMessage: Uint8Array; signature: Uint8Array }): Promise<VerifyResult> {
@@ -102,8 +126,7 @@ export class Auth {
     if (!verifySignature(input.address, input.signedMessage, input.signature)) {
       return { ok: false, reason: 'bad signature' }
     }
-    // A nonce works once: taking it removes it.
-    if (!(await this.store.take(`nonce:${fields.nonce}`))) return { ok: false, reason: 'nonce unknown or expired' }
+    if (!(await this.useNonce(fields.nonce))) return { ok: false, reason: 'nonce unknown or expired' }
     const expiresAt = this.now() + SESSION_TTL_MS
     // The Seeker Genesis Token. A node that fails or is slow never stops the sign in: the token
     // then says nothing, and the recap asks again (routes.ts).
@@ -116,6 +139,21 @@ export class Auth {
       }
     }
     return { ok: true, address: input.address, token: this.sign(input.address, expiresAt, seeker), expiresAt }
+  }
+
+  // A nonce works once. Asked only after the signature was found good, so only a real sign in
+  // writes to the database.
+  private async useNonce(nonce: string): Promise<boolean> {
+    const expiresAt = this.nonceExpiry(nonce)
+    if (expiresAt !== null) {
+      const left = expiresAt - this.now()
+      if (left <= 0 || left > NONCE_TTL_MS) return false
+      return this.store.claim(`nonce-used:${nonce}`, left + 60_000)
+    }
+    // A nonce of the old kind (32 hex, kept in the database), asked for in the last minutes before
+    // this server was deployed. It can go after 13 Dec.
+    if (/^[0-9a-f]{32}$/.test(nonce)) return Boolean(await this.store.take(`nonce:${nonce}`))
+    return false
   }
 
   // Returns the signed in wallet address, or null when the token is missing, forged or expired.

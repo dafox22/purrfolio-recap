@@ -98,6 +98,19 @@ as $$
   delete from public.cache c where c.key = wanted and c.expires_at > now() returning c.value;
 $$;
 
+-- Puts a mark under `wanted` unless one is kept there already, in one step. True for the one
+-- caller that put it, null for every other.
+create or replace function public.cache_claim(wanted text, keep_seconds double precision)
+returns boolean
+language sql
+as $$
+  insert into public.cache as c (key, value, expires_at)
+  values (wanted, 'true'::jsonb, now() + make_interval(secs => keep_seconds))
+  on conflict (key) do update set value = excluded.value, expires_at = excluded.expires_at
+    where c.expires_at <= now()
+  returning true;
+$$;
+
 -- Asks for up to `wanted` Coingecko calls in the current minute. Returns how many were granted.
 create or replace function public.rate_reserve(max_per_minute int, wanted int)
 returns int
@@ -461,6 +474,7 @@ revoke all on table public.cache, public.jobs, public.job_parts, public.rate, pu
 revoke execute on function public.cache_get(text[]) from public, anon, authenticated;
 revoke execute on function public.cache_set(jsonb, double precision) from public, anon, authenticated;
 revoke execute on function public.cache_take(text) from public, anon, authenticated;
+revoke execute on function public.cache_claim(text, double precision) from public, anon, authenticated;
 revoke execute on function public.rate_reserve(int, int) from public, anon, authenticated;
 revoke execute on function public.job_claim(text, double precision) from public, anon, authenticated;
 revoke execute on function public.usage_add(int, int, int, bigint) from public, anon, authenticated;
@@ -468,6 +482,7 @@ revoke execute on function public.daily_cleanup() from public, anon, authenticat
 grant execute on function public.cache_get(text[]) to service_role;
 grant execute on function public.cache_set(jsonb, double precision) to service_role;
 grant execute on function public.cache_take(text) to service_role;
+grant execute on function public.cache_claim(text, double precision) to service_role;
 grant execute on function public.rate_reserve(int, int) to service_role;
 grant execute on function public.job_claim(text, double precision) to service_role;
 grant execute on function public.usage_add(int, int, int, bigint) to service_role;

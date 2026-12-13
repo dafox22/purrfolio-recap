@@ -630,3 +630,12 @@ A wallet that broke a bot rule (more than 40 pages in one window, or more than 2
 
 - The counts come from the database (`alert_counts`, `backend/supabase/2026-12-alerts.sql`), at most every 5 minutes for each server instance, as recaps start and end. "New account" is a wallet with no older recap kept; the database keeps no list of accounts.
 - The 429s are counted in the server instance that got them, not in the database.
+
+## 27. Sign in without a database write per nonce, and a body limit (Foxy, 13 Dec)
+
+- `/auth/challenge` writes nothing. The nonce is made by the server: 32 random hex, the expiry in ms (12 hex), a keyed hash of both (32 hex, the session secret with a `nonce:` prefix), 76 letters and digits in all. Before, every ask was a row in the database, and anyone may ask.
+- `/auth/verify` checks the hash and the expiry (5 minutes) and then the wallet's signature. Only after a good signature it writes that the nonce is used (`cache_claim`, one row of `cache`, kept a minute past the expiry, removed by `daily_cleanup`): a nonce works once, also for two sign ins at the same moment. A database that cannot write it: no session.
+- Nonces of the old kind (32 hex, kept in the database), asked for just before the deploy, still work once. That path can go after 13 Dec.
+- Every route refuses a body over 16 KB with 413 `request too large`, also one sent without its length. The biggest real body, a sign in, is about 1 KB.
+- SQL: `backend/supabase/2026-12-nonce-claim.sql`, before the push.
+- Not tried: a 76 character nonce in the wallet's sign in sheet on the Seeker. The sign in message standard sets no upper length, but look at it once on the phone after the deploy.

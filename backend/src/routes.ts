@@ -3,6 +3,7 @@
 
 import { timingSafeEqual } from 'node:crypto'
 import { Hono, type Context } from 'hono'
+import { bodyLimit } from 'hono/body-limit'
 import type { Auth } from './auth.ts'
 import { isSolanaAddress } from './base58.ts'
 import type { Market } from './market.ts'
@@ -10,6 +11,8 @@ import { canonicalTimeZone, nextPollMs, OWNER_MAX_ADDED_WALLETS, OWNER_MAX_ADDED
 import type { Seals } from './seal.ts'
 
 export const MAX_WALLETS = 10
+// The largest request body any route takes. A sign in is about 1 KB, a recap of ten wallets 0.5 KB.
+export const MAX_BODY_BYTES = 16 * 1024
 // A chain of /cron/drain goes ends after this many goes (about 80 s each), whatever is left: the
 // scheduler starts a new chain the next day, and every phone that asks starts a go too.
 export const MAX_DRAIN_HOPS = 400
@@ -69,6 +72,8 @@ export function createApp(options: AppOptions) {
   const { auth, jobs, market, seals, daily, cronSecret } = options
   const drainFetch = options.fetchFn ?? fetch
   const app = new Hono()
+  // No request needs more than a few KB (Foxy, 13 Dec): a bigger body is refused before it is read.
+  app.use('*', bodyLimit({ maxSize: MAX_BODY_BYTES, onError: (c) => c.json({ error: 'request too large' }, 413) }))
   const session = (c: Context) => auth.readSession(c.req.header('authorization')?.replace(/^Bearer /, ''))
   const json = async (c: Context) => (await c.req.json().catch(() => null)) as Record<string, unknown> | null
   // How many different wallets this signed in wallet may add: ten with a Seeker Genesis Token,

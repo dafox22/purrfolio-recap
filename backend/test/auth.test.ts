@@ -3,7 +3,8 @@ import { generateKeyPairSync, sign } from 'node:crypto'
 import { test } from 'node:test'
 import { Auth, parseSignInMessage } from '../src/auth.ts'
 import { base58Decode, isSolanaAddress } from '../src/base58.ts'
-import { createApp } from '../src/routes.ts'
+import { createApp, MAX_BODY_BYTES } from '../src/routes.ts'
+import { MemoryStore } from '../src/store.ts'
 
 const ALPHABET = '123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz'
 
@@ -162,4 +163,121 @@ test('http: sign in, then check a wallet set', async () => {
   assert.equal((await check([wallet.address, extra, extra])).status, 400)
   assert.equal((await check([wallet.address, ...Array.from({ length: 10 }, () => testWallet().address)])).status, 400)
   assert.equal((await check([wallet.address], 'bad')).status, 401)
+})
+
+// The nonce signed by the server (Foxy, 13 Dec): asking for one writes nothing; only a sign in
+// with a good signature writes, once, that its nonce is used.
+function countingStore(now: () => number) {
+  const store = new MemoryStore(now)
+  const writes: string[] = []
+  const setMany = store.setMany.bind(store)
+  const claim = store.claim.bind(store)
+  store.setMany = (entries, keepMs) => {
+    writes.push(...entries.map(([key]) => `set ${key.split(':')[0]}`))
+    return setMany(entries, keepMs)
+  }
+  store.claim = (key, keepMs) => {
+    writes.push(`claim ${key.split(':')[0]}`)
+    return claim(key, keepMs)
+  }
+  return { store, writes }
+}
+
+test('asking for a nonce writes nothing; the nonce is letters and digits and carries its expiry', async () => {
+  let clock = Date.UTC(2026, 11, 13, 12)
+  const { store, writes } = countingStore(() => clock)
+  const auth = new Auth({ domain: 'purrfolioapp.com', secret: 'test-secret', store, now: () => clock })
+  const nonces = new Set<string>()
+  for (let i = 0; i < 50; i++) nonces.add((await auth.createChallenge()).nonce)
+  assert.equal(writes.length, 0)
+  assert.equal(nonces.size, 50)
+  for (const nonce of nonces) assert.match(nonce, /^[0-9a-f]{76}$/)
+  const { wallet, message, signature } = await signedIn(auth)
+  assert.equal((await auth.verifySignIn({ address: wallet.address, signedMessage: message, signature })).ok, true)
+  assert.deepEqual(writes, ['claim nonce-used'])
+})
+
+test('a bad signature, a forged or changed nonce, or another server\'s nonce writes nothing and fails', async () => {
+  const clock = Date.UTC(2026, 11, 13, 12)
+  const { store, writes } = countingStore(() => clock)
+  const auth = new Auth({ domain: 'purrfolioapp.com', secret: 'test-secret', store, now: () => clock })
+  const other = new Auth({ domain: 'purrfolioapp.com', secret: 'another-secret', now: () => clock })
+  const wallet = testWallet()
+  const tryNonce = async (nonce: string, signer = wallet) => {
+    const message = Buffer.from(signInMessage({ domain: 'purrfolioapp.com', address: wallet.address, nonce, issuedAt: new Date(clock).toISOString(), statement: 'hi', uri: 'https://purrfolioapp.com' }))
+    return auth.verifySignIn({ address: wallet.address, signedMessage: message, signature: sign(null, message, signer.privateKey) })
+  }
+  const good = (await auth.createChallenge()).nonce
+  // A later expiry written in, with the old mac.
+  const later = good.slice(0, 32) + (clock + 24 * 60 * 60 * 1000).toString(16).padStart(12, '0') + good.slice(44)
+  for (const nonce of [later, (await other.createChallenge()).nonce, good.slice(0, 75) + (good[75] === 'a' ? 'b' : 'a'), 'madeupnonce']) {
+    assert.deepEqual(await tryNonce(nonce), { ok: false, reason: 'nonce unknown or expired' })
+  }
+  assert.deepEqual(await tryNonce(good, testWallet()), { ok: false, reason: 'bad signature' })
+  assert.deepEqual(writes, [])
+  assert.equal((await tryNonce(good)).ok, true)
+})
+
+test('a nonce expires after 5 minutes, and two sign ins with one nonce at the same moment: only one gets in', async () => {
+  let clock = Date.UTC(2026, 11, 13, 12)
+  const auth = new Auth({ domain: 'purrfolioapp.com', secret: 'test-secret', now: () => clock })
+  const late = await signedIn(auth)
+  clock += 5 * 60 * 1000
+  assert.deepEqual(await auth.verifySignIn({ address: late.wallet.address, signedMessage: late.message, signature: late.signature }), { ok: false, reason: 'nonce unknown or expired' })
+  const twice = await signedIn(auth)
+  const input = { address: twice.wallet.address, signedMessage: twice.message, signature: twice.signature }
+  const results = await Promise.all([auth.verifySignIn(input), auth.verifySignIn(input), auth.verifySignIn(input)])
+  assert.equal(results.filter((result) => result.ok).length, 1)
+  // Used, it stays used until well past its expiry.
+  clock += 5 * 60 * 1000 + 30_000
+  assert.equal((await auth.verifySignIn(input)).ok, false)
+})
+
+test('a nonce of the old kind, asked for just before the deploy, still works once', async () => {
+  const store = new MemoryStore()
+  const auth = new Auth({ domain: 'purrfolioapp.com', secret: 'test-secret', store })
+  const wallet = testWallet()
+  const nonce = 'ab'.repeat(16)
+  await store.setMany([[`nonce:${nonce}`, true]], 5 * 60 * 1000)
+  const message = Buffer.from(signInMessage({ domain: 'purrfolioapp.com', address: wallet.address, nonce, issuedAt: new Date().toISOString(), statement: 'hi', uri: 'https://purrfolioapp.com' }))
+  const input = { address: wallet.address, signedMessage: message, signature: sign(null, message, wallet.privateKey) }
+  assert.equal((await auth.verifySignIn(input)).ok, true)
+  assert.equal((await auth.verifySignIn(input)).ok, false)
+})
+
+test('the database down when the nonce is marked used: no session is handed out', async () => {
+  const store = new MemoryStore()
+  store.claim = async () => Promise.reject(new Error('db down'))
+  const auth = new Auth({ domain: 'purrfolioapp.com', secret: 'test-secret', store })
+  const app = createApp({ auth })
+  const challenge = await (await app.request('/auth/challenge', { method: 'POST' })).json()
+  const wallet = testWallet()
+  const message = Buffer.from(signInMessage({ ...challenge, address: wallet.address }))
+  const response = await app.request('/auth/verify', { method: 'POST', body: JSON.stringify({ address: wallet.address, signedMessage: message.toString('base64'), signature: sign(null, message, wallet.privateKey).toString('base64') }) })
+  assert.equal(response.status, 500)
+  assert.ok(!(await response.text()).includes('token'))
+})
+
+test('every route refuses a body over 16 KB with 413, also one sent without its length', async () => {
+  assert.equal(MAX_BODY_BYTES, 16 * 1024)
+  const app = createApp({ auth: newAuth() })
+  const big = JSON.stringify({ address: 'x', pad: 'a'.repeat(MAX_BODY_BYTES) })
+  for (const path of ['/auth/verify', '/auth/challenge', '/wallets/check', '/recap', '/seal/prepare', '/nowhere']) {
+    const response = await app.request(path, { method: 'POST', body: big })
+    assert.equal(response.status, 413, path)
+    assert.deepEqual(await response.json(), { error: 'request too large' })
+  }
+  const stream = new ReadableStream({
+    start(controller) {
+      for (let i = 0; i < 20; i++) controller.enqueue(new TextEncoder().encode('a'.repeat(1024)))
+      controller.close()
+    },
+  })
+  const streamed = await app.request('/auth/verify', { method: 'POST', body: stream, duplex: 'half' } as RequestInit)
+  assert.equal(streamed.status, 413)
+  // Just under the limit is read as usual (and refused for what it says).
+  const fits = JSON.stringify({ address: 'x', pad: 'a'.repeat(MAX_BODY_BYTES - 40) })
+  assert.ok(Buffer.byteLength(fits) <= MAX_BODY_BYTES)
+  assert.equal((await app.request('/auth/verify', { method: 'POST', body: fits })).status, 400)
+  assert.equal((await app.request('/health')).status, 200)
 })
