@@ -74,3 +74,28 @@ test('with a year, what was read about a token stays to the end of that year', a
   assert.equal(state.calls, 3)
 })
 
+
+test('the first price of a listed coin, one call per coin, kept; a coin without a chart has none', async () => {
+  const state = { paths: [] as string[] }
+  const fetchFn = (async (input: string | URL | Request) => {
+    const url = new URL(String(input))
+    state.paths.push(url.pathname)
+    assert.equal(url.searchParams.get('days'), 'max')
+    if (url.pathname.includes('/gone/')) return Response.json({ error: 'coin not found' }, { status: 404 })
+    if (url.pathname.includes('/empty/')) return Response.json({ prices: [] })
+    return Response.json({ prices: [[Date.UTC(2024, 11, 18), 0.03], [Date.UTC(2024, 11, 17, 6), 0.04], [Date.UTC(2026, 11, 13), 0.01]] })
+  }) as typeof fetch
+  const coingecko = new Coingecko({ apiKey: 'test-key', fetchFn, sleep: async () => {}, maxPerMinute: 1_000_000 })
+  const infos = new TokenInfos({ coingecko, store: new MemoryStore() })
+  const counter = { calls: 0 }
+  const first = await infos.firstPrices(['pudgy-penguins', 'gone', 'empty', 'pudgy-penguins'], counter)
+  assert.equal(first.get('pudgy-penguins'), Date.UTC(2024, 11, 17, 6) / 1000, 'the earliest point, whatever the order')
+  assert.equal(first.get('gone'), null)
+  assert.equal(first.get('empty'), null)
+  assert.ok(state.paths.every((path) => path.endsWith('/market_chart')))
+  assert.equal(counter.calls, 3)
+  const again = await infos.firstPrices(['pudgy-penguins', 'gone'], counter)
+  assert.equal(again.get('pudgy-penguins'), Date.UTC(2024, 11, 17, 6) / 1000)
+  assert.equal(again.get('gone'), null)
+  assert.equal(counter.calls, 3, 'from the cache, the coins without a chart too')
+})

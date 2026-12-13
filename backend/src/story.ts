@@ -16,7 +16,7 @@ import { SOL_MINTS } from './tokens.ts'
 
 // Raised whenever the story gains or changes a field, so a stored recap of an older shape is
 // computed again instead of being shown with holes.
-export const STORY_VERSION = 14
+export const STORY_VERSION = 15
 
 export interface FirstTrade {
   // The ticker without the "$". The app adds it.
@@ -208,7 +208,8 @@ export interface StoryInput {
   now: number
   // True when the token still trades today.
   aliveOf: (token: string) => boolean
-  // UNIX seconds: when the token was launched, as far as Coingecko knows.
+  // UNIX seconds: when the token was launched, as far as Coingecko knows (the first price of a
+  // listed coin or the top pool of today, whichever is earlier).
   launchOf: (token: string) => number | null
   // The logo of a token on Coingecko's image servers.
   imageOf?: (token: string) => string | null

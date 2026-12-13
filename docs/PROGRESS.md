@@ -236,7 +236,7 @@ Data:
 - First trade passes over tokens without a Coingecko ticker and trades that are still 2025 on the phone's calendar. The mood of a day is looked up by the phone's calendar date.
 - Most traded and crypto age leave out SOL, liquid staking tokens, stablecoins and tokens without a ticker. A swap of two tokens counts for both.
 - "Still trades" = known to Coingecko, at least $1,000 in pools and any trade in the last 24 h. A token Coingecko does not know counts as gone.
-- Launch year = the oldest of a token's top pools (Coingecko's genesis date is empty for these tokens). The average is by tokens.
+- Launch year = the oldest of a token's top pools (Coingecko's genesis date is empty for these tokens). The average is by tokens. **Wrong, fixed 13 Dec:** tokens/multi gives one top pool only, see "Crypto age dated by the first price".
 - A hold runs from the first buy this year to the sale of everything (2% of the peak left counts as sold), over all wallets together. Transfers, buys before 2026 and dust under $5 are not seen. An open hold of a token that no longer trades is left out.
 - DNA eras are calendar quarters named winter, spring, summer, autumn. A leader needs 3 trades and 35% of the quarter. At most three eras are said.
 - You were early: the chart point must be within 8 days of the buy, "did not fall" means today is at least 70% of the peak after the buy, the growth is rounded down and holders to two digits. The Coingecko holders chart is weekly and starts around October 2024.
@@ -374,6 +374,15 @@ Share:
   - Logs and backups of Vercel (Hobby) and Supabase (Free): build notes, section 18.
   - Website: the three pages were already live when this list came. Their words and this repo's legal file are the same again, checked block by block (74 and 78). The drafts with the other design (outside this repo) carry PAGE 1, 2 and 3 word for word; their route patch no longer fits the website's code, because the website got its own Recap pages in the meantime.
   - Details: build notes, section 18.
+
+## Crypto age dated by the first price (13 Dec)
+
+- **The bug.** A user's recap said "your crypto taste is from 2026" with $PENGU as "brand new". $PENGU launched in December 2024. The launch date was the oldest of a token's top pools, but `tokens/multi?include=top_pools` gives **one** pool, the biggest today, and many big tokens moved to new pools: $PENGU, $BONK, $RAY, $JTO and $W all traded in a pool opened on 1 May 2026.
+- **Checked on 17 tokens with the key (69 calls).** The top pool gave the wrong year for 9 (also $PYTH, $RENDER, $HNT, $ORCA). The oldest pool on the first page of `tokens/{address}/pools` was still wrong for 5 (pool history on Coingecko starts in 2022, and $RENDER and $HNT came from other chains). The first point of `/coins/{id}/market_chart?days=max` gave the right year for all 17. It comes a few days to three weeks after the first pool of a new token, so the earlier of the two counts.
+- **Now.** Launch date = the earliest of: the first price of a listed coin (`TokenInfos.firstPrices`), the top pool, the wallet's first trade of the token. A token without a coin id (most pump.fun tokens) is dated as before.
+- **Cost.** One call per traded listed coin, kept for all users to the end of the year. A wallet trading 30 listed coins pays at most 30 calls once; a popular coin is paid once for everybody.
+- Story version 15: every stored recap is built once more when it is opened (the wallets come from the cache, so only the story's calls are paid). That counts as a new recap for the owner's 5 a day.
+- Tests: 121 pass (one test for the first price, one recap test where $PENGU's pool says 2026 and its first price 2024).
 
 ## Waiting on Foxy
 

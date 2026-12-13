@@ -3,7 +3,8 @@
 // - Token Info: its onchain tags and how many wallets hold it today
 // - the coin page: the Coingecko categories of a listed token
 // - the holders chart: how the number of holders grew
-// Used by the DNA (screen 6) and "You were early" (screen 7).
+// - the price chart of a listed coin: when it was first priced
+// Used by crypto age (screen 5), the DNA (screen 6) and "You were early" (screen 7).
 
 import { CoingeckoError, type CallCounter, type Coingecko } from './coingecko.ts'
 import { keepToYearEnd, type Store } from './store.ts'
@@ -12,6 +13,8 @@ const INFO_KEEP_MS = 24 * 60 * 60 * 1000
 // Categories of a coin change rarely.
 const CATEGORIES_KEEP_MS = 7 * 24 * 60 * 60 * 1000
 const CHART_KEEP_MS = 24 * 60 * 60 * 1000
+// The first price of a coin never changes.
+const FIRST_PRICE_KEEP_MS = 30 * 24 * 60 * 60 * 1000
 const SLICE = 24
 
 export interface TokenInfo {
@@ -71,6 +74,24 @@ export class TokenInfos {
       }
       return points.sort((a, b) => a[0] - b[0])
     })
+  }
+
+  // When Coingecko first had a price for every listed coin: UNIX seconds, null without a chart.
+  // The launch date of crypto age (screen 5). The top pool of a token is often much younger than
+  // the token (all of $PENGU, $BONK, $JTO, $RAY and $W traded in a pool opened on 1 May 2026), and
+  // the coin's genesis date is empty for nearly every Solana token. Checked on 17 tokens, 13 Dec:
+  // the first price gave the right year for all of them, the top pool for 8.
+  async firstPrices(coinIds: string[], counter?: CallCounter): Promise<Map<string, number | null>> {
+    const kept = await this.cached(coinIds, (id) => `firstprice:${id}`, FIRST_PRICE_KEEP_MS, async (id) => {
+      const body = await this.ask(`/coins/${encodeURIComponent(id)}/market_chart?vs_currency=usd&days=max&interval=daily`, counter)
+      let first = Infinity
+      for (const point of Array.isArray(body?.prices) ? body.prices : []) {
+        const at = Number(point?.[0])
+        if (Number.isFinite(at) && at > 0) first = Math.min(first, at)
+      }
+      return { at: Number.isFinite(first) ? Math.floor(first / 1000) : null }
+    })
+    return new Map([...kept].map(([id, value]) => [id, value.at]))
   }
 
   // A token Coingecko does not know answers 404: that is an empty answer, not a failure.

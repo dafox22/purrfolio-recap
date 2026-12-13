@@ -30,7 +30,12 @@ interface FakeTrade {
 const TOKEN_CALLS = 5
 const COIN_IDS: Record<string, string> = { usdc: 'usd-coin', usdt: 'tether' }
 // Tokens Coingecko knows by ticker only.
-const TICKERS: Record<string, string> = { jup: 'JUP', wif: 'WIF', bonk: 'BONK', mew: 'MEW', popcat: 'POPCAT' }
+const TICKERS: Record<string, string> = { jup: 'JUP', wif: 'WIF', bonk: 'BONK', mew: 'MEW', popcat: 'POPCAT', pengu: 'PENGU' }
+// Listed coins that are tokens (not stablecoins), with the day Coingecko first priced them.
+const LISTED: Record<string, string> = { pengu: 'pudgy-penguins' }
+const FIRST_PRICES: Record<string, number> = { 'pudgy-penguins': Date.UTC(2024, 11, 17) }
+// The one top pool tokens/multi gives. $PENGU's is far younger than $PENGU, like on Coingecko.
+const POOLS: Record<string, number> = { jup: Date.UTC(2024, 2, 19), wif: Date.UTC(2023, 10, 20), pengu: Date.UTC(2026, 4, 1) }
 // Onchain tags by token, for the DNA.
 const TAGS: Record<string, string[]> = { jup: ['Perpetuals Platforms'], wif: ['Dog'], bonk: ['Dog'], mew: ['Cat'], popcat: ['Cat'] }
 
@@ -50,8 +55,17 @@ function fakeCoingecko(trades: FakeTrade[], options: { endless?: boolean; failFi
       const addresses = url.pathname.split('/').at(-1)!.split(',')
       const data = addresses
         .filter((address) => COIN_IDS[address] || TICKERS[address])
-        .map((address) => ({ attributes: { address, symbol: TICKERS[address] ?? address.toUpperCase(), coingecko_coin_id: COIN_IDS[address] ?? null, total_reserve_in_usd: '50000', volume_usd: { h24: '900' } } }))
-      return Response.json({ data })
+        .map((address) => ({
+          attributes: { address, symbol: TICKERS[address] ?? address.toUpperCase(), coingecko_coin_id: COIN_IDS[address] ?? LISTED[address] ?? null, total_reserve_in_usd: '50000', volume_usd: { h24: '900' } },
+          relationships: { top_pools: { data: POOLS[address] ? [{ id: `pool_${address}` }] : [] } },
+        }))
+      const included = addresses.filter((address) => POOLS[address]).map((address) => ({ id: `pool_${address}`, attributes: { pool_created_at: new Date(POOLS[address]).toISOString() } }))
+      return Response.json({ data, included })
+    }
+    if (/\/coins\/[^/]+$/.test(url.pathname) && !url.pathname.endsWith('/markets')) return Response.json({ categories: ['Meme'] })
+    if (url.pathname.endsWith('/market_chart')) {
+      const first = FIRST_PRICES[url.pathname.split('/').at(-2)!]
+      return Response.json({ prices: first ? [[first, 0.03], [NOW, 0.01]] : [] })
     }
     if (url.pathname.endsWith('/info')) {
       const address = url.pathname.split('/').at(-2)!
@@ -364,6 +378,32 @@ test('with categories and holders the story has a DNA and "You were early"', asy
   assert.ok(job.story?.standing?.tokens.every((token) => token.alive && token.symbol))
   // Five token infos and five holder charts on top of the trades and the token facts.
   assert.equal(job.calls, yearWindows(2026, NOW).length + TOKEN_CALLS + 10)
+  assert.equal(lines.some((line) => line.includes('not loaded')), false)
+})
+
+test('crypto age: a listed coin is as old as its first price, not as its top pool', async () => {
+  const tokens = ['jup', 'wif', 'pengu']
+  const trades = Array.from({ length: 12 }, (_, i) => ({ wallet: WALLET, time: jan(1 + (i % 6)) + i, tx: `tx${i}`, from: 'usdc', to: tokens[i % 3] }))
+  // Without the first price $PENGU is dated by its pool of May 2026, cut to its first trade.
+  const before = setup(fakeCoingecko(trades))
+  const plain = await before.jobs.start(WALLET, [WALLET], 'UTC')
+  await before.jobs.idle()
+  assert.deepEqual((await before.jobs.get(plain.id))!.story?.age?.youngest, { symbol: 'PENGU', year: 2026, image: null })
+
+  const fake = fakeCoingecko(trades)
+  const { jobs, lines } = setup(fake, { infos: true })
+  const started = await jobs.start(WALLET, [WALLET], 'UTC')
+  await jobs.idle()
+  const job = (await jobs.get(started.id))!
+  assert.deepEqual(job.story?.age, {
+    year: 2024,
+    tokens: 3,
+    oldest: { symbol: 'WIF', year: 2023, image: null },
+    youngest: { symbol: 'PENGU', year: 2024, image: null },
+  })
+  // On top of three token infos, the categories of $PENGU and three holder charts: one price
+  // chart, for the one listed coin.
+  assert.equal(job.calls, yearWindows(2026, NOW).length + TOKEN_CALLS + 3 + 1 + 3 + 1)
   assert.equal(lines.some((line) => line.includes('not loaded')), false)
 })
 

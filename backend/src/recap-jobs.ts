@@ -294,12 +294,18 @@ export class RecapJobs {
       kindOf: kindFinder(facts, kinds),
       aliveOf: (token: string) => stillTrades(facts.get(token)),
     }
-    const taste = await this.taste(traded, base, facts, counter)
+    const [taste, firstPrices] = await Promise.all([this.taste(traded, base, facts, counter), this.firstPrices(traded, base, facts, counter)])
     return buildStory({
       ...base,
       moods,
       now: Math.floor(this.now() / 1000),
-      launchOf: (token) => facts.get(token)?.poolCreatedAt ?? null,
+      // The earliest date Coingecko has: the first price of a listed coin or its top pool today.
+      // Both can only be later than the launch. (The story takes the first trade into account too.)
+      launchOf: (token) => {
+        const coinId = facts.get(token)?.coinId
+        const dates = [facts.get(token)?.poolCreatedAt, coinId ? firstPrices.get(coinId) : null].filter((at): at is number => typeof at === 'number')
+        return dates.length > 0 ? Math.min(...dates) : null
+      },
       imageOf: (token) => facts.get(token)?.imageUrl ?? null,
       nameOf: (token) => facts.get(token)?.name ?? null,
       ...taste,
@@ -334,6 +340,24 @@ export class RecapJobs {
     } catch {
       this.log('token categories and holders were not loaded')
       return {}
+    }
+  }
+
+  // When each traded listed coin was first priced, for crypto age. One call per coin, kept for
+  // all users. Without it the age comes from the top pool alone, as before.
+  private async firstPrices(
+    traded: string[],
+    base: Parameters<typeof firstBuys>[0],
+    facts: Awaited<ReturnType<Tokens['facts']>>,
+    counter: { calls: number },
+  ): Promise<Map<string, number | null>> {
+    if (!this.infos) return new Map()
+    try {
+      const coinIds = traded.filter((token) => base.kindOf(token) === 'token').map((token) => facts.get(token)?.coinId).filter((id): id is string => !!id)
+      return await this.infos.firstPrices(coinIds, counter)
+    } catch {
+      this.log('first prices were not loaded')
+      return new Map()
     }
   }
 

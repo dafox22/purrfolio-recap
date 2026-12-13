@@ -34,8 +34,9 @@ export interface TokenFacts {
   // Money in all its pools, and what traded in the last 24 hours. Both say if it "still trades".
   liquidityUsd: number | null
   volume24hUsd: number | null
-  // UNIX seconds: when the oldest of its top pools was created. The nearest thing Coingecko has to
-  // a launch date (the genesis date of a coin is empty for nearly every Solana token).
+  // UNIX seconds: when the oldest of its top pools was created. tokens/multi gives only one top
+  // pool, the biggest today, which is often much younger than the token. Crypto age takes the
+  // first price of a listed coin when it is earlier (TokenInfos.firstPrices).
   poolCreatedAt: number | null
 }
 
