@@ -613,3 +613,20 @@ Same as section 19, with the wallet name "Recap" (section 21) and the notes for 
 ## 25. Bot verdict kept to the end of the year, switched off (Foxy, 13 Dec)
 
 A wallet that broke a bot rule (more than 40 pages in one window, or more than 25 000 rows in the year) can be kept as `bot:2026:<wallet>` in the shared cache to the end of the year, so the next recap with it costs no calls (audit M1). It is a new fact about a wallet, so it is **off** until the privacy page names it: `KEEP_BOT_VERDICTS=1` on the server switches it on, anything else leaves it off. Off, nothing is written and a bot wallet is read again as before. A cache that cannot be read or written only means the wallet is read again.
+
+## 26. Telegram alerts (Foxy, 13 Dec)
+
+`backend/src/alerts.ts`. Only with `TELEGRAM_BOT_TOKEN` and `TELEGRAM_CHAT_ID` on the server; without them nothing is sent and nothing is counted. A message carries numbers only, never a wallet, an account or the token. Each kind at most once an hour (over all server instances, through the shared cache; two at the same moment may both send). Telegram failing, or the counts failing, never touches a recap.
+
+| Kind | Level (Claude's proposal, waiting for Foxy's yes) |
+|---|---|
+| Calls of the UTC day | 50 %, 80 %, 100 % of 125 000, each once a day, only the highest passed |
+| Calls of the month | 70 %, 90 % of 470 000, each once a month |
+| Waiting line started | the first recap that waits for 00:00 UTC, once a day |
+| Signed in wallets past their 1 000 calls of the day | 3 or more that spent in the last hour |
+| New accounts | 100 or more whose first recap was asked for in the last hour |
+| 429 from Coingecko | 20 in 5 minutes in one server instance |
+| Failed recaps | 10 or more and at least 10 % of the recaps asked for in the last hour |
+
+- The counts come from the database (`alert_counts`, `backend/supabase/2026-12-alerts.sql`), at most every 5 minutes for each server instance, as recaps start and end. "New account" is a wallet with no older recap kept; the database keeps no list of accounts.
+- The 429s are counted in the server instance that got them, not in the database.

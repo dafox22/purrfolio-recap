@@ -234,6 +234,12 @@ class SupabaseJobStore implements JobStore {
     const total = await ask<number | null>('owner calls', this.db.rpc('owner_calls_add', { who: owner, add_calls: Math.max(0, Math.round(add)) }))
     return Number(total ?? 0)
   }
+
+  async alertCounts(ownerMax: number) {
+    const row = await ask<Record<string, unknown> | null>('alert counts', this.db.rpc('alert_counts', { owner_max: ownerMax }))
+    const count = (name: string) => Number(row?.[name] ?? 0) || 0
+    return { dayCalls: count('day_calls'), monthCalls: count('month_calls'), ownersSpent: count('owners_spent'), newOwners: count('new_owners'), created: count('created'), failed: count('failed') }
+  }
 }
 
 // The goals sealed onchain and the tries of each wallet (tables promises and seal_tries).

@@ -37,6 +37,8 @@ export interface CoingeckoOptions {
   // process counts alone.
   reserve?: (maxPerMinute: number, wanted: number) => Promise<number>
   maxConcurrent?: number
+  // Told of every 429 answer (the Telegram alerts count them). Must not throw.
+  onRateLimited?: () => void
   sleep?: (ms: number) => Promise<void>
   now?: () => number
 }
@@ -56,9 +58,11 @@ export class Coingecko {
   private active = 0
   private waiting: (() => void)[] = []
 
+  private onRateLimited: () => void
   constructor(options: CoingeckoOptions) {
     this.apiKey = options.apiKey
     this.baseUrl = options.baseUrl ?? BASE_URL
+    this.onRateLimited = options.onRateLimited ?? (() => {})
     this.fetchFn = options.fetchFn ?? fetch
     this.maxPerMinute = options.maxPerMinute ?? 450
     this.reserve = options.reserve
@@ -91,6 +95,7 @@ export class Coingecko {
         }
         if (response.ok) return await response.json()
         if (response.status === 429 || response.status >= 500) {
+          if (response.status === 429) this.onRateLimited()
           lastError = new CoingeckoError(response.status, `Coingecko answered ${response.status}`)
           await this.sleep(backoff(attempt, response.headers.get('retry-after')))
           continue

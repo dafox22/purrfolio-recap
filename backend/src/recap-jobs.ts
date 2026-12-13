@@ -129,6 +129,9 @@ export interface RecapJobsOptions {
   workBudgetMs?: number
   // Keep "this wallet is a bot" to the end of the year (env KEEP_BOT_VERDICTS=1). Off by default.
   keepBotVerdicts?: boolean
+  // The Telegram alerts (alerts.ts). Told when the waiting line starts, and asked to look at the
+  // counts as recaps start and end; they decide themselves how often they really look.
+  alerts?: { check(): Promise<void>; queueStarted(): Promise<void> }
 }
 
 export class RecapJobs {
@@ -141,6 +144,7 @@ export class RecapJobs {
   private now: () => number
   private log: (line: string) => void
   private keepBotVerdicts: boolean
+  private alerts: RecapJobsOptions['alerts']
   // The place in line of jobs asked for in the last AHEAD_KEEP_MS (see ahead()).
   private aheadKept = new Map<string, { at: number; value: number }>()
   // The go of drain() that is running in this process, if any.
@@ -163,12 +167,24 @@ export class RecapJobs {
     this.workBudgetMs = options.workBudgetMs ?? WORK_BUDGET_MS
     this.markSecret = options.markSecret ?? 'local'
     this.keepBotVerdicts = options.keepBotVerdicts ?? false
+    this.alerts = options.alerts
+  }
+
+  // An alert runs beside the recap: whatever it does, the recap goes on.
+  private alert(work: (alerts: NonNullable<RecapJobsOptions['alerts']>) => Promise<void>) {
+    if (!this.alerts) return
+    try {
+      this.background(work(this.alerts).catch(() => {}))
+    } catch {
+      // An alert that throws at once is dropped too.
+    }
   }
 
   // The same wallet set gets the same job to the end of the recap year, so opening the recap
   // again costs no calls. (The database keeps the newest finished recap of a set that long; the
   // other jobs go after two days and are then made again from the kept wallets.)
   async start(owner: string, wallets: string[], timeZone: string, limits: { addedWallets?: number } = {}): Promise<Job> {
+    this.alert((alerts) => alerts.check())
     const key = `${[...wallets].sort().join(',')}|${timeZone}`
     const known = await this.store.findFresh(owner, key, this.now() < yearEnd ? 0 : this.now() - JOB_TTL_MS)
     // A story that missed a part because Coingecko failed is made again on the same job.
@@ -212,8 +228,10 @@ export class RecapJobs {
       ...(answer === 'wait' ? { runDay: utcDay(this.now() + DAY_MS) } : {}),
     }
     await this.store.create(job)
-    if (answer === 'wait') this.log('recap waits for the next day')
-    else this.spawn(job.id)
+    if (answer === 'wait') {
+      this.log('recap waits for the next day')
+      this.alert((alerts) => alerts.queueStarted())
+    } else this.spawn(job.id)
     return job
   }
 
@@ -629,6 +647,7 @@ export class RecapJobs {
     }
     const partial = patch.story?.partial ? ' partial' : ''
     this.log(`recap ${patch.status}${partial}${again ? ' again' : ''}: wallets=${job.wallets.length} calls=${job.calls + calls} rows=${patch.rows ?? job.rows} decisions=${decisions} ms=${ms}`)
+    this.alert((alerts) => alerts.check())
   }
 }
 

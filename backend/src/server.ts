@@ -9,11 +9,12 @@ import { randomBytes } from 'node:crypto'
 import { serve } from '@hono/node-server'
 import { waitUntil } from '@vercel/functions'
 import { Hono } from 'hono'
+import { Alerts } from './alerts.ts'
 import { Auth } from './auth.ts'
 import { Coingecko } from './coingecko.ts'
 import { MemoryJobStore } from './job-store.ts'
 import { Market } from './market.ts'
-import { RECAP_YEAR, RecapJobs } from './recap-jobs.ts'
+import { DAY_MAX_CALLS, MONTH_MAX_CALLS, OWNER_MAX_DAY_CALLS, RECAP_YEAR, RecapJobs } from './recap-jobs.ts'
 import { createApp } from './routes.ts'
 import { MemoryPromiseStore, Seals } from './seal.ts'
 import { holdsGenesisToken } from './seeker.ts'
@@ -40,8 +41,17 @@ if (hosted && (!supabaseUrl || !supabaseKey)) throw new Error('SUPABASE_URL and 
 const supabase = supabaseUrl && supabaseKey ? connectSupabase(supabaseUrl, supabaseKey) : null
 
 const store = supabase?.store ?? new MemoryStore()
-const coingecko = apiKey ? new Coingecko({ apiKey, reserve: supabase?.reserve }) : undefined
 const jobStore = supabase?.jobs ?? new MemoryJobStore()
+// Telegram alerts: numbers only, at most one of a kind an hour. Off without both variables.
+const alerts = new Alerts({
+  token: process.env.TELEGRAM_BOT_TOKEN,
+  chatId: process.env.TELEGRAM_CHAT_ID,
+  cache: store,
+  counts: () => jobStore.alertCounts(OWNER_MAX_DAY_CALLS),
+  dayMaxCalls: DAY_MAX_CALLS,
+  monthMaxCalls: MONTH_MAX_CALLS,
+})
+const coingecko = apiKey ? new Coingecko({ apiKey, reserve: supabase?.reserve, onRateLimited: () => alerts.rateLimited() }) : undefined
 // The $SOL line belongs to no recap: its calls are added to the day's count here (audit L2).
 const market = coingecko ? new Market({ coingecko, store, usage: (calls) => jobStore.addUsage({ recaps: 0, botHits: 0, calls, ms: 0 }) }) : undefined
 const jobs = coingecko
@@ -57,6 +67,7 @@ const jobs = coingecko
       background: hosted ? (work) => waitUntil(work) : undefined,
       // Off until the privacy page names it (Foxy, 13 Dec).
       keepBotVerdicts: process.env.KEEP_BOT_VERDICTS === '1',
+      alerts: alerts.on ? alerts : undefined,
     })
   : undefined
 

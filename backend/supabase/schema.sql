@@ -325,6 +325,34 @@ $$;
 revoke execute on function public.owner_calls_add(text, int) from public, anon, authenticated;
 grant execute on function public.owner_calls_add(text, int) to service_role;
 
+-- Numbers for the Telegram alerts (backend/src/alerts.ts). Only counts leave the database.
+-- Recaps asked for in the last hour.
+create index if not exists jobs_created on public.jobs (created_at);
+
+create or replace function public.alert_counts(owner_max int)
+returns jsonb
+language sql
+stable
+as $$
+  select jsonb_build_object(
+    'day_calls', coalesce((select u.calls from public.usage u where u.day = current_date), 0),
+    'month_calls', coalesce((select sum(u.calls) from public.usage u where u.day >= date_trunc('month', current_date)), 0),
+    -- Signed in wallets past their calls of the day that spent in the last hour.
+    'owners_spent', (select count(*) from public.owner_calls o
+      where o.day = current_date and o.calls >= owner_max and o.updated_at > now() - interval '1 hour'),
+    -- Accounts whose first recap was asked for in the last hour: no older job of theirs is kept.
+    'new_owners', (select count(*) from (
+        select distinct j.owner from public.jobs j where j.created_at > now() - interval '1 hour'
+      ) r
+      where not exists (select 1 from public.jobs o where o.owner = r.owner and o.created_at <= now() - interval '1 hour')),
+    'created', (select count(*) from public.jobs j where j.created_at > now() - interval '1 hour'),
+    'failed', (select count(*) from public.jobs j where j.created_at > now() - interval '1 hour' and j.status = 'failed')
+  );
+$$;
+
+revoke execute on function public.alert_counts(int) from public, anon, authenticated;
+grant execute on function public.alert_counts(int) to service_role;
+
 -- Daily housekeeping: drops what is expired or old, returns the totals of this month.
 --
 -- Recap jobs (Foxy, 10 Dec): the newest finished recap of a wallet set is kept until the end of

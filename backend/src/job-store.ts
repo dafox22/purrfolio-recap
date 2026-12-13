@@ -4,6 +4,7 @@
 
 import type { Decision } from './decisions.ts'
 import type { Story } from './story.ts'
+import type { AlertCounts } from './alerts.ts'
 
 // waiting: asked for when the day's Coingecko calls were used up. It starts after 00:00 UTC of its
 // run day (runDay), in the order the waiting recaps were asked for (RecapJobs.drain).
@@ -113,6 +114,10 @@ export interface JobStore {
   // Adds Coingecko calls to what this signed in wallet spent today (UTC) and returns today's
   // total; with 0 only reads it. Kept for three days (daily_cleanup).
   ownerCalls(owner: string, add: number): Promise<number>
+  // Numbers for the alerts (alerts.ts), nothing else: calls today and this month, signed in
+  // wallets past `ownerMax` calls today that spent in the last hour, accounts whose first recap
+  // was asked for in the last hour, and recaps asked for in the last hour (all, and failed).
+  alertCounts(ownerMax: number): Promise<AlertCounts>
 }
 
 // Waiting recaps go in the order they were asked for; the id decides between two of the same moment.
@@ -125,8 +130,9 @@ export class MemoryJobStore implements JobStore {
   // Usage per UTC day, as in the database.
   private usage = new Map<string, Usage>()
   private marksOf = new Map<string, Set<string>>()
-  // Calls per signed in wallet and UTC day, as `owner|2026-12-14`.
+  // Calls per signed in wallet and UTC day, as `owner|2026-12-14`, and when they last grew.
   private spentOf = new Map<string, number>()
+  private spentAt = new Map<string, number>()
 
   constructor(now: () => number = Date.now) {
     this.now = now
@@ -254,8 +260,28 @@ export class MemoryJobStore implements JobStore {
   async ownerCalls(owner: string, add: number) {
     const key = `${owner}|${this.day()}`
     const total = (this.spentOf.get(key) ?? 0) + Math.max(0, add)
-    if (add > 0) this.spentOf.set(key, total)
+    if (add > 0) {
+      this.spentOf.set(key, total)
+      this.spentAt.set(key, this.now())
+    }
     return total
+  }
+
+  async alertCounts(ownerMax: number) {
+    const hourAgo = this.now() - 60 * 60 * 1000
+    let ownersSpent = 0
+    for (const [key, calls] of this.spentOf) if (key.endsWith(`|${this.day()}`) && calls >= ownerMax && (this.spentAt.get(key) ?? 0) > hourAgo) ownersSpent++
+    const first = new Map<string, number>()
+    for (const job of this.jobs.values()) first.set(job.owner, Math.min(first.get(job.owner) ?? Infinity, job.createdAt))
+    const recent = [...this.jobs.values()].filter((job) => job.createdAt > hourAgo)
+    return {
+      dayCalls: this.usage.get(this.day())?.calls ?? 0,
+      monthCalls: this.month().calls,
+      ownersSpent,
+      newOwners: [...first.values()].filter((at) => at > hourAgo).length,
+      created: recent.length,
+      failed: recent.filter((job) => job.status === 'failed').length,
+    }
   }
 
   async addUsage(usage: Usage) {
