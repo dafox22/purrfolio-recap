@@ -90,11 +90,16 @@ export class Market {
   private now: () => number
   private pending = new Map<number, Promise<SolYear | null>>()
   private pendingMoods = new Map<number, Promise<Moods>>()
+  private usage: ((calls: number) => Promise<unknown>) | undefined
 
-  constructor(options: { coingecko: Coingecko; store: Store; now?: () => number }) {
+  // `usage` is told the calls of the $SOL line, which belongs to no recap, so the day's count of
+  // calls (and its stop) has them too. The calls of the market moods count for the recap that
+  // loaded them.
+  constructor(options: { coingecko: Coingecko; store: Store; now?: () => number; usage?: (calls: number) => Promise<unknown> }) {
     this.coingecko = options.coingecko
     this.store = options.store
     this.now = options.now ?? Date.now
+    this.usage = options.usage
   }
 
   async solYear(year: number): Promise<SolYear | null> {
@@ -112,7 +117,14 @@ export class Market {
   private async load(year: number): Promise<SolYear | null> {
     const from = Date.UTC(year, 0, 1) / 1000
     const to = Math.min(Date.UTC(year + 1, 0, 1) / 1000, Math.floor(this.now() / 1000))
-    const body = await this.coingecko.get(`/coins/solana/market_chart/range?vs_currency=usd&from=${from}&to=${to}`)
+    const counter: CallCounter = { calls: 0 }
+    let body: any
+    try {
+      body = await this.coingecko.get(`/coins/solana/market_chart/range?vs_currency=usd&from=${from}&to=${to}`, counter)
+    } finally {
+      // Retries count too. A count that cannot be saved does not stop the line.
+      if (counter.calls > 0) await this.usage?.(counter.calls).catch(() => {})
+    }
     const value = toSolYear(year, body?.prices ?? [])
     if (value) await this.store.setMany([[`sol:${year}`, value]], KEEP_MS)
     return value

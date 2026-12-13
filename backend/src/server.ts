@@ -40,7 +40,9 @@ const supabase = supabaseUrl && supabaseKey ? connectSupabase(supabaseUrl, supab
 
 const store = supabase?.store ?? new MemoryStore()
 const coingecko = apiKey ? new Coingecko({ apiKey, reserve: supabase?.reserve }) : undefined
-const market = coingecko ? new Market({ coingecko, store }) : undefined
+const jobStore = supabase?.jobs ?? new MemoryJobStore()
+// The $SOL line belongs to no recap: its calls are added to the day's count here (audit L2).
+const market = coingecko ? new Market({ coingecko, store, usage: (calls) => jobStore.addUsage({ recaps: 0, botHits: 0, calls, ms: 0 }) }) : undefined
 const jobs = coingecko
   ? new RecapJobs({
       coingecko,
@@ -48,7 +50,7 @@ const jobs = coingecko
       market,
       infos: new TokenInfos({ coingecko, store, year: RECAP_YEAR }),
       cache: store,
-      store: supabase?.jobs ?? new MemoryJobStore(),
+      store: jobStore,
       markSecret: secret,
       // On Vercel the function may go on with the job after the answer is sent.
       background: hosted ? (work) => waitUntil(work) : undefined,

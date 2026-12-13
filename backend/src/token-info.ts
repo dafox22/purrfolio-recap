@@ -6,8 +6,9 @@
 // - the price chart of a listed coin: when it was first priced
 // Used by crypto age (screen 5), the DNA (screen 6) and "You were early" (screen 7).
 
-import { CoingeckoError, type CallCounter, type Coingecko } from './coingecko.ts'
+import { CallCapError, CoingeckoError, type CallCounter, type Coingecko } from './coingecko.ts'
 import { keepToYearEnd, type Store } from './store.ts'
+import { deferred, hasRoom, type Deferred } from './flight.ts'
 
 const INFO_KEEP_MS = 24 * 60 * 60 * 1000
 // Categories of a coin change rarely.
@@ -33,6 +34,9 @@ export class TokenInfos {
   private store: Store
   private now: () => number
   private year: number | undefined
+  // What this process is fetching right now, by cache key. A recap that needs the same token
+  // waits for that call instead of paying its own (a wave of users shares the popular tokens).
+  private inFlight = new Map<string, Promise<unknown>>()
 
   // With `year`, what was read about a token stays to the end of that year (Foxy, 11 Dec), so
   // a token costs its calls once. The holders "today" are then the holders of the day it was
@@ -51,7 +55,7 @@ export class TokenInfos {
       const a = body?.data?.attributes ?? {}
       const holders = Number(a.holders?.count)
       return { address, tags: strings(a.categories), holders: Number.isFinite(holders) && holders > 0 ? holders : null }
-    })
+    }, counter)
   }
 
   // The Coingecko categories of every listed coin.
@@ -59,7 +63,7 @@ export class TokenInfos {
     return this.cached(coinIds, (id) => `coincat:${id}`, CATEGORIES_KEEP_MS, async (id) => {
       const body = await this.ask(`/coins/${encodeURIComponent(id)}?localization=false&tickers=false&market_data=false&community_data=false&developer_data=false&sparkline=false`, counter)
       return strings(body?.categories)
-    })
+    }, counter)
   }
 
   // The holders of a token over time, oldest first. Empty when Coingecko has no chart for it.
@@ -73,7 +77,7 @@ export class TokenInfos {
         if (Number.isFinite(at) && Number.isFinite(count)) points.push([Math.floor(at > 1e11 ? at / 1000 : at), count])
       }
       return points.sort((a, b) => a[0] - b[0])
-    })
+    }, counter)
   }
 
   // When Coingecko first had a price for every listed coin: UNIX seconds, null without a chart.
@@ -90,7 +94,7 @@ export class TokenInfos {
         if (Number.isFinite(at) && at > 0) first = Math.min(first, at)
       }
       return { at: Number.isFinite(first) ? Math.floor(first / 1000) : null }
-    })
+    }, counter)
     return new Map([...kept].map(([id, value]) => [id, value.at]))
   }
 
@@ -108,23 +112,76 @@ export class TokenInfos {
     }
   }
 
-  private async cached<T>(ids: string[], keyOf: (id: string) => string, keepMs: number, fetchOne: (id: string) => Promise<T>): Promise<Map<string, T>> {
+  // What the cache has costs no call. What another recap of this process is fetching right now
+  // is waited for. The rest is fetched with this recap's counter.
+  private async cached<T>(
+    ids: string[],
+    keyOf: (id: string) => string,
+    keepMs: number,
+    fetchOne: (id: string) => Promise<T>,
+    counter?: CallCounter,
+  ): Promise<Map<string, T>> {
     const wanted = [...new Set(ids)]
     const kept = await this.store.getMany<T>(wanted.map(keyOf))
     const found = new Map<string, T>()
-    const missing: string[] = []
+    const mine: string[] = []
+    const theirs: [string, Promise<unknown>][] = []
+    const claims = new Map<string, Deferred<T>>()
+    // No await from the check to the claim: two recaps never both claim the same token.
     for (const id of wanted) {
       const value = kept.get(keyOf(id))
-      if (value !== undefined) found.set(id, value)
-      else missing.push(id)
+      if (value !== undefined) {
+        found.set(id, value)
+        continue
+      }
+      const flying = this.inFlight.get(keyOf(id))
+      if (flying) {
+        theirs.push([id, flying])
+        continue
+      }
+      const claim = deferred<T>()
+      claims.set(id, claim)
+      this.inFlight.set(keyOf(id), claim.promise)
+      mine.push(id)
     }
-    // In slices, each saved as soon as it is in: a job that runs out of time does not pay twice.
-    for (let i = 0; i < missing.length; i += SLICE) {
-      const fresh = await Promise.all(missing.slice(i, i + SLICE).map(async (id) => [id, await fetchOne(id)] as [string, T]))
-      for (const [id, value] of fresh) found.set(id, value)
-      const keep = this.year === undefined ? keepMs : keepToYearEnd(this.now(), this.year, keepMs)
-      await this.store.setMany(fresh.map(([id, value]) => [keyOf(id), value] as [string, T]), keep)
+    const own = async () => {
+      // In slices, each saved as soon as it is in: a job that runs out of time does not pay twice.
+      for (let i = 0; i < mine.length; i += SLICE) {
+        const slice = mine.slice(i, i + SLICE)
+        try {
+          const fresh = await Promise.all(slice.map(async (id) => [id, await fetchOne(id)] as [string, T]))
+          const keep = this.year === undefined ? keepMs : keepToYearEnd(this.now(), this.year, keepMs)
+          await this.store.setMany(fresh.map(([id, value]) => [keyOf(id), value] as [string, T]), keep)
+          for (const [id, value] of fresh) {
+            found.set(id, value)
+            claims.get(id)!.resolve(value)
+          }
+        } catch (error) {
+          // Everyone who waits for these gets the error, never an empty answer that could be kept.
+          for (const id of mine.slice(i)) {
+            claims.get(id)!.reject(error)
+            this.inFlight.delete(keyOf(id))
+          }
+          throw error
+        }
+        for (const id of slice) this.inFlight.delete(keyOf(id))
+      }
     }
+    const waited = async () => {
+      await Promise.all(
+        theirs.map(async ([id, flying]) => {
+          try {
+            found.set(id, (await flying) as T)
+          } catch (error) {
+            // The recap that asked first ran out of its own calls. This one asks with its own.
+            if (!(error instanceof CallCapError) || !hasRoom(counter)) throw error
+            const again = await this.cached([id], keyOf, keepMs, fetchOne, counter)
+            if (again.has(id)) found.set(id, again.get(id)!)
+          }
+        }),
+      )
+    }
+    await Promise.all([own(), waited()])
     return found
   }
 }
