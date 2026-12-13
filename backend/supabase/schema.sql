@@ -206,6 +206,9 @@ $$;
 -- finished one for the same owner and wallet set. From the day below on, every job goes after
 -- 2 days again. The Recap privacy page names the same day: change both together.
 -- No job younger than 2 days is ever removed, so a recap somebody is looking at stays.
+-- A job that has a story is a finished recap even while it is not ready (13 Dec): a partial
+-- story is made again on the same job, which is queued or running meanwhile (recap-jobs.ts,
+-- reopen). If its worker died then, the job keeps its story and the next opening carries on.
 create or replace function public.daily_cleanup()
 returns table (recaps bigint, bot_hits bigint, calls bigint, ms bigint)
 language plpgsql
@@ -218,7 +221,7 @@ begin
   where j.created_at < now() - interval '2 days'
     and (
       now() >= recaps_kept_until
-      or j.status <> 'ready'
+      or (j.status <> 'ready' and j.story is null)
       or exists (
         select 1 from public.jobs n
         where n.owner = j.owner and n.key = j.key and n.status = 'ready' and n.created_at > j.created_at

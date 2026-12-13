@@ -392,7 +392,7 @@ Share:
   - L4: `TokenInfos` keeps only a 404 as an empty answer. A 400 is an error and is not kept.
   - I4: `from` and `to` of wallet trades are inclusive to the second. Comment, test fake and a test for a row on the edge of two windows.
 - Story version stays 15. Tests: 129 pass.
-- **Open for Foxy:** H1 (a hold sold in pieces under $5 reads as still held; proposal in section 8 of the audit, it needs the kept wallets read again), M1 (keep the bot verdict, waits for a sentence on the privacy page), M2 and M3 (product questions). Known risk: while a partial story is made again its job is `queued`, and `daily_cleanup` would remove it if its worker died and the job is older than 2 days (SQL change proposed in the audit, not done).
+- **Open for Foxy:** H1 (a hold sold in pieces under $5 reads as still held; proposal in section 8 of the audit, it needs the kept wallets read again), M1 (keep the bot verdict, waits for a sentence on the privacy page), M2 and M3 (product questions). `daily_cleanup` no longer removes a job that has a story while it is not ready (a partial story being made again), so a dead worker does not cost the owner a new recap. Tested in PGlite on the whole schema.
 
 ## Waiting on Foxy
 
