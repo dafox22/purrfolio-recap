@@ -10,6 +10,9 @@ import { canonicalTimeZone, nextPollMs, RECAP_YEAR, RecapRefused, type Job, type
 import type { Seals } from './seal.ts'
 
 export const MAX_WALLETS = 10
+// A chain of /cron/drain goes ends after this many goes (about 80 s each), whatever is left: the
+// scheduler starts a new chain the next day, and every phone that asks starts a go too.
+export const MAX_DRAIN_HOPS = 400
 
 type Check = { ok: true; wallets: string[] } | { ok: false; status: 400; error: string }
 
@@ -28,7 +31,10 @@ function checkWallets(input: unknown): Check {
 // `ahead`: for a job that is not finished, how many recaps are in line before it. A number
 // only, nothing of the other jobs. Left out when it is not known.
 // `nextPollMs`: for a job that is not finished, when the phone should ask again (apps from v4).
-function publicJob(job: Job, ahead: number | null = null) {
+// A waiting job (apps from v4) carries `resetAt` (ms, 00:00 UTC when it starts), `position` (its
+// place among the waiting ones, 1 first; left out when not known) and `nextPollMs`.
+type Waiting = Awaited<ReturnType<RecapJobs['waiting']>>
+function publicJob(job: Job, ahead: number | null = null, waiting: Waiting | null = null) {
   const unfinished = job.status === 'queued' || job.status === 'running'
   return {
     jobId: job.id,
@@ -36,6 +42,7 @@ function publicJob(job: Job, ahead: number | null = null) {
     wallets: job.wallets.length,
     ...(ahead === null ? {} : { ahead }),
     ...(unfinished ? { nextPollMs: nextPollMs(ahead) } : {}),
+    ...(waiting ? { resetAt: waiting.resetAt, nextPollMs: waiting.nextPollMs, ...(waiting.position === null ? {} : { position: waiting.position }) } : {}),
     ...(job.status === 'bot' ? { botWallet: job.botWallet } : {}),
     ...(job.status === 'ready' ? { story: job.story } : {}),
   }
@@ -50,10 +57,13 @@ export interface AppOptions {
   // The daily housekeeping (hosted only) and the secret its caller must send.
   daily?: () => Promise<unknown>
   cronSecret?: string
+  // How /cron/drain asks for its next go. For tests.
+  fetchFn?: typeof fetch
 }
 
 export function createApp(options: AppOptions) {
   const { auth, jobs, market, seals, daily, cronSecret } = options
+  const drainFetch = options.fetchFn ?? fetch
   const app = new Hono()
   const session = (c: Context) => auth.readSession(c.req.header('authorization')?.replace(/^Bearer /, ''))
   const json = async (c: Context) => (await c.req.json().catch(() => null)) as Record<string, unknown> | null
@@ -98,6 +108,9 @@ export function createApp(options: AppOptions) {
     const timeZone = canonicalTimeZone(body?.timeZone) ?? 'UTC'
     try {
       const job = await jobs.start(signedIn, check.wallets, timeZone)
+      // The day's calls are used up: the recap waits for 00:00 UTC. Apps up to v3 know only the
+      // refusal and show their "come back tomorrow" line for "busy"; apps from v4 read the job.
+      if (job.status === 'waiting') return c.json({ error: 'no new recap right now', reason: 'busy', ...publicJob(job, null, await jobs.waiting(job)) }, 429)
       return c.json(publicJob(job, await jobs.ahead(job)))
     } catch (error) {
       if (!(error instanceof RecapRefused)) throw error
@@ -111,6 +124,7 @@ export function createApp(options: AppOptions) {
     if (!signedIn) return c.json({ error: 'not signed in' }, 401)
     const job = await jobs?.get(c.req.param('id'))
     if (!jobs || !job || job.owner !== signedIn) return c.json({ error: 'not found' }, 404)
+    if (job.status === 'waiting') return c.json(publicJob(job, null, await jobs.waiting(job)))
     return c.json(publicJob(job, await jobs.ahead(job)))
   })
 
@@ -178,12 +192,30 @@ export function createApp(options: AppOptions) {
     }
   })
 
+  const fromScheduler = (header: string | undefined) => {
+    const given = Buffer.from(header ?? '')
+    const wanted = Buffer.from(`Bearer ${cronSecret ?? ''}`)
+    return Boolean(cronSecret) && given.length === wanted.length && timingSafeEqual(given, wanted)
+  }
+
   // Called once a day by the host's scheduler: clears old rows and checks the month's usage.
   app.get('/cron/daily', async (c) => {
-    const given = Buffer.from(c.req.header('authorization') ?? '')
-    const wanted = Buffer.from(`Bearer ${cronSecret ?? ''}`)
-    if (!daily || !cronSecret || given.length !== wanted.length || !timingSafeEqual(given, wanted)) return c.json({ error: 'not found' }, 404)
+    if (!daily || !fromScheduler(c.req.header('authorization'))) return c.json({ error: 'not found' }, 404)
     return c.json({ ok: true, ...((await daily()) as object) })
+  })
+
+  // Starts the recaps that waited for today (RecapJobs.drain). The host's scheduler calls it once
+  // a day after 00:00 UTC (vercel.json; on the Hobby plan it comes within that hour), so a recap
+  // starts also when nobody has the app open. One go works for about 80 s, then asks for the next
+  // go here before it ends, until no waiting recap is left. A phone that asks for its waiting
+  // recap after 00:00 starts a go too, so an open app does not wait for the scheduler.
+  app.get('/cron/drain', async (c) => {
+    if (!jobs || !fromScheduler(c.req.header('authorization'))) return c.json({ error: 'not found' }, 404)
+    const hop = Number(c.req.header('x-drain-hop') ?? 0) || 0
+    const next = new URL('/cron/drain', c.req.url).toString()
+    const more = hop >= MAX_DRAIN_HOPS ? undefined : () => drainFetch(next, { headers: { authorization: `Bearer ${cronSecret}`, 'x-drain-hop': String(hop + 1) }, signal: AbortSignal.timeout(10_000) })
+    jobs.drainInBackground(more)
+    return c.json({ ok: true, hop }, 202)
   })
 
   return app

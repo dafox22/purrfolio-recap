@@ -4,8 +4,8 @@ import type { Auth } from '../src/auth.ts'
 import { CallCapError, Coingecko } from '../src/coingecko.ts'
 import { MemoryJobStore } from '../src/job-store.ts'
 import { Market } from '../src/market.ts'
-import { canonicalTimeZone, DAY_MAX_CALLS, JOB_MAX_CALLS, MAX_PARTIAL_TRIES, nextPollMs, RecapJobs, RecapRefused } from '../src/recap-jobs.ts'
-import { createApp } from '../src/routes.ts'
+import { canonicalTimeZone, DAY_MAX_CALLS, JOB_MAX_CALLS, MAX_PARTIAL_TRIES, MONTH_MAX_CALLS, nextPollMs, RecapJobs, RecapRefused } from '../src/recap-jobs.ts'
+import { createApp, MAX_DRAIN_HOPS } from '../src/routes.ts'
 import { MemoryStore } from '../src/store.ts'
 import { TokenInfos } from '../src/token-info.ts'
 import { STORY_VERSION } from '../src/story.ts'
@@ -44,7 +44,9 @@ const TAGS: Record<string, string[]> = { jup: ['Perpetuals Platforms'], wif: ['D
 
 // A stand in for Coingecko wallet trades: filters by wallet and window, pages by cursor.
 // chartFailures: so many price chart requests answer 500 first (five is one call after its retries).
-function fakeCoingecko(trades: FakeTrade[], options: { endless?: boolean; failFirst?: number; chartFailures?: number } = {}) {
+// now: the clock of Coingecko, for tests whose time moves past NOW.
+function fakeCoingecko(trades: FakeTrade[], options: { endless?: boolean; failFirst?: number; chartFailures?: number; now?: () => number } = {}) {
+  const now = options.now ?? (() => NOW)
   let failures = options.failFirst ?? 0
   let chartFailures = options.chartFailures ?? 0
   // down: every request answers 429, as when Coingecko is busy for longer than the retries.
@@ -75,7 +77,7 @@ function fakeCoingecko(trades: FakeTrade[], options: { endless?: boolean; failFi
         return new Response('down', { status: 500 })
       }
       const first = FIRST_PRICES[url.pathname.split('/').at(-2)!]
-      return Response.json({ prices: first ? [[first, 0.03], [NOW, 0.01]] : [] })
+      return Response.json({ prices: first ? [[first, 0.03], [now(), 0.01]] : [] })
     }
     if (url.pathname.endsWith('/info')) {
       const address = url.pathname.split('/').at(-2)!
@@ -104,7 +106,7 @@ function fakeCoingecko(trades: FakeTrade[], options: { endless?: boolean; failFi
     const from = Number(url.searchParams.get('from'))
     const to = Number(url.searchParams.get('to'))
     assert.ok(to - from <= 30 * DAY, 'window is 30 days at most')
-    assert.ok(to * 1000 <= NOW, 'to is not in the future')
+    assert.ok(to * 1000 <= now(), 'to is not in the future')
     assert.equal(url.searchParams.get('per_page'), String(PAGE_SIZE))
     if (options.endless) {
       const data = Array.from({ length: PAGE_SIZE }, (_, i) => row({ wallet, time: from + i, tx: `tx${state.requests}_${i}` }, state.requests * 1000 + i))
@@ -121,7 +123,7 @@ function fakeCoingecko(trades: FakeTrade[], options: { endless?: boolean; failFi
     const next = offset + PAGE_SIZE < rows.length ? String(offset + PAGE_SIZE) : null
     return Response.json({ data: page.map(({ trade, index }) => row(trade, index)), meta: { next_cursor: next } })
   }) as typeof fetch
-  const coingecko = new Coingecko({ apiKey: 'test-key', fetchFn, sleep: async () => {}, now: () => NOW, maxPerMinute: 1_000_000 })
+  const coingecko = new Coingecko({ apiKey: 'test-key', fetchFn, sleep: async () => {}, now, maxPerMinute: 1_000_000 })
   return { coingecko, state }
 }
 
@@ -678,30 +680,194 @@ test('one wallet adds ten different wallets for good, the signed in wallet is no
 
 test('a refused recap leaves no mark: the wallets it named are not counted', async () => {
   const { jobs, store } = setup(fakeCoingecko([]))
-  await store.addUsage({ ...ZERO, calls: DAY_MAX_CALLS })
+  await store.addUsage({ ...ZERO, calls: MONTH_MAX_CALLS })
   const many = Array.from({ length: 10 }, (_, i) => `first${i}`)
   await assert.rejects(jobs.start(WALLET, [WALLET, ...many], 'UTC'), refusal('busy'))
-  assert.equal(await store.admit(WALLET, Array.from({ length: 10 }, (_, i) => `mark${i}`), { maxMarks: 10, maxDayJobs: 5, maxDayCalls: Infinity }), 'ok')
+  assert.equal(await store.admit(WALLET, Array.from({ length: 10 }, (_, i) => `mark${i}`), { maxMarks: 10, maxDayJobs: 5, maxDayCalls: Infinity, maxMonthCalls: Infinity }), 'ok')
 })
 
-test('when the calls of the day are used up no new recap starts, and the month has no stop', async () => {
+// Waiting recaps (Foxy, 13 Dec): past the day's stop a recap waits for 00:00 UTC, then they start in
+// the order they were asked for, also when every app is closed.
+const MIDNIGHT = Date.UTC(2026, 11, 10)
+
+test("past the day's stop a recap is not refused: it waits for 00:00 UTC with its place, and makes no call", async () => {
   let clock = Date.UTC(2026, 11, 9, 18)
-  const fake = fakeCoingecko([])
+  const fake = fakeCoingecko(twelve)
+  const { jobs, store, lines } = setup(fake, { clock: () => clock })
+  await store.addUsage({ ...ZERO, calls: DAY_MAX_CALLS })
+  const first = await jobs.start(WALLET, [WALLET], 'UTC')
+  clock += 1
+  const second = await jobs.start(OTHER, [OTHER], 'UTC')
+  await jobs.idle()
+  assert.equal(fake.state.requests, 0)
+  for (const job of [first, second]) {
+    assert.equal(job.status, 'waiting')
+    assert.equal(job.runDay, '2026-12-10')
+  }
+  const [a, b] = [await jobs.waiting(first), await jobs.waiting(second)]
+  assert.deepEqual([a.position, b.position], [1, 2])
+  assert.equal(a.resetAt, MIDNIGHT)
+  assert.equal(a.nextPollMs, 60_000, 'six hours before the reset: once a minute')
+  assert.ok(lines.includes('recap waits for the next day'))
+  // Asking again for the same wallets gives the same waiting recap, no new one.
+  assert.equal((await jobs.start(WALLET, [WALLET], 'UTC')).id, first.id)
+})
+
+test('just before 00:00 UTC the phones are told to ask right after it, spread over 20 s', async () => {
+  const { jobs, store } = setup(fakeCoingecko([]), { clock: () => MIDNIGHT - 30_000 })
+  await store.addUsage({ ...ZERO, calls: DAY_MAX_CALLS })
+  const job = await jobs.start(WALLET, [WALLET], 'UTC')
+  const { nextPollMs } = await jobs.waiting(job)
+  assert.ok(nextPollMs > 30_000 && nextPollMs <= 30_000 + 21_000, String(nextPollMs))
+})
+
+test('past 00:00 UTC a waiting phone asks every 5 s for 10 minutes, then once a minute', async () => {
+  let clock = MIDNIGHT - 30_000
+  const { jobs, store } = setup(fakeCoingecko([]), { clock: () => clock })
+  await store.addUsage({ ...ZERO, calls: DAY_MAX_CALLS })
+  const job = await jobs.start(WALLET, [WALLET], 'UTC')
+  clock = MIDNIGHT + 1_000
+  assert.equal((await jobs.waiting(job)).nextPollMs, 5_000)
+  clock = MIDNIGHT + 10 * 60_000 - 1
+  assert.equal((await jobs.waiting(job)).nextPollMs, 5_000)
+  // Still waiting this late: the month's stop holds it.
+  clock = MIDNIGHT + 10 * 60_000
+  assert.equal((await jobs.waiting(job)).nextPollMs, 60_000)
+})
+
+test('after 00:00 UTC the waiting recaps start in the order they were asked for and finish with every app closed', async () => {
+  let clock = Date.UTC(2026, 11, 9, 18)
+  const wallets = ['w1', 'w2', 'w3', 'w4'].map((wallet) => `${wallet}${'1'.repeat(40)}`)
+  const trades = wallets.flatMap((wallet) => twelve.map((trade) => ({ ...trade, wallet })))
+  const fake = fakeCoingecko(trades, { now: () => clock })
   const { jobs, store } = setup(fake, { clock: () => clock })
+  await store.addUsage({ ...ZERO, calls: DAY_MAX_CALLS })
+  const waiting = []
+  for (const wallet of wallets) {
+    waiting.push(await jobs.start(wallet, [wallet], 'UTC'))
+    clock += 1_000
+  }
+  const order: string[] = []
+  const unwait = store.unwait.bind(store)
+  store.unwait = async () => {
+    const job = await unwait()
+    if (job) order.push(job.id)
+    return job
+  }
+  // Before the reset nothing starts.
+  assert.equal(await jobs.drain({ lanes: 1 }), 'empty')
+  assert.deepEqual(order, [])
+  clock = MIDNIGHT + 60_000
+  // The scheduler's go, nobody asks for any of them.
+  assert.equal(await jobs.drain({ lanes: 1 }), 'empty')
+  assert.deepEqual(order, waiting.map((job) => job.id))
+  for (const job of waiting) assert.equal((await store.get(job.id))!.status, 'ready')
+})
+
+test('a recap that waited and stopped half way is carried on by the next go, with nobody asking', async () => {
+  let clock = Date.UTC(2026, 11, 9, 18)
+  const trades = [...twelve, ...twelve.map((trade) => ({ ...trade, wallet: OTHER, tx: `o${trade.tx}` }))]
+  const fake = fakeCoingecko(trades, { now: () => clock })
+  // Every look at the clock moves it on, so a worker is out of time after its first wallet.
+  const { jobs, store } = setup(fake, { clock: () => (clock += 5), workBudgetMs: 1 })
+  await store.addUsage({ ...ZERO, calls: DAY_MAX_CALLS })
+  const job = await jobs.start(WALLET, [WALLET, OTHER], 'UTC')
+  clock = MIDNIGHT + 60_000
+  assert.equal(await jobs.drain({ lanes: 1 }), 'empty')
+  const done = (await store.get(job.id))!
+  assert.equal(done.status, 'ready')
+  assert.equal(done.claims, 2, 'two workers, one wallet each')
+})
+
+test('a phone that asks for its waiting recap after 00:00 UTC starts it without the scheduler', async () => {
+  let clock = Date.UTC(2026, 11, 9, 18)
+  const { jobs, store } = setup(fakeCoingecko(twelve, { now: () => clock }), { clock: () => clock })
+  await store.addUsage({ ...ZERO, calls: DAY_MAX_CALLS })
+  const job = await jobs.start(WALLET, [WALLET], 'UTC')
+  await jobs.get(job.id)
+  await jobs.idle()
+  assert.equal((await store.get(job.id))!.status, 'waiting', 'not before the reset')
+  clock = MIDNIGHT + 5_000
+  await jobs.get(job.id)
+  await jobs.idle()
+  assert.equal((await store.get(job.id))!.status, 'ready')
+})
+
+test("two people at once at the edge of the day's stop: under it both start, at it both wait, one after the other", async () => {
+  const under = setup(fakeCoingecko(twelve))
+  await under.store.addUsage({ ...ZERO, calls: DAY_MAX_CALLS - 1 })
+  const started = await Promise.all([under.jobs.start(WALLET, [WALLET], 'UTC'), under.jobs.start(OTHER, [OTHER], 'UTC')])
+  assert.deepEqual(started.map((job) => job.status), ['queued', 'queued'])
+  await under.jobs.idle()
+
+  const at = setup(fakeCoingecko(twelve))
+  await at.store.addUsage({ ...ZERO, calls: DAY_MAX_CALLS })
+  const waiting = await Promise.all([at.jobs.start(WALLET, [WALLET], 'UTC'), at.jobs.start(OTHER, [OTHER], 'UTC')])
+  assert.deepEqual(waiting.map((job) => job.status), ['waiting', 'waiting'])
+  const places = await Promise.all(waiting.map(async (job) => (await at.jobs.waiting(job)).position))
+  assert.deepEqual([...places].sort(), [1, 2], 'two places, never the same one')
+})
+
+test('a waiting recap counts for the day it runs on, not for the day it was asked', async () => {
+  let clock = Date.UTC(2026, 11, 9, 18)
+  const { jobs, store } = setup(fakeCoingecko([]), { clock: () => clock })
+  const zones = ['UTC', 'Europe/Prague', 'Europe/London', 'Asia/Tokyo', 'America/New_York', 'Europe/Paris', 'Europe/Berlin', 'Asia/Dubai', 'Africa/Cairo', 'Asia/Kolkata', 'Asia/Seoul']
+  for (const zone of zones.slice(0, 5)) await jobs.start(WALLET, [WALLET], zone)
+  await jobs.idle()
+  await assert.rejects(jobs.start(WALLET, [WALLET], zones[5]), refusal('daily'), 'five today')
+  await store.addUsage({ ...ZERO, calls: DAY_MAX_CALLS })
+  // Tomorrow is a new day of the wallet: five more may wait for it, not six.
+  for (const zone of zones.slice(5, 10)) assert.equal((await jobs.start(WALLET, [WALLET], zone)).status, 'waiting')
+  await assert.rejects(jobs.start(WALLET, [WALLET], zones[10]), refusal('daily'), 'five wait for tomorrow')
+  clock = MIDNIGHT + 60_000
+  await assert.rejects(jobs.start(WALLET, [WALLET], zones[10]), refusal('daily'), 'tomorrow came: the five that waited are its five')
+})
+
+test("the month's stop: no new recap and no waiting one starts, a stored recap is still given", async () => {
+  let clock = Date.UTC(2026, 11, 9, 18)
+  const fake = fakeCoingecko(twelve, { now: () => clock })
+  const { jobs, store, lines } = setup(fake, { clock: () => clock })
   const kept = await jobs.start(WALLET, [WALLET], 'UTC')
   await jobs.idle()
   await store.addUsage({ ...ZERO, calls: DAY_MAX_CALLS })
+  const waiting = await jobs.start(OTHER, [OTHER], 'UTC')
+  await store.addUsage({ ...ZERO, calls: MONTH_MAX_CALLS - DAY_MAX_CALLS })
   const before = fake.state.requests
-  await assert.rejects(jobs.start(OTHER, [OTHER], 'UTC'), refusal('busy'))
-  assert.equal(fake.state.requests, before, 'a refused recap makes no call')
+  await assert.rejects(jobs.start(OTHER, [OTHER, WALLET], 'UTC'), refusal('busy'))
   assert.equal((await jobs.start(WALLET, [WALLET], 'UTC')).id, kept.id, 'a stored recap is still given')
-  clock += HOURS_24
-  await jobs.start(OTHER, [OTHER], 'UTC')
-  await store.addUsage({ ...ZERO, calls: 10 * DAY_MAX_CALLS })
-  clock += HOURS_24
-  await jobs.start(OTHER, [OTHER, 'x'], 'UTC')
-  assert.ok((await store.addUsage(ZERO)).calls > 11 * DAY_MAX_CALLS, 'however many calls the month has, a new day starts new recaps')
-  await jobs.idle()
+  clock = MIDNIGHT + 60_000
+  assert.equal(await jobs.drain(), 'month')
+  assert.equal((await store.get(waiting.id))!.status, 'waiting')
+  assert.equal(fake.state.requests, before, 'no call')
+  assert.ok(lines.includes('waiting recaps held: the month stop holds'))
+})
+
+test('a go of waiting recaps that runs out of time asks for the next go once, and finishes what it started', async () => {
+  let clock = Date.UTC(2026, 11, 9, 18)
+  const wallets = ['w1', 'w2', 'w3'].map((wallet) => `${wallet}${'1'.repeat(40)}`)
+  const fake = fakeCoingecko(wallets.flatMap((wallet) => twelve.map((trade) => ({ ...trade, wallet }))), { now: () => clock })
+  const { jobs, store } = setup(fake, { clock: () => clock })
+  await store.addUsage({ ...ZERO, calls: DAY_MAX_CALLS })
+  const waiting = []
+  for (const wallet of wallets) {
+    waiting.push(await jobs.start(wallet, [wallet], 'UTC'))
+    clock += 1_000
+  }
+  clock = MIDNIGHT + 60_000
+  let asked = 0
+  // Every recap takes 50 s of the go's 80 s: the go starts two in one lane, then stops.
+  const work = store.unwait.bind(store)
+  store.unwait = async () => {
+    clock += 50_000
+    return work()
+  }
+  assert.equal(await jobs.drain({ lanes: 1, more: async () => asked++ }), 'more')
+  assert.equal(asked, 1)
+  const statuses = await Promise.all(waiting.map(async (job) => (await store.get(job.id))!.status))
+  assert.deepEqual(statuses, ['ready', 'ready', 'waiting'])
+  assert.equal(await jobs.drain({ lanes: 1, more: async () => asked++ }), 'empty')
+  assert.equal((await store.get(waiting[2].id))!.status, 'ready')
+  assert.equal(asked, 1)
 })
 
 test('a recap makes no call past its ceiling, and fails rather than tell a part of the year', async () => {
@@ -744,11 +910,59 @@ test('a time zone has one spelling', () => {
 
 test('the route answers 429 with the reason, and never starts the recap', async () => {
   const { jobs, store } = setup(fakeCoingecko([]))
-  await store.addUsage({ ...ZERO, calls: DAY_MAX_CALLS })
+  await store.addUsage({ ...ZERO, calls: MONTH_MAX_CALLS })
   const app = createApp({ auth: { readSession: () => WALLET } as unknown as Auth, jobs })
   const response = await app.request('/recap', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ wallets: [WALLET], timeZone: 'UTC' }) })
   assert.equal(response.status, 429)
   assert.deepEqual(await response.json(), { error: 'no new recap right now', reason: 'busy' })
+})
+
+test('a waiting recap: an app up to v3 gets the refusal it knows, an app from v4 reads the waiting job', async () => {
+  const { jobs, store } = setup(fakeCoingecko([]), { clock: () => Date.UTC(2026, 11, 9, 18) })
+  await store.addUsage({ ...ZERO, calls: DAY_MAX_CALLS })
+  const app = createApp({ auth: { readSession: () => WALLET } as unknown as Auth, jobs })
+  const ask = () => app.request('/recap', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ wallets: [WALLET], timeZone: 'UTC' }) })
+  const response = await ask()
+  assert.equal(response.status, 429)
+  const body = await response.json()
+  // v3 reads only the status and the reason, and has a line for "busy".
+  assert.ok(['busy', 'daily', 'wallets'].includes(body.reason))
+  assert.equal(body.reason, 'busy')
+  assert.equal(typeof body.error, 'string')
+  assert.equal(body.status, 'waiting')
+  assert.equal(body.resetAt, MIDNIGHT)
+  assert.equal(body.position, 1)
+  assert.equal(body.nextPollMs, 60_000)
+  const again = await (await ask()).json()
+  assert.equal(again.jobId, body.jobId, 'asking again gives the same waiting recap')
+  const read = await app.request(`/recap/${body.jobId}`)
+  assert.equal(read.status, 200)
+  const job = await read.json()
+  assert.deepEqual(job, { jobId: body.jobId, status: 'waiting', wallets: 1, resetAt: MIDNIGHT, nextPollMs: 60_000, position: 1 })
+})
+
+test('/cron/drain is for the scheduler only, and starts the waiting recaps after the answer', async () => {
+  let clock = Date.UTC(2026, 11, 9, 18)
+  const { jobs, store } = setup(fakeCoingecko(twelve, { now: () => clock }), { clock: () => clock })
+  await store.addUsage({ ...ZERO, calls: DAY_MAX_CALLS })
+  const waiting = await jobs.start(WALLET, [WALLET], 'UTC')
+  const asked: string[] = []
+  const fetchFn = (async (input: string | URL | Request, init?: RequestInit) => {
+    asked.push(`${String(input)} ${(init?.headers as Record<string, string>)['x-drain-hop']}`)
+    return new Response(null, { status: 202 })
+  }) as typeof fetch
+  const app = createApp({ auth: {} as Auth, jobs, cronSecret: 'secret', fetchFn })
+  assert.equal((await app.request('/cron/drain')).status, 404)
+  assert.equal((await app.request('/cron/drain', { headers: { authorization: 'Bearer wrong!' } })).status, 404)
+  clock = MIDNIGHT + 60_000
+  const response = await app.request('http://host.test/cron/drain', { headers: { authorization: 'Bearer secret' } })
+  assert.equal(response.status, 202)
+  await jobs.idle()
+  assert.equal((await store.get(waiting.id))!.status, 'ready')
+  assert.deepEqual(asked, [], 'nothing was left, no next go')
+  const last = await app.request('http://host.test/cron/drain', { headers: { authorization: 'Bearer secret', 'x-drain-hop': String(MAX_DRAIN_HOPS) } })
+  assert.deepEqual(await last.json(), { ok: true, hop: MAX_DRAIN_HOPS })
+  await jobs.idle()
 })
 
 test('an unfinished job tells the phone when to ask again, a finished one does not', async () => {

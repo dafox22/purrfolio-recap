@@ -31,10 +31,16 @@ create table if not exists public.jobs (
 );
 -- Added after the first version of the table.
 alter table public.jobs add column if not exists story jsonb;
+-- A recap that had to wait (status 'waiting'): the UTC day it runs on (13 Dec, see recap_admit).
+alter table public.jobs add column if not exists run_day date;
 create index if not exists jobs_owner_key on public.jobs (owner, key, created_at desc);
 -- The place in line counts unfinished jobs only (supabase/2026-12-ahead-index.sql).
 create index if not exists jobs_in_line on public.jobs (created_at) include (touched_at)
   where status in ('queued', 'running');
+-- The place of a waiting recap among the waiting ones, and the first waiting one.
+create index if not exists jobs_waiting on public.jobs (created_at, id) where status = 'waiting';
+-- Recaps that waited and stopped half way, carried on by the server alone.
+create index if not exists jobs_waited on public.jobs (created_at) where run_day is not null and status in ('queued', 'running');
 
 -- The finished wallets of a job that is still running.
 create table if not exists public.job_parts (
@@ -181,6 +187,83 @@ revoke all on table public.owner_marks from anon, authenticated;
 revoke execute on function public.recap_admit(text, text[], int, int, int) from public, anon, authenticated;
 grant execute on function public.recap_admit(text, text[], int, int, int) to service_role;
 
+-- The admission since 13 Dec 2026 (supabase/2026-12-waiting-recaps.sql). The five-argument
+-- function above is the one of the code before; it can go once no deployment calls it.
+-- Answers ok (start now), wait (the day's calls are used up: wait for the next UTC day), busy (the
+-- month's calls are used up), daily (this owner's recaps of that day are used up) or wallets.
+create or replace function public.recap_admit(who text, marks text[], max_marks int, max_day_jobs int, max_day_calls int, max_month_calls int)
+returns text
+language plpgsql
+as $$
+declare
+  calls_month bigint;
+  calls_today bigint;
+  run_on date := current_date;
+  jobs_that_day int;
+  marks_after int;
+begin
+  -- One request of an owner at a time, so two at once cannot both take the last place.
+  perform pg_advisory_xact_lock(hashtext('recap_admit:' || who));
+  select coalesce(sum(u.calls), 0) into calls_month from public.usage u where u.day >= date_trunc('month', current_date);
+  if calls_month >= max_month_calls then
+    return 'busy';
+  end if;
+  select coalesce(sum(u.calls), 0) into calls_today from public.usage u where u.day = current_date;
+  if calls_today >= max_day_calls then
+    run_on := current_date + 1;
+  end if;
+  -- A recap counts for the day it runs on. A job that failed after only a few calls (Coingecko
+  -- was down) does not take a place.
+  select count(*) into jobs_that_day
+    from public.jobs j
+    where j.owner = who and coalesce(j.run_day, j.created_at::date) = run_on and (j.status <> 'failed' or j.calls >= 200);
+  if jobs_that_day >= max_day_jobs then
+    return 'daily';
+  end if;
+  select count(*) into marks_after from (
+    select m.mark from public.owner_marks m where m.owner = who
+    union
+    select x.mark from unnest(marks) as x(mark)
+  ) every_mark;
+  if marks_after > max_marks then
+    return 'wallets';
+  end if;
+  insert into public.owner_marks (owner, mark)
+    select who, x.mark from unnest(marks) as x(mark)
+    on conflict do nothing;
+  if run_on > current_date then
+    return 'wait';
+  end if;
+  return 'ok';
+end;
+$$;
+
+-- Takes the waiting recap that was asked for first, of those whose day has come, and puts it in
+-- line. The row lock and skip locked let callers at the same moment take different recaps.
+create or replace function public.job_unwait()
+returns setof public.jobs
+language plpgsql
+as $$
+begin
+  return query
+  update public.jobs j
+  set status = 'queued', touched_at = 'epoch'
+  where j.id = (
+    select w.id from public.jobs w
+    where w.status = 'waiting' and w.run_day <= current_date
+    order by w.created_at, w.id
+    limit 1
+    for update skip locked
+  )
+  returning j.*;
+end;
+$$;
+
+revoke execute on function public.recap_admit(text, text[], int, int, int, int) from public, anon, authenticated;
+grant execute on function public.recap_admit(text, text[], int, int, int, int) to service_role;
+revoke execute on function public.job_unwait() from public, anon, authenticated;
+grant execute on function public.job_unwait() to service_role;
+
 -- Adds to today's usage and returns the totals of this month.
 create or replace function public.usage_add(add_recaps int, add_bot_hits int, add_calls int, add_ms bigint)
 returns table (recaps bigint, bot_hits bigint, calls bigint, ms bigint)
@@ -212,6 +295,7 @@ $$;
 -- A job that has a story is a finished recap even while it is not ready (13 Dec): a partial
 -- story is made again on the same job, which is queued or running meanwhile (recap-jobs.ts,
 -- reopen). If its worker died then, the job keeps its story and the next opening carries on.
+-- A waiting recap (13 Dec) is kept while it waits, for up to 40 days (the month's stop may hold it).
 create or replace function public.daily_cleanup()
 returns table (recaps bigint, bot_hits bigint, calls bigint, ms bigint)
 language plpgsql
@@ -222,6 +306,7 @@ begin
   delete from public.cache c where c.expires_at < now();
   delete from public.jobs j
   where j.created_at < now() - interval '2 days'
+    and (j.status <> 'waiting' or j.created_at < now() - interval '40 days')
     and (
       now() >= recaps_kept_until
       or (j.status <> 'ready' and j.story is null)

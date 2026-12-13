@@ -8,7 +8,7 @@
 import { createHmac, randomBytes } from 'node:crypto'
 import { CallCapError, type CallCounter, type Coingecko } from './coingecko.ts'
 import { toDecisions, type Decision } from './decisions.ts'
-import type { Job, JobStore, Refusal } from './job-store.ts'
+import { utcDay, type Job, type JobStore, type Refusal } from './job-store.ts'
 import type { Market, Moods } from './market.ts'
 import { classifyToken, type DnaResult } from './dna.ts'
 import { buildStory, firstBuys, STORY_VERSION, type Story } from './story.ts'
@@ -43,9 +43,12 @@ interface WalletYear {
 // stored already is always shown: these only stand before work that costs calls.
 // One recap: no call past this many (Foxy's number). An ordinary recap takes a few dozen.
 export const JOB_MAX_CALLS = 10_000
-// All recaps of a day together. There is no stop for the month (Foxy's call): the plan gives
-// 500 000 calls a month, and the daily check only warns when a month gets close.
-export const DAY_MAX_CALLS = 40_000
+// All recaps of a UTC day together (Foxy, 13 Dec: 125,000, before 40,000). A recap asked for after
+// that is not refused: it waits for 00:00 UTC and starts then, in the order of asking (drain).
+export const DAY_MAX_CALLS = 125_000
+// The month (Foxy, 13 Dec). The plan gives 500,000 calls a month: past this no new recap starts
+// and no waiting one either, while every stored recap is still shown.
+export const MONTH_MAX_CALLS = 470_000
 // One signed in wallet: new recaps per UTC day, and different added wallets for good.
 export const OWNER_MAX_DAY_JOBS = 5
 export const OWNER_MAX_ADDED_WALLETS = 10
@@ -71,6 +74,7 @@ const MAX_CLAIMS = 8
 // A waiting job counts as in line while somebody touched it in this time: its worker (every
 // 10 s) or the phone that asks for it. A job of an app that was closed drops out of the line.
 const IN_LINE_MS = 60_000
+const DAY_MS = 24 * 60 * 60 * 1000
 // The place in line is counted in the job table. Every waiting phone asks every few seconds, so a
 // count is kept this long per job in this process: one count serves several asks.
 export const AHEAD_KEEP_MS = 5_000
@@ -85,6 +89,14 @@ export function nextPollMs(ahead: number | null): number {
   if (ahead < 200) return 7_000
   return 10_000
 }
+
+// The server carries on recaps that waited by itself (drain). It starts no new one after this long
+// in one go, so the recaps it started can still finish within the function's 300 s.
+const DRAIN_START_MS = 80_000
+// After 00:00 UTC a waiting phone asks every 5 s for this long, then once a minute.
+const WAKE_FAST_MS = 10 * 60_000
+// How many waiting recaps one go works on side by side.
+const DRAIN_LANES = 6
 
 export interface RecapJobsOptions {
   coingecko: Coingecko
@@ -116,6 +128,8 @@ export class RecapJobs {
   private log: (line: string) => void
   // The place in line of jobs asked for in the last AHEAD_KEEP_MS (see ahead()).
   private aheadKept = new Map<string, { at: number; value: number }>()
+  // The go of drain() that is running in this process, if any.
+  private draining: Promise<'empty' | 'more' | 'month'> | null = null
   private background: (work: Promise<void>) => void
   private workBudgetMs: number
   private markSecret: string
@@ -153,8 +167,9 @@ export class RecapJobs {
       maxMarks: OWNER_MAX_ADDED_WALLETS,
       maxDayJobs: OWNER_MAX_DAY_JOBS,
       maxDayCalls: DAY_MAX_CALLS,
+      maxMonthCalls: MONTH_MAX_CALLS,
     })
-    if (answer !== 'ok') {
+    if (answer !== 'ok' && answer !== 'wait') {
       this.log(`recap refused: ${answer}`)
       throw new RecapRefused(answer)
     }
@@ -164,17 +179,110 @@ export class RecapJobs {
       key,
       wallets,
       timeZone,
-      status: 'queued',
+      status: answer === 'wait' ? 'waiting' : 'queued',
       createdAt: this.now(),
       touchedAt: 0,
       claims: 0,
       done: 0,
       calls: 0,
       rows: 0,
+      ...(answer === 'wait' ? { runDay: utcDay(this.now() + DAY_MS) } : {}),
     }
     await this.store.create(job)
-    this.spawn(job.id)
+    if (answer === 'wait') this.log('recap waits for the next day')
+    else this.spawn(job.id)
     return job
+  }
+
+  // What the phone is told about a waiting recap: when the day's calls come back (00:00 UTC of
+  // its run day), its place among the waiting ones (null when it could not be read), and when to
+  // ask again. Before the reset the phones ask once a minute, and spread over 20 s after it, so
+  // they do not all come in the same second.
+  async waiting(job: Job): Promise<{ resetAt: number; position: number | null; nextPollMs: number }> {
+    const resetAt = Date.parse(`${job.runDay ?? utcDay(this.now() + DAY_MS)}T00:00:00Z`)
+    let position: number | null = null
+    try {
+      position = await this.store.waitingPlace(job)
+    } catch {
+      this.log('the waiting place was not read')
+    }
+    const left = resetAt - this.now()
+    const spread = 1_000 + (parseInt(job.id.slice(0, 6), 16) || 0) % 20_000
+    // Past the start: often for the first minutes, while the waiting ones are started; once a
+    // minute after that (the month's stop can hold them for days).
+    const nextPollMs = left > 0 ? Math.min(60_000, left + spread) : -left < WAKE_FAST_MS ? 5_000 : 60_000
+    return { resetAt, position, nextPollMs }
+  }
+
+  // Starts the recaps that waited for today, the first asked first, and carries on those of them
+  // that stopped half way. Works for DRAIN_START_MS, then calls `more` if work may be left (the
+  // host's scheduler chains another go), and resolves when the recaps it started are done.
+  // Never more than one go per process. empty: nothing was left. month: the month's stop holds.
+  async drain(options: { startMs?: number; lanes?: number; more?: () => Promise<unknown> } = {}): Promise<'empty' | 'more' | 'month'> {
+    if (this.draining) return this.draining
+    const run = this.drainOnce(options).finally(() => {
+      this.draining = null
+    })
+    this.draining = run
+    return run
+  }
+
+  private async drainOnce(options: { startMs?: number; lanes?: number; more?: () => Promise<unknown> }): Promise<'empty' | 'more' | 'month'> {
+    const month = await this.store.addUsage({ recaps: 0, botHits: 0, calls: 0, ms: 0 })
+    if (month.calls >= MONTH_MAX_CALLS) {
+      this.log('waiting recaps held: the month stop holds')
+      return 'month'
+    }
+    const started = this.now()
+    const startMs = options.startMs ?? DRAIN_START_MS
+    // The next go is asked for once, as soon as this one may start no more recaps, while the
+    // recaps it started still finish.
+    let asked: Promise<unknown> | null = null
+    const askMore = () => {
+      asked ??= (options.more?.() ?? Promise.resolve()).catch(() => this.log('the next go of waiting recaps was not asked for'))
+    }
+    let done = false
+    const timer = setTimeout(() => {
+      if (!done) askMore()
+    }, startMs)
+    timer.unref?.()
+    const lane = async () => {
+      for (;;) {
+        if (this.now() - started > startMs) return askMore()
+        // Recaps that stopped half way first: they were asked for before any that still waits.
+        const [stalled] = await this.store.stalled(this.now() - STALE_MS, 1)
+        const id = stalled ?? (await this.store.unwait())?.id
+        if (!id) return
+        await this.work(id).catch((error) => this.log(`recap worker stopped: ${error instanceof Error ? error.message : 'unknown error'}`))
+      }
+    }
+    try {
+      await Promise.all(Array.from({ length: options.lanes ?? DRAIN_LANES }, () => lane()))
+    } finally {
+      done = true
+      clearTimeout(timer)
+    }
+    if (!asked) return 'empty'
+    await asked
+    return 'more'
+  }
+
+  // A waiting recap whose day has come is started by the next request that sees it, so a phone
+  // that is open gets its recap without waiting for the scheduler.
+  private kick(job: Job) {
+    if (job.status !== 'waiting' || !job.runDay || job.runDay > utcDay(this.now()) || this.draining) return
+    this.drainInBackground()
+  }
+
+  // drain() after the answer is sent (the host's scheduler asks for it, see routes.ts).
+  drainInBackground(more?: () => Promise<unknown>) {
+    const work = this.drain({ more }).then(
+      (result) => this.log(`waiting recaps: ${result}`),
+      (error) => this.log(`waiting recaps were not started: ${error instanceof Error ? error.message : 'unknown error'}`),
+    )
+    this.working.add(work)
+    work.finally(() => this.working.delete(work))
+    this.background(work)
   }
 
   // The job as it is now. Asking also wakes a job that lost its worker.
@@ -227,6 +335,7 @@ export class RecapJobs {
   }
 
   private wake(job: Job): Job {
+    this.kick(job)
     const unfinished = job.status === 'queued' || job.status === 'running'
     if (unfinished && job.touchedAt <= this.now() - STALE_MS) this.spawn(job.id)
     return job

@@ -35,6 +35,7 @@ function toJob(row: Row): Job {
     summary: row.summary ?? undefined,
     botWallet: row.bot_wallet ?? undefined,
     story: row.story ?? undefined,
+    runDay: row.run_day ?? undefined,
   }
 }
 
@@ -55,6 +56,7 @@ function toRow(patch: Partial<Job>): Row {
   if (patch.summary !== undefined) row.summary = patch.summary
   if (patch.botWallet !== undefined) row.bot_wallet = patch.botWallet
   if (patch.story !== undefined) row.story = patch.story
+  if (patch.runDay !== undefined) row.run_day = patch.runDay
   return row
 }
 
@@ -103,9 +105,10 @@ class SupabaseJobStore implements JobStore {
         max_marks: limits.maxMarks,
         max_day_jobs: limits.maxDayJobs,
         max_day_calls: limits.maxDayCalls,
+        max_month_calls: limits.maxMonthCalls,
       }),
     )
-    if (answer === 'ok' || answer === 'busy' || answer === 'daily' || answer === 'wallets') return answer
+    if (answer === 'ok' || answer === 'wait' || answer === 'busy' || answer === 'daily' || answer === 'wallets') return answer
     throw new StorageError('storage: recap admit gave no answer')
   }
 
@@ -170,6 +173,40 @@ class SupabaseJobStore implements JobStore {
       .gte('touched_at', new Date(aliveSince).toISOString())
     if (error || count === null) throw new StorageError(`storage: job line failed (${error?.code ?? 'no code'})`)
     return count
+  }
+
+  // A count only: no row of another job is read.
+  async waitingPlace(job: Job) {
+    const at = new Date(job.createdAt).toISOString()
+    const { count, error } = await this.db
+      .from('jobs')
+      .select('id', { count: 'exact', head: true })
+      .eq('status', 'waiting')
+      .or(`created_at.lt.${at},and(created_at.eq.${at},id.lt.${job.id})`)
+    if (error || count === null) throw new StorageError(`storage: waiting place failed (${error?.code ?? 'no code'})`)
+    return count + 1
+  }
+
+  // The database takes the first waiting job under a row lock and decides with its own clock
+  // whether its day has come, so two callers never get the same job.
+  async unwait() {
+    const rows = await ask<Row[] | null>('job unwait', this.db.rpc('job_unwait'))
+    return rows?.[0] ? toJob(rows[0]) : null
+  }
+
+  async stalled(staleBefore: number, limit: number) {
+    const rows = await ask<Row[] | null>(
+      'job stalled',
+      this.db
+        .from('jobs')
+        .select('id')
+        .not('run_day', 'is', null)
+        .in('status', ['queued', 'running'])
+        .lte('touched_at', new Date(staleBefore).toISOString())
+        .order('created_at')
+        .limit(limit),
+    )
+    return (rows ?? []).map((row) => String(row.id))
   }
 
   async savePart(id: string, part: JobPart) {

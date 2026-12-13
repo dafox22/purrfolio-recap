@@ -5,7 +5,9 @@
 import type { Decision } from './decisions.ts'
 import type { Story } from './story.ts'
 
-export type JobStatus = 'queued' | 'running' | 'ready' | 'not_enough_data' | 'bot' | 'failed'
+// waiting: asked for when the day's Coingecko calls were used up. It starts after 00:00 UTC of its
+// run day (runDay), in the order the waiting recaps were asked for (RecapJobs.drain).
+export type JobStatus = 'waiting' | 'queued' | 'running' | 'ready' | 'not_enough_data' | 'bot' | 'failed'
 
 export interface Job {
   id: string
@@ -32,6 +34,10 @@ export interface Job {
   botWallet?: string
   // Filled when the status is ready: what the story screens show.
   story?: Story
+  // Only for a recap that had to wait (status waiting, and after it started): the UTC day it runs
+  // on, as 2026-12-14. It counts for that day's recaps of its owner, not for the day it was asked.
+  // Such a recap is carried on by the server alone, also when nobody asks for it any more.
+  runDay?: string
 }
 
 // The finished work on one wallet of a job, saved so a later worker does not repeat it.
@@ -48,20 +54,31 @@ export interface Usage {
   ms: number
 }
 
-// Why a new recap was refused. busy: the day's budget of Coingecko calls is used up. daily: this wallet started its recaps of the day. wallets: this wallet added more
-// different wallets than one wallet may.
+// Why a new recap was refused. busy: the month's budget of Coingecko calls is used up (since
+// 13 Dec; before, the day's: a recap asked for after the day's budget now waits for the next day).
+// daily: this wallet started its recaps of the day. wallets: this wallet added more different
+// wallets than one wallet may.
 export type Refusal = 'busy' | 'daily' | 'wallets'
+
+// ok: start now. wait: the day's calls are used up, the recap waits for the next UTC day.
+export type Admission = 'ok' | 'wait'
 
 export interface AdmitLimits {
   maxMarks: number
   maxDayJobs: number
   maxDayCalls: number
+  maxMonthCalls: number
 }
+
+// The UTC day of a time, as 2026-12-14.
+export const utcDay = (time: number) => new Date(time).toISOString().slice(0, 10)
+const nextDay = (day: string) => utcDay(Date.parse(`${day}T00:00:00Z`) + 24 * 60 * 60 * 1000)
 
 export interface JobStore {
   // Asked before a new job is made. `marks` stand for the wallets the owner added (never the
-  // addresses themselves). When the answer is ok, the marks are remembered for the owner.
-  admit(owner: string, marks: string[], limits: AdmitLimits): Promise<'ok' | Refusal>
+  // addresses themselves). When the answer is ok or wait, the marks are remembered for the owner.
+  // A recap counts for the owner's day it runs on: today, or tomorrow when it waits.
+  admit(owner: string, marks: string[], limits: AdmitLimits): Promise<Admission | Refusal>
   create(job: Job): Promise<void>
   get(id: string): Promise<Job | null>
   // The newest job of this owner for this key that did not fail and is not older than `since`.
@@ -78,12 +95,24 @@ export interface JobStore {
   // touched since `aliveSince` (a job nobody works on or asks for any more is not in line).
   // Only a number leaves the store, never anything of another job.
   ahead(job: Job, aliveSince: number): Promise<number>
+  // The place of a waiting job among the waiting jobs, 1 for the first: they start in the order
+  // they were asked for. Only a number leaves the store.
+  waitingPlace(job: Job): Promise<number>
+  // Takes the waiting job that was asked for first, of those whose run day has come, and puts it
+  // in line (queued, free to take). Only one caller gets it. Null when none is waiting.
+  unwait(): Promise<Job | null>
+  // Recaps that waited and stopped half way (their worker's time ran out or the function ended):
+  // queued or running, not touched since `staleBefore`. The oldest first, at most `limit`.
+  stalled(staleBefore: number, limit: number): Promise<string[]>
   savePart(id: string, part: JobPart): Promise<void>
   parts(id: string): Promise<JobPart[]>
   dropParts(id: string): Promise<void>
   // Adds to this month's usage and returns the month's totals.
   addUsage(usage: Usage): Promise<Usage>
 }
+
+// Waiting recaps go in the order they were asked for; the id decides between two of the same moment.
+const before = (a: Job, b: Job) => a.createdAt < b.createdAt || (a.createdAt === b.createdAt && a.id < b.id)
 
 export class MemoryJobStore implements JobStore {
   private now: () => number
@@ -114,17 +143,17 @@ export class MemoryJobStore implements JobStore {
   }
 
   async admit(owner: string, marks: string[], limits: AdmitLimits) {
-    if ((this.usage.get(this.day())?.calls ?? 0) >= limits.maxDayCalls) return 'busy' as const
-    const dayStart = Date.parse(`${this.day()}T00:00:00Z`)
+    if (this.month().calls >= limits.maxMonthCalls) return 'busy' as const
+    const runDay = (this.usage.get(this.day())?.calls ?? 0) >= limits.maxDayCalls ? nextDay(this.day()) : this.day()
     let dayJobs = 0
     // A job that failed after only a few calls (Coingecko was down) does not take a place.
-    for (const job of this.jobs.values()) if (job.owner === owner && job.createdAt >= dayStart && (job.status !== 'failed' || job.calls >= 200)) dayJobs++
+    for (const job of this.jobs.values()) if (job.owner === owner && (job.runDay ?? utcDay(job.createdAt)) === runDay && (job.status !== 'failed' || job.calls >= 200)) dayJobs++
     if (dayJobs >= limits.maxDayJobs) return 'daily' as const
     const known = this.marksOf.get(owner) ?? new Set<string>()
     if (new Set([...known, ...marks]).size > limits.maxMarks) return 'wallets' as const
     for (const mark of marks) known.add(mark)
     this.marksOf.set(owner, known)
-    return 'ok' as const
+    return runDay === this.day() ? ('ok' as const) : ('wait' as const)
   }
 
   async create(job: Job) {
@@ -173,6 +202,31 @@ export class MemoryJobStore implements JobStore {
       if (other.createdAt < job.createdAt && other.touchedAt >= aliveSince) count++
     }
     return count
+  }
+
+  async waitingPlace(job: Job) {
+    let place = 1
+    for (const other of this.jobs.values()) if (other.status === 'waiting' && before(other, job)) place++
+    return place
+  }
+
+  async unwait() {
+    let first: Job | null = null
+    for (const job of this.jobs.values()) {
+      if (job.status !== 'waiting' || !job.runDay || job.runDay > this.day()) continue
+      if (!first || before(job, first)) first = job
+    }
+    if (!first) return null
+    Object.assign(first, { status: 'queued', touchedAt: 0 })
+    return { ...first }
+  }
+
+  async stalled(staleBefore: number, limit: number) {
+    return [...this.jobs.values()]
+      .filter((job) => job.runDay && (job.status === 'queued' || job.status === 'running') && job.touchedAt <= staleBefore)
+      .sort((a, b) => (before(a, b) ? -1 : 1))
+      .slice(0, limit)
+      .map((job) => job.id)
   }
 
   async savePart(id: string, part: JobPart) {
