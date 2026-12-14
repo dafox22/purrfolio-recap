@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { diamondLine, dnaVoice, earlyTexts, holdChartTexts, holdVoice, loafLine } from '@/features/recap/story-texts'
+import { diamondLine, dnaVoice, earlyTexts, gateText, holdChartTexts, holdVoice, loafLine, shortDay } from '@/features/recap/story-texts'
 
 describe('the words of "You were early"', () => {
   it('A, really early: the old words', () => {
@@ -80,5 +80,24 @@ describe('the line under a Diamond Paw card', () => {
     expect(diamondLine({ symbol: 'AAA', days: 316 })).toBe('you held $AAA for 316 days')
     expect(diamondLine({ symbol: null, days: 346 })).toBe('you held one token for 346 days')
     expect(diamondLine({ symbol: 'AAA', days: 316 })).not.toMatch(/let go/)
+  })
+})
+
+describe('the text of "Not much data"', () => {
+  // Noon on the phone's own calendar, so the day is the same in every time zone.
+  const read = new Date(2026, 11, 14, 12).getTime()
+
+  it('says what counts as a trade and up to which day the wallets were read', () => {
+    expect(shortDay(read)).toBe('Dec 14')
+    expect(gateText(read)).toBe(
+      'A recap needs at least 10 trades of $5 or more, on 5 different days in 2026. This recap counts your trades until Dec 14.\n\nDid you use another wallet this year?\n\nAdd it and we count them together.',
+    )
+    expect(shortDay(new Date(2026, 0, 3, 12).getTime())).toBe('Jan 3')
+  })
+
+  it('a server that does not say the day: that sentence is left out', () => {
+    for (const none of [null, undefined, Number.NaN, 0]) {
+      expect(gateText(none)).toBe('A recap needs at least 10 trades of $5 or more, on 5 different days in 2026.\n\nDid you use another wallet this year?\n\nAdd it and we count them together.')
+    }
   })
 })

@@ -146,6 +146,8 @@ export interface JobState {
   wallets: number
   // With status bot: the wallet that hit the cap.
   botWallet?: string
+  // With status not_enough_data: when the wallets were read, in ms (servers from 14 Dec 2026).
+  readAt?: number
   // With status ready.
   story?: Story
 }

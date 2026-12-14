@@ -78,7 +78,12 @@ const MOTION_MS: Record<PartKey, number> = {
 // A small line under the data source, on the parts that need one.
 // Age: a coin's first Coingecko price can be from before it came to Solana ($BORG: 2018, 14 Dec).
 // Standing: the rule of "still trades" in tokens.ts (ALIVE_LIQUIDITY_USD, a trade in 24 hours).
+// Days and mood (step 2): the trades and the active days leave out trades under 5 dollars
+// (DUST_USD in backend/src/decisions.ts), so they are fewer than a wallet's own history shows.
+const TRADES_NOTE = 'Trades of $5 or more'
 const NOTES: Partial<Record<PartKey, string>> = {
+  days: TRADES_NOTE,
+  mood: TRADES_NOTE,
   age: 'From the first Coingecko price, on any chain',
   early: 'Based on the closest weekly snapshot',
   standing: 'Trading: $1k+ in pools and a trade in 24 h',

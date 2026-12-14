@@ -35,6 +35,9 @@ export interface RecapJobView {
   ahead: number | null
   // With the outcome bot: the wallet that trades like a bot.
   botWallet: string | null
+  // With the outcome not_enough_data: when the wallets were read, in ms. Null from a server that
+  // does not say it.
+  readAt: number | null
   // True when the session was refused: the user has to sign in again.
   signedOut: boolean
   // Set when the server would not start the recap. Nothing is asked again after that.
@@ -45,7 +48,7 @@ export interface RecapJobView {
 }
 
 export function useRecapJob(token: string | null, wallets: string[], enabled: boolean): RecapJobView {
-  const [view, setView] = useState<RecapJobView>({ slow: false, retrying: false, outcome: null, ahead: null, botWallet: null, signedOut: false, refused: null, waiting: null })
+  const [view, setView] = useState<RecapJobView>({ slow: false, retrying: false, outcome: null, ahead: null, botWallet: null, readAt: null, signedOut: false, refused: null, waiting: null })
   // The wallet list as one string, so the effect below restarts only when the set really changes.
   const walletsKey = wallets.join(',')
   const queryClient = useQueryClient()
@@ -115,7 +118,7 @@ export function useRecapJob(token: string | null, wallets: string[], enabled: bo
           // The story screens read their data from here.
           queryClient.setQueryData(STORY_KEY, job.status === 'ready' ? (job.story ?? null) : null)
           setStoryJob(job.status === 'ready' ? job.jobId : null)
-          patch({ retrying: false, outcome: job.status, botWallet: job.botWallet ?? null })
+          patch({ retrying: false, outcome: job.status, botWallet: job.botWallet ?? null, readAt: typeof job.readAt === 'number' ? job.readAt : null })
           return
         }
         patch({ retrying: false, ahead: typeof job.ahead === 'number' && job.ahead >= 0 ? Math.floor(job.ahead) : null })

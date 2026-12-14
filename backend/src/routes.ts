@@ -37,7 +37,9 @@ function checkWallets(input: unknown): Check {
 // A waiting job (apps from v4) carries `resetAt` (ms, 00:00 UTC when it starts), `position` (its
 // place among the waiting ones, 1 first; left out when not known) and `nextPollMs`.
 type Waiting = Awaited<ReturnType<RecapJobs['waiting']>>
-function publicJob(job: Job, ahead: number | null = null, waiting: Waiting | null = null) {
+// A job without enough data carries `readAt` (ms): the moment its wallets were read, which the
+// gate screen shows as a day. A job from before 14 Dec has none stored: it was read when it was made.
+export function publicJob(job: Job, ahead: number | null = null, waiting: Waiting | null = null) {
   const unfinished = job.status === 'queued' || job.status === 'running'
   return {
     jobId: job.id,
@@ -47,6 +49,7 @@ function publicJob(job: Job, ahead: number | null = null, waiting: Waiting | nul
     ...(unfinished ? { nextPollMs: nextPollMs(ahead) } : {}),
     ...(waiting ? { resetAt: waiting.resetAt, nextPollMs: waiting.nextPollMs, ...(waiting.position === null ? {} : { position: waiting.position }) } : {}),
     ...(job.status === 'bot' ? { botWallet: job.botWallet } : {}),
+    ...(job.status === 'not_enough_data' ? { readAt: job.summary?.readAt ?? job.createdAt } : {}),
     ...(job.status === 'ready' ? { story: job.story } : {}),
   }
 }

@@ -114,9 +114,10 @@ export default function Loading() {
     }
     // 'ready' leaves in its own time, below.
     if (!loopDone) return
-    if (job.outcome === 'not_enough_data') router.replace('/no-data')
+    // The gate says up to which day the trades were counted.
+    if (job.outcome === 'not_enough_data') router.replace({ pathname: '/no-data', params: job.readAt ? { readAt: String(job.readAt) } : {} })
     else if (job.outcome === 'bot') router.replace({ pathname: '/bot', params: job.botWallet ? { wallet: job.botWallet } : {} })
-  }, [job.botWallet, job.outcome, job.signedOut, loopDone, previewing, router, session])
+  }, [job.botWallet, job.outcome, job.readAt, job.signedOut, loopDone, previewing, router, session])
 
   // The recap is ready: the ready line stays for a moment, then the screen lifts away.
   const ready = loopDone && (previewing ? preview === 'ready' : session.ready && session.signedIn && !job.signedOut && job.outcome === 'ready')

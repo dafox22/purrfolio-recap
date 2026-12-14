@@ -5,7 +5,7 @@ import { CallCapError, Coingecko } from '../src/coingecko.ts'
 import { MemoryJobStore } from '../src/job-store.ts'
 import { Market } from '../src/market.ts'
 import { canonicalTimeZone, DAY_MAX_CALLS, JOB_MAX_CALLS, MAX_PARTIAL_TRIES, MONTH_MAX_CALLS, nextPollMs, OWNER_MAX_DAY_CALLS, RecapJobs, RecapRefused } from '../src/recap-jobs.ts'
-import { createApp, MAX_DRAIN_HOPS } from '../src/routes.ts'
+import { createApp, MAX_DRAIN_HOPS, publicJob } from '../src/routes.ts'
 import { MemoryStore } from '../src/store.ts'
 import { TokenInfos } from '../src/token-info.ts'
 import { STORY_VERSION } from '../src/story.ts'
@@ -193,7 +193,7 @@ test('enough trades on enough days is ready', async () => {
   const trades = Array.from({ length: 12 }, (_, i) => ({ wallet: WALLET, time: jan(1 + (i % 6)), tx: `tx${i}` }))
   const { job, lines } = await run(trades)
   assert.equal(job.status, 'ready')
-  assert.deepEqual(job.summary, { trades: 12, activeDays: 6 })
+  assert.deepEqual(job.summary, { trades: 12, activeDays: 6, readAt: NOW })
   assert.equal(job.calls, yearWindows(2026, NOW).length + QUIET_CHECK + TOKEN_CALLS)
   assert.ok(lines.some((line) => line.startsWith('recap ready: wallets=1 calls=')))
 })
@@ -218,7 +218,7 @@ test('dust and stablecoin swaps do not count as trades', async () => {
   const dust = Array.from({ length: 5 }, (_, i) => ({ wallet: WALLET, time: jan(10 + i), tx: `dust${i}`, usd: 2 }))
   const stable = Array.from({ length: 5 }, (_, i) => ({ wallet: WALLET, time: jan(15 + i), tx: `stable${i}`, from: 'usdc', to: 'usdt' }))
   const { job } = await run([...real, ...dust, ...stable])
-  assert.deepEqual(job.summary, { trades: 9, activeDays: 9 })
+  assert.deepEqual(job.summary, { trades: 9, activeDays: 9, readAt: NOW })
   assert.equal(job.status, 'not_enough_data')
   const enough = await run([...real, ...dust, ...stable, { wallet: WALLET, time: jan(25), tx: 'one-more' }])
   assert.equal(enough.job.status, 'ready')
@@ -232,7 +232,7 @@ test('wallets are counted together', async () => {
   assert.equal((await run(trades, [WALLET])).job.status, 'not_enough_data')
   const both = await run(trades, [WALLET, OTHER])
   assert.equal(both.job.status, 'ready')
-  assert.deepEqual(both.job.summary, { trades: 12, activeDays: 6 })
+  assert.deepEqual(both.job.summary, { trades: 12, activeDays: 6, readAt: NOW })
 })
 
 test('a wallet with more than one page is read to the end', async () => {
@@ -349,12 +349,15 @@ test('a job that ran out of time is carried on by the next poll, wallet by walle
   assert.equal(paused.done, 1)
   assert.equal((await store.parts(started.id)).length, 1)
   const callsSoFar = fake.state.requests
+  const pausedAt = clock
 
   await jobs.get(started.id)
   await jobs.idle()
   const finished = (await store.get(started.id))!
   assert.equal(finished.status, 'ready')
-  assert.deepEqual(finished.summary, { trades: 12, activeDays: 6 })
+  assert.deepEqual([finished.summary?.trades, finished.summary?.activeDays], [12, 6])
+  // The read time is that of the first wallet, which the first worker read.
+  assert.ok(finished.summary!.readAt! > started.createdAt && finished.summary!.readAt! < pausedAt)
   assert.equal(finished.claims, 2)
   assert.equal(finished.calls, fake.state.requests)
   // The second worker read only the second wallet: its windows, nothing of the first wallet again.
@@ -1235,3 +1238,44 @@ test('a wallet that trades like a bot is not kept, and a cache that fails only c
   assert.ok(broken.lines.includes('a kept wallet was not read'))
 })
 
+
+test('a job without enough data says when its wallets were read: the earliest of them', async () => {
+  const few = Array.from({ length: 6 }, (_, i) => ({ wallet: WALLET, time: jan(1 + (i % 3)), tx: `a${i}` }))
+  let clock = NOW
+  const { jobs } = setup(fakeCoingecko(few, { now: () => clock }), { clock: () => clock })
+  const alone = await jobs.start(WALLET, [WALLET], 'UTC')
+  await jobs.idle()
+  const first = (await jobs.get(alone.id))!
+  assert.equal(first.status, 'not_enough_data')
+  assert.equal(first.summary?.readAt, NOW)
+  assert.equal(publicJob(first).readAt, NOW)
+  // Two days later another wallet is added. The first one is not read again, so the trades of
+  // both are counted for sure only up to the first reading.
+  clock = NOW + 2 * DAY * 1000
+  const both = await jobs.start(WALLET, [WALLET, OTHER], 'UTC')
+  await jobs.idle()
+  const second = (await jobs.get(both.id))!
+  assert.equal(second.status, 'not_enough_data')
+  assert.equal(second.createdAt, clock)
+  assert.equal(second.summary?.readAt, NOW)
+  assert.equal(publicJob(second).readAt, NOW)
+})
+
+test('a record from before the read time was kept: the wallets were read when the job was made', async () => {
+  const fake = fakeCoingecko([])
+  const { jobs, store, cache } = setup(fake)
+  // A wallet kept before 14 Dec has no read time: the job's own time stands in.
+  await cache.setMany([[`wallet:2026:${WALLET}`, { rows: 0, decisions: [] }]], 30 * DAY * 1000)
+  const started = await jobs.start(WALLET, [WALLET], 'UTC')
+  await jobs.idle()
+  const job = (await jobs.get(started.id))!
+  assert.equal(job.status, 'not_enough_data')
+  assert.equal(fake.state.requests, 0, 'the kept wallet is not read again')
+  assert.equal(job.summary?.readAt, job.createdAt)
+  // A job stored before 14 Dec has no read time in its summary either.
+  await store.update(job.id, { summary: { trades: 3, activeDays: 2 } })
+  const old = (await store.get(job.id))!
+  assert.equal(publicJob(old).readAt, old.createdAt)
+  // Only the gate carries it.
+  assert.equal('readAt' in publicJob({ ...old, status: 'ready' }), false)
+})

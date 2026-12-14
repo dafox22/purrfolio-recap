@@ -42,6 +42,9 @@ const botKey = (wallet: string) => `bot:${RECAP_YEAR}:${wallet}`
 interface WalletYear {
   rows: number
   decisions: Decision[]
+  // When the wallet was read, in ms: its trades are counted up to here. A record kept before
+  // 14 Dec has none.
+  readAt?: number
 }
 
 // The hard stops for Coingecko credits (Foxy, 10 Dec; build notes section 20). A recap that is
@@ -417,6 +420,13 @@ export class RecapJobs {
     touch.unref?.()
     try {
       let rows = job.rows
+      // When the wallets were read, the earliest of them: the recap counts the trades up to
+      // there. The gate screen says this day ("This recap counts your trades until Dec 14"). A
+      // wallet kept without its time counts as read when the job was made.
+      let readAt = Infinity
+      const readOf = (kept: WalletYear | 'bot' | null) => (kept && kept !== 'bot' && typeof kept.readAt === 'number' ? kept.readAt : job.createdAt)
+      // The wallets an earlier worker of this job finished: their time is with the kept wallet.
+      for (const wallet of job.wallets.slice(0, job.done)) readAt = Math.min(readAt, readOf(await this.keptWallet(wallet)))
       for (let index = job.done; index < job.wallets.length; index++) {
         // Every worker finishes at least one wallet, so a job always moves on.
         if (index > job.done && this.now() - started > this.workBudgetMs) {
@@ -435,15 +445,18 @@ export class RecapJobs {
           if (kept) {
             decisions = kept.decisions
             walletRows = kept.rows
+            readAt = Math.min(readAt, readOf(kept))
           } else {
-            const trades = await fetchWalletYear(this.coingecko, wallet, RECAP_YEAR, this.now(), counter)
+            const readNow = this.now()
+            const trades = await fetchWalletYear(this.coingecko, wallet, RECAP_YEAR, readNow, counter)
             walletRows = trades.length
             if (trades.length > 0) {
               const addresses = [...new Set(trades.flatMap((trade) => [trade.fromToken, trade.toToken]))]
               const [facts, kinds] = await Promise.all([this.tokens.facts(addresses, counter), this.tokens.kinds(counter)])
               decisions = toDecisions(trades, kindFinder(facts, kinds))
             }
-            await this.keepWallet(wallet, { rows: walletRows, decisions })
+            await this.keepWallet(wallet, { rows: walletRows, decisions, readAt: readNow })
+            readAt = Math.min(readAt, readNow)
           }
         } catch (error) {
           if (!(error instanceof BotCapError)) throw error
@@ -456,7 +469,7 @@ export class RecapJobs {
         await this.store.update(id, { ...spent(), rows, done: index + 1 })
       }
       const decisions = (await this.store.parts(id)).flatMap((part) => part.decisions).sort((a, b) => a.time - b.time)
-      const summary = { trades: decisions.length, activeDays: countDays(decisions, job.timeZone) }
+      const summary = { trades: decisions.length, activeDays: countDays(decisions, job.timeZone), readAt: Number.isFinite(readAt) ? readAt : job.createdAt }
       const status = summary.trades < MIN_TRADES || summary.activeDays < MIN_ACTIVE_DAYS ? 'not_enough_data' : 'ready'
       const made = status === 'ready' ? await this.story(decisions, job.timeZone, counter) : undefined
       const story = made?.partial && tries > 0 ? { ...made, partialTries: tries } : made

@@ -30,7 +30,9 @@ export interface Job {
   rows: number
   // trades: decisions of the year (dust, staking moves and stable swaps left out, a DCA is one).
   // activeDays: days with a decision, in the phone's time zone.
-  summary?: { trades: number; activeDays: number }
+  // readAt: when the wallets were read, in ms, the earliest of them (jobs from 14 Dec). The
+  // trades are counted up to there. It lives in here because the summary is stored as it is.
+  summary?: { trades: number; activeDays: number; readAt?: number }
   // Filled when the status is bot: the wallet that broke a bot rule.
   botWallet?: string
   // Filled when the status is ready: what the story screens show.

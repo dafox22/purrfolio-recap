@@ -69,3 +69,19 @@ export function holdChartTexts(hold: Pick<HoldData, 'symbol' | 'held'>, from: st
 export function diamondLine(why: { symbol?: string | null; days?: number }): string {
   return `you held ${why.symbol ? `$${why.symbol}` : 'one token'} for ${why.days} days`
 }
+
+const SHORT_MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
+
+// A moment (ms) as a day on the phone's calendar, like "Dec 14".
+export function shortDay(ms: number): string {
+  const date = new Date(ms)
+  return `${SHORT_MONTHS[date.getMonth()]} ${date.getDate()}`
+}
+
+// The text of "Not much data". It says what a trade is here (trades under 5 dollars are not
+// counted, metrics check N3) and up to which day the wallets were read (N10: a wallet is read
+// once in the year). `readAt`: ms, from the server; without it that sentence is left out.
+export function gateText(readAt: number | null | undefined): string {
+  const until = typeof readAt === 'number' && Number.isFinite(readAt) && readAt > 0 ? ` This recap counts your trades until ${shortDay(readAt)}.` : ''
+  return `A recap needs at least 10 trades of $5 or more, on 5 different days in 2026.${until}\n\nDid you use another wallet this year?\n\nAdd it and we count them together.`
+}
