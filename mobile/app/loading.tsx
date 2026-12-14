@@ -379,7 +379,9 @@ function Slow({ pill, offline }: { pill: Pill; offline: boolean }) {
 const styles = StyleSheet.create({
   middle: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   lines: { alignSelf: 'stretch', height: 92, marginTop: 40 },
-  line: { fontFamily: fonts.serif, fontSize: 34, lineHeight: 36, color: colors.gold, textAlign: 'center' },
+  // The padding gives the tails of g and y room: Android cuts them at the edge of a tight line box
+  // (Foxy saw it on "That is enough for today.", 14 Dec). The margin takes the room back.
+  line: { fontFamily: fonts.serif, fontSize: 34, lineHeight: 36, paddingBottom: 8, marginBottom: -8, color: colors.gold, textAlign: 'center' },
   lineStacked: { position: 'absolute', left: 0, right: 0, top: 0 },
   dots: { flexDirection: 'row', gap: 8, marginTop: 6 },
   dot: { width: 8, height: 8, borderRadius: 4 },

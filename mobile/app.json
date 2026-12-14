@@ -35,7 +35,7 @@
       ],
       "predictiveBackGestureEnabled": false,
       "package": "app.purrfolio.recap",
-      "versionCode": 6,
+      "versionCode": 7,
       "allowBackup": false,
       "permissions": []
     },
