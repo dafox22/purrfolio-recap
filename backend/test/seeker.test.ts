@@ -124,20 +124,20 @@ async function signIn(auth: Auth, wallet = testWallet()) {
 }
 
 test('the sign in token says whether the wallet held an SGT; a failing node still signs in, saying nothing', async () => {
-  const yes = new Auth({ domain: 'purrfolioapp.com', secret: 's', seeker: async () => true })
+  const yes = new Auth({ secret: 's', seeker: async () => true })
   const { wallet, token } = await signIn(yes)
   assert.deepEqual(yes.readSessionInfo(token), { address: wallet.address, seeker: true })
   assert.equal(yes.readSession(token), wallet.address)
-  const no = new Auth({ domain: 'purrfolioapp.com', secret: 's', seeker: async () => false })
+  const no = new Auth({ secret: 's', seeker: async () => false })
   assert.equal(no.readSessionInfo((await signIn(no)).token)?.seeker, false)
-  const down = new Auth({ domain: 'purrfolioapp.com', secret: 's', seeker: async () => Promise.reject(new Error('node down')) })
+  const down = new Auth({ secret: 's', seeker: async () => Promise.reject(new Error('node down')) })
   const unknown = await signIn(down)
   assert.equal(down.readSessionInfo(unknown.token)?.seeker, null)
   assert.equal(unknown.token.split('.').length, 3)
 })
 
 test('the flag cannot be changed, added or taken away; a token from before still works', async () => {
-  const auth = new Auth({ domain: 'purrfolioapp.com', secret: 's', seeker: async () => false })
+  const auth = new Auth({ secret: 's', seeker: async () => false })
   const { wallet, token } = await signIn(auth)
   const [who, expires, flag, mac] = token.split('.')
   assert.equal(flag, '0')
@@ -145,7 +145,7 @@ test('the flag cannot be changed, added or taken away; a token from before still
   assert.equal(auth.readSessionInfo([who, expires, mac].join('.')), null)
   assert.equal(auth.readSessionInfo([who, expires, '2', mac].join('.')), null)
   // A token of the old form, as signed before 13 Dec.
-  const old = new Auth({ domain: 'purrfolioapp.com', secret: 's' })
+  const old = new Auth({ secret: 's' })
   const before = await signIn(old, wallet)
   assert.deepEqual(auth.readSessionInfo(before.token), { address: wallet.address, seeker: null })
 })
@@ -164,7 +164,7 @@ test('without an SGT a wallet may add one other wallet, with one ten', async () 
   assert.equal(OWNER_MAX_ADDED_WALLETS, 10)
   assert.equal(OWNER_MAX_ADDED_WALLETS_NO_SEEKER, 1)
   const others = Array.from({ length: 10 }, (_, i) => address(20 + i))
-  const without = new Auth({ domain: 'purrfolioapp.com', secret: 's', seeker: async () => false })
+  const without = new Auth({ secret: 's', seeker: async () => false })
   const a = recapApp(async () => false, without)
   const me = await signIn(without)
   assert.equal((await ask(a.app, me.token, [me.wallet.address, others[0]])).status, 200)
@@ -174,7 +174,7 @@ test('without an SGT a wallet may add one other wallet, with one ten', async () 
   // The one it added keeps working, also in a new recap.
   assert.equal((await ask(a.app, me.token, [others[0]], 'Asia/Tokyo')).status, 200)
   await a.jobs.idle()
-  const withSgt = new Auth({ domain: 'purrfolioapp.com', secret: 's', seeker: async () => true })
+  const withSgt = new Auth({ secret: 's', seeker: async () => true })
   const b = recapApp(async () => true, withSgt)
   const you = await signIn(withSgt)
   assert.equal((await ask(b.app, you.token, [you.wallet.address, ...others.slice(0, 9)])).status, 200)
@@ -182,7 +182,7 @@ test('without an SGT a wallet may add one other wallet, with one ten', async () 
 })
 
 test('an old token or a failed check at sign in is asked again at the recap, and the answer is not kept', async () => {
-  const old = new Auth({ domain: 'purrfolioapp.com', secret: 's' })
+  const old = new Auth({ secret: 's' })
   const me = await signIn(old)
   let asked = 0
   let answer: boolean | Error = true
@@ -206,7 +206,7 @@ test('an old token or a failed check at sign in is asked again at the recap, and
 })
 
 test('a token that says no SGT is believed: the node is not asked at the recap', async () => {
-  const auth = new Auth({ domain: 'purrfolioapp.com', secret: 's', seeker: async () => false })
+  const auth = new Auth({ secret: 's', seeker: async () => false })
   const me = await signIn(auth)
   let asked = 0
   const { app, jobs } = recapApp(async () => {
@@ -264,7 +264,7 @@ test('a sign in with Helius down or slow still signs in, saying nothing, within 
   const log = console.log
   console.log = (line: string) => lines.push(String(line))
   try {
-    const auth = new Auth({ domain: 'purrfolioapp.com', secret: 's', seeker: (wallet) => checkGenesisToken(down, wallet, 100) })
+    const auth = new Auth({ secret: 's', seeker: (wallet) => checkGenesisToken(down, wallet, 100) })
     const { token } = await signIn(auth)
     assert.equal(auth.readSessionInfo(token)?.seeker, null)
   } finally {

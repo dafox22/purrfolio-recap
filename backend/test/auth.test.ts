@@ -44,13 +44,13 @@ function signInMessage(fields: { domain: string; address: string; nonce: string;
   ].join('\n')
 }
 
-async function signedIn(auth: Auth, wallet = testWallet(), domain?: string) {
-  const challenge = await auth.createChallenge()
+async function signedIn(auth: Auth, wallet = testWallet(), domain?: string, host?: string) {
+  const challenge = await auth.createChallenge(host)
   const message = Buffer.from(signInMessage({ ...challenge, domain: domain ?? challenge.domain, address: wallet.address }))
   return { wallet, message, signature: sign(null, message, wallet.privateKey) }
 }
 
-const newAuth = (now?: () => number) => new Auth({ domain: 'purrfolioapp.com', secret: 'test-secret', now })
+const newAuth = (now?: () => number) => new Auth({ secret: 'test-secret', now })
 
 test('base58 round trip and address check', async () => {
   const wallet = testWallet()
@@ -122,6 +122,69 @@ test('rejects another domain, an unknown nonce and an expired nonce', async () =
   })
 })
 
+// Two hosts (14 Dec): builds 1 to 3 ask without a host and show the wallet purrfolioapp.com;
+// build 4 asks for recap.purrfolioapp.com, the host its wallet identity shows.
+test('a challenge names the host asked for when it is ours, else purrfolioapp.com', async () => {
+  const auth = newAuth()
+  for (const [host, domain] of [
+    [undefined, 'purrfolioapp.com'],
+    ['recap.purrfolioapp.com', 'recap.purrfolioapp.com'],
+    ['purrfolioapp.com', 'purrfolioapp.com'],
+    ['evil.example', 'purrfolioapp.com'],
+    ['RECAP.purrfolioapp.com', 'purrfolioapp.com'],
+  ] as const) {
+    const challenge = await auth.createChallenge(host)
+    assert.equal(challenge.domain, domain)
+    assert.equal(challenge.uri, `https://${domain}`)
+  }
+  assert.equal((await auth.createChallenge(42)).domain, 'purrfolioapp.com')
+})
+
+test('both hosts sign in; another host does not', async () => {
+  for (const host of [undefined, 'recap.purrfolioapp.com']) {
+    const auth = newAuth()
+    const { wallet, message, signature } = await signedIn(auth, testWallet(), undefined, host)
+    const result = await auth.verifySignIn({ address: wallet.address, signedMessage: message, signature })
+    assert.equal(result.ok, true, `host ${host}`)
+  }
+  const auth = newAuth()
+  const foreign = await signedIn(auth, testWallet(), 'purrfolioapp.com.evil.example', 'recap.purrfolioapp.com')
+  assert.deepEqual(
+    await auth.verifySignIn({ address: foreign.wallet.address, signedMessage: foreign.message, signature: foreign.signature }),
+    { ok: false, reason: 'wrong domain' },
+  )
+})
+
+// Decided 14 Dec: a nonce belongs to the host it was asked for. A message that names the other of
+// our two hosts is refused like a made up nonce, so the host the wallet showed is the host the
+// app asked for. Neither build mixes them: each asks for the host its wallet identity shows.
+test('a nonce asked for one host does not sign in a message that names the other', async () => {
+  const auth = newAuth()
+  for (const [host, named] of [
+    [undefined, 'recap.purrfolioapp.com'],
+    ['recap.purrfolioapp.com', 'purrfolioapp.com'],
+  ] as const) {
+    const { wallet, message, signature } = await signedIn(auth, testWallet(), named, host)
+    assert.deepEqual(await auth.verifySignIn({ address: wallet.address, signedMessage: message, signature }), {
+      ok: false,
+      reason: 'nonce unknown or expired',
+    })
+  }
+})
+
+test('http: the challenge takes an optional host; no body keeps purrfolioapp.com', async () => {
+  const app = createApp({ auth: newAuth() })
+  const ask = async (init: RequestInit) => (await (await app.request('/auth/challenge', { method: 'POST', ...init })).json()).domain
+  assert.equal(await ask({}), 'purrfolioapp.com')
+  assert.equal(await ask({ body: 'not json' }), 'purrfolioapp.com')
+  assert.equal(await ask({ body: JSON.stringify({ host: 'evil.example' }) }), 'purrfolioapp.com')
+  assert.equal(await ask({ body: JSON.stringify({ host: 'recap.purrfolioapp.com' }) }), 'recap.purrfolioapp.com')
+  assert.equal(
+    await ask({ headers: { 'content-type': 'application/json' }, body: JSON.stringify({ host: 'recap.purrfolioapp.com' }) }),
+    'recap.purrfolioapp.com',
+  )
+})
+
 test('rejects a forged or expired session token', async () => {
   let clock = 1_000_000
   const auth = newAuth(() => clock)
@@ -186,7 +249,7 @@ function countingStore(now: () => number) {
 test('asking for a nonce writes nothing; the nonce is letters and digits and carries its expiry', async () => {
   let clock = Date.UTC(2026, 11, 13, 12)
   const { store, writes } = countingStore(() => clock)
-  const auth = new Auth({ domain: 'purrfolioapp.com', secret: 'test-secret', store, now: () => clock })
+  const auth = new Auth({ secret: 'test-secret', store, now: () => clock })
   const nonces = new Set<string>()
   for (let i = 0; i < 50; i++) nonces.add((await auth.createChallenge()).nonce)
   assert.equal(writes.length, 0)
@@ -200,8 +263,8 @@ test('asking for a nonce writes nothing; the nonce is letters and digits and car
 test('a bad signature, a forged or changed nonce, or another server\'s nonce writes nothing and fails', async () => {
   const clock = Date.UTC(2026, 11, 13, 12)
   const { store, writes } = countingStore(() => clock)
-  const auth = new Auth({ domain: 'purrfolioapp.com', secret: 'test-secret', store, now: () => clock })
-  const other = new Auth({ domain: 'purrfolioapp.com', secret: 'another-secret', now: () => clock })
+  const auth = new Auth({ secret: 'test-secret', store, now: () => clock })
+  const other = new Auth({ secret: 'another-secret', now: () => clock })
   const wallet = testWallet()
   const tryNonce = async (nonce: string, signer = wallet) => {
     const message = Buffer.from(signInMessage({ domain: 'purrfolioapp.com', address: wallet.address, nonce, issuedAt: new Date(clock).toISOString(), statement: 'hi', uri: 'https://purrfolioapp.com' }))
@@ -220,7 +283,7 @@ test('a bad signature, a forged or changed nonce, or another server\'s nonce wri
 
 test('a nonce expires after 5 minutes, and two sign ins with one nonce at the same moment: only one gets in', async () => {
   let clock = Date.UTC(2026, 11, 13, 12)
-  const auth = new Auth({ domain: 'purrfolioapp.com', secret: 'test-secret', now: () => clock })
+  const auth = new Auth({ secret: 'test-secret', now: () => clock })
   const late = await signedIn(auth)
   clock += 5 * 60 * 1000
   assert.deepEqual(await auth.verifySignIn({ address: late.wallet.address, signedMessage: late.message, signature: late.signature }), { ok: false, reason: 'nonce unknown or expired' })
@@ -235,7 +298,7 @@ test('a nonce expires after 5 minutes, and two sign ins with one nonce at the sa
 
 test('a nonce of the old kind, asked for just before the deploy, still works once', async () => {
   const store = new MemoryStore()
-  const auth = new Auth({ domain: 'purrfolioapp.com', secret: 'test-secret', store })
+  const auth = new Auth({ secret: 'test-secret', store })
   const wallet = testWallet()
   const nonce = 'ab'.repeat(16)
   await store.setMany([[`nonce:${nonce}`, true]], 5 * 60 * 1000)
@@ -248,7 +311,7 @@ test('a nonce of the old kind, asked for just before the deploy, still works onc
 test('the database down when the nonce is marked used: no session is handed out', async () => {
   const store = new MemoryStore()
   store.claim = async () => Promise.reject(new Error('db down'))
-  const auth = new Auth({ domain: 'purrfolioapp.com', secret: 'test-secret', store })
+  const auth = new Auth({ secret: 'test-secret', store })
   const app = createApp({ auth })
   const challenge = await (await app.request('/auth/challenge', { method: 'POST' })).json()
   const wallet = testWallet()

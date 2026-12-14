@@ -88,7 +88,9 @@ export function createApp(options: AppOptions) {
 
   app.get('/health', (c) => c.json({ ok: true }))
 
-  app.post('/auth/challenge', async (c) => c.json(await auth.createChallenge()))
+  // Body optional: { host } names the host the app shows the wallet (build 4 on). Builds 1 to 3
+  // send none and keep getting purrfolioapp.com.
+  app.post('/auth/challenge', async (c) => c.json(await auth.createChallenge((await json(c))?.host)))
 
   app.post('/auth/verify', async (c) => {
     const body = await json(c)

@@ -25,7 +25,6 @@ import { TokenInfos } from './token-info.ts'
 import { Tokens } from './tokens.ts'
 
 const hosted = Boolean(process.env.VERCEL)
-const domain = process.env.SIGN_IN_DOMAIN ?? 'purrfolioapp.com'
 let secret = process.env.SESSION_SECRET
 if (!secret) {
   if (hosted) throw new Error('SESSION_SECRET is not set')
@@ -100,7 +99,7 @@ const app = new Hono()
 const seekerRpc = new SolanaRpc({ url: process.env.SOLANA_MAINNET_RPC_URL || 'https://api.mainnet-beta.solana.com', timeoutMs: SEEKER_CHECK_MS })
 const seeker = (address: string) => checkGenesisToken(seekerRpc, address)
 const routes = createApp({
-  auth: new Auth({ domain, secret, store, seeker }),
+  auth: new Auth({ secret, store, seeker }),
   seeker,
   jobs,
   market,

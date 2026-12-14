@@ -272,7 +272,7 @@ async function signInThroughRoutes(app: ReturnType<typeof createApp>) {
 
 test('the seal routes need a session, seal only for the signed in wallet and say when sealing is off', async () => {
   const { seals, state } = setup()
-  const auth = new Auth({ domain: 'purrfolioapp.com', secret: 'test-secret' })
+  const auth = new Auth({ secret: 'test-secret' })
   const app = createApp({ auth, seals })
   const call = (path: string, token?: string, body?: unknown) =>
     app.request(path, { method: body === undefined ? 'GET' : 'POST', headers: token ? { authorization: `Bearer ${token}` } : {}, body: body === undefined ? undefined : JSON.stringify(body) })

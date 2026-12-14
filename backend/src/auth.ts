@@ -11,6 +11,12 @@ import { MemoryStore, type Store } from './store.ts'
 import { createHmac, createPublicKey, randomBytes, timingSafeEqual, verify } from 'node:crypto'
 import { base58Decode, isSolanaAddress } from './base58.ts'
 
+// The hosts a sign in message may name, the only list of them. The first is what a challenge asked
+// without a host gets: builds 1 to 3 of the app ask so and show the wallet purrfolioapp.com. From
+// build 4 the app names recap.purrfolioapp.com, the host its wallet identity shows, because the
+// dApp Store refused a sign in that showed the website of another app (14 Dec).
+export const SIGN_IN_DOMAINS = ['purrfolioapp.com', 'recap.purrfolioapp.com'] as const
+
 const NONCE_TTL_MS = 5 * 60 * 1000
 const SESSION_TTL_MS = 30 * 24 * 60 * 60 * 1000
 // DER prefix of an Ed25519 public key in SPKI form; the 32 key bytes follow.
@@ -69,27 +75,29 @@ export function verifySignature(address: string, message: Uint8Array, signature:
 export class Auth {
   private store: Store
   private secret: Buffer
-  private domain: string
+  private domains: readonly string[]
   private now: () => number
   private seeker?: (address: string) => Promise<boolean>
 
   // seeker: asks whether a wallet holds a Seeker Genesis Token (src/seeker.ts). Without it the
   // session says nothing about it.
-  constructor(options: { domain: string; secret: string; store?: Store; now?: () => number; seeker?: (address: string) => Promise<boolean> }) {
+  constructor(options: { domains?: readonly string[]; secret: string; store?: Store; now?: () => number; seeker?: (address: string) => Promise<boolean> }) {
     this.store = options.store ?? new MemoryStore(options.now)
-    this.domain = options.domain
+    this.domains = options.domains ?? SIGN_IN_DOMAINS
     this.secret = Buffer.from(options.secret)
     this.now = options.now ?? Date.now
     this.seeker = options.seeker
   }
 
-  // The values the app passes to the wallet's sign in call.
-  async createChallenge() {
+  // The values the app passes to the wallet's sign in call. host: the host the app shows the
+  // wallet; one not in the list (or none) gets the first. The nonce is made for that host only.
+  async createChallenge(host?: unknown) {
     const now = this.now()
-    const nonce = this.makeNonce(now + NONCE_TTL_MS)
+    const domain = typeof host === 'string' && this.domains.includes(host) ? host : this.domains[0]
+    const nonce = this.makeNonce(now + NONCE_TTL_MS, domain)
     return {
-      domain: this.domain,
-      uri: `https://${this.domain}`,
+      domain,
+      uri: `https://${domain}`,
       statement: 'Sign in to Purrfolio Recap to show this wallet is yours. This costs nothing and sends no transaction.',
       nonce,
       issuedAt: new Date(now).toISOString(),
@@ -97,22 +105,25 @@ export class Auth {
   }
 
   // random (32 hex) + expiry in ms (12 hex) + mac of both (32 hex): letters and digits only, as
-  // the sign in message wants.
-  private makeNonce(expiresAt: number): string {
+  // the sign in message wants. The mac also covers the host the nonce was made for, so a nonce
+  // asked for one host does not sign in a message that names the other.
+  private makeNonce(expiresAt: number, domain: string): string {
     const body = `${randomBytes(16).toString('hex')}${expiresAt.toString(16).padStart(12, '0')}`
-    return `${body}${this.nonceMac(body)}`
+    return `${body}${this.nonceMac(body, domain)}`
   }
 
-  private nonceMac(body: string): string {
-    return createHmac('sha256', this.secret).update(`nonce:${body}`).digest('hex').slice(0, 32)
+  // The first host keeps the mac of before 14 Dec, so nonces asked for just before a deploy work.
+  private nonceMac(body: string, domain: string): string {
+    const text = domain === this.domains[0] ? `nonce:${body}` : `nonce:${domain}:${body}`
+    return createHmac('sha256', this.secret).update(text).digest('hex').slice(0, 32)
   }
 
-  // The expiry of a nonce this server made, or null when it is not one, or forged.
-  private nonceExpiry(nonce: string): number | null {
+  // The expiry of a nonce this server made for this host, or null when it is not one, or forged.
+  private nonceExpiry(nonce: string, domain: string): number | null {
     if (!/^[0-9a-f]{76}$/.test(nonce)) return null
     const body = nonce.slice(0, 44)
     const given = Buffer.from(nonce.slice(44), 'hex')
-    const expected = Buffer.from(this.nonceMac(body), 'hex')
+    const expected = Buffer.from(this.nonceMac(body, domain), 'hex')
     if (given.length !== expected.length || !timingSafeEqual(given, expected)) return null
     return parseInt(body.slice(32), 16)
   }
@@ -121,12 +132,12 @@ export class Auth {
     const fields = parseSignInMessage(Buffer.from(input.signedMessage).toString('utf8'))
     if (!fields) return { ok: false, reason: 'not a sign in message' }
     if (fields.address !== input.address) return { ok: false, reason: 'address does not match the message' }
-    if (fields.domain !== this.domain) return { ok: false, reason: 'wrong domain' }
+    if (!this.domains.includes(fields.domain)) return { ok: false, reason: 'wrong domain' }
     if (!fields.nonce) return { ok: false, reason: 'no nonce' }
     if (!verifySignature(input.address, input.signedMessage, input.signature)) {
       return { ok: false, reason: 'bad signature' }
     }
-    if (!(await this.useNonce(fields.nonce))) return { ok: false, reason: 'nonce unknown or expired' }
+    if (!(await this.useNonce(fields.nonce, fields.domain))) return { ok: false, reason: 'nonce unknown or expired' }
     const expiresAt = this.now() + SESSION_TTL_MS
     // The Seeker Genesis Token. A node that fails or is slow never stops the sign in: the token
     // then says nothing, and the recap asks again (routes.ts).
@@ -143,8 +154,8 @@ export class Auth {
 
   // A nonce works once. Asked only after the signature was found good, so only a real sign in
   // writes to the database.
-  private async useNonce(nonce: string): Promise<boolean> {
-    const expiresAt = this.nonceExpiry(nonce)
+  private async useNonce(nonce: string, domain: string): Promise<boolean> {
+    const expiresAt = this.nonceExpiry(nonce, domain)
     if (expiresAt !== null) {
       const left = expiresAt - this.now()
       if (left <= 0 || left > NONCE_TTL_MS) return false
