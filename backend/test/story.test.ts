@@ -392,3 +392,33 @@ test('crypto age: a big coin from another chain is not named as the oldest or th
   assert.equal(buildStory({ ...base(decisions), groupOf: () => 'majors' }).age!.oldest.symbol, 'WETH')
   for (const token of Object.keys(launches)) delete launches[token]
 })
+
+test('a leg under a dollar inside a bigger decision is not a traded token', () => {
+  const year = (value: number) => Date.UTC(value, 5, 1) / 1000
+  symbols.ray = 'RAY'
+  symbols.noprice = 'NOPRICE'
+  for (const token of Object.keys(launches)) delete launches[token]
+  Object.assign(launches, { ray: year(2021), noprice: year(2020), jup: year(2024), wif: year(2023), bonk: year(2022), rug: year(2025), t5: year(2025) })
+  const buy = (token: string, day: number): Decision => ({ ...decision('buy', at(0, day), [[WSOL, 50]], [[token, 50]]), usd: 50 })
+  // JUP sold for 9 dollars, and 0.40 dollars of RAY bought on the side.
+  const side: Decision = { ...decision('swap', at(2, 1), [['jup', 9]], [[WSOL, 8.6], ['ray', 0.4]]), usd: 9 }
+  // A leg Coingecko has no price for stays: nobody knows what it was worth.
+  const unpriced: Decision = { ...decision('swap', at(2, 2), [['jup', 9]], [[WSOL, 9], ['noprice', 0]]), usd: 9 }
+  const decisions = [buy('jup', 1), buy('wif', 2), buy('bonk', 3), buy('rug', 4), buy('t5', 5), side, unpriced]
+  const result = buildStory({ ...base(decisions), groupOf: () => 'memes', holdersOf: () => ({ today: 10_000, chart: [[at(2, 1) - 86400, 100], [at(2, 8), 5000]] }) })
+  const picks = result.standing!.tokens.map((token) => token.symbol)
+  assert.equal(picks.includes('RAY'), false)
+  assert.equal(picks.includes('NOPRICE'), true)
+  assert.equal(result.standing!.picks, 6)
+  // Without the side leg RAY (2021) is not the oldest token: NOPRICE (2020) and Bonk (2022) are there.
+  assert.equal(result.age!.oldest.symbol, 'NOPRICE')
+  assert.equal(result.age!.tokens, 6)
+  // Not counted among the tokens traded, not in the DNA, and never "You were early".
+  assert.equal(result.card!.tokens, 6)
+  assert.equal(result.dna!.total, 8)
+  assert.notEqual(result.early?.symbol, 'RAY')
+  // In a decision under the dust limit nothing is left out (a plan of small fills, an anomalous row).
+  const small: Decision = { ...decision('swap', at(2, 3), [['jup', 4]], [[WSOL, 3.6], ['ray', 0.4]]), usd: 4 }
+  assert.equal(buildStory(base([...decisions, small])).standing!.tokens.some((token) => token.symbol === 'RAY'), true)
+  for (const token of Object.keys(launches)) delete launches[token]
+})

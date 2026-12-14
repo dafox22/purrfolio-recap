@@ -10,7 +10,7 @@ import type { DnaResult } from './dna.ts'
 import { buildDna, type Dna, type DnaEra, type DnaTrade } from './story-dna.ts'
 import { buildEarly, EARLY_GROWTH, NEVER_EARLY, type Early } from './story-early.ts'
 import type { HolderPoint } from './token-info.ts'
-import type { Decision, Leg, TokenKind } from './decisions.ts'
+import { DUST_USD, type Decision, type Leg, type TokenKind } from './decisions.ts'
 import type { Mood, MoodDay, Moods } from './market.ts'
 import { SOL_MINTS } from './tokens.ts'
 
@@ -279,6 +279,19 @@ function biggest(legs: Leg[]): string | null {
   return best?.token ?? null
 }
 
+// A leg worth under this much, inside a decision of DUST_USD or more, is a side effect of the
+// route and not a trade of that token (metrics check, N7: 0.44 dollars of RAY next to a 9 dollar
+// sale made RAY a pick and the oldest token of the year). A leg without a price (0 dollars)
+// stays: nobody knows what it was worth.
+const SMALL_LEG_USD = 1
+
+// The legs of a decision that count as a traded token.
+function tradedLegs(decision: Decision, side: 'any' | 'bought' = 'any'): Leg[] {
+  const legs = side === 'bought' ? decision.bought : [...decision.sold, ...decision.bought]
+  if (decision.usd < DUST_USD) return legs
+  return legs.filter((leg) => !(leg.usd > 0 && leg.usd < SMALL_LEG_USD))
+}
+
 // The token a decision is about: what was bought, or for a sell what was sold. Between SOL and a
 // stablecoin it is the SOL side.
 export function leadToken(decision: Decision, kindOf: (token: string) => TokenKind): string | null {
@@ -396,7 +409,7 @@ function rankTokens(input: StoryInput): Ranked[] {
   for (const decision of input.decisions) {
     const index = dayIndex(decision.time, input.year, input.timeZone)
     if (index < 0) continue
-    const tokens = new Set([...decision.sold, ...decision.bought].map((leg) => leg.token))
+    const tokens = new Set(tradedLegs(decision).map((leg) => leg.token))
     for (const token of tokens) {
       if (input.kindOf(token) !== 'token') continue
       // A token Coingecko has no ticker for cannot be named, so it is not ranked.
@@ -486,13 +499,13 @@ function longestHold(input: StoryInput, spans: Span[]): Hold | null {
   }
 }
 
-// The tokens of this year: everything but SOL, liquid staking tokens and stablecoins.
+// The tokens of this year: everything but SOL, liquid staking tokens and stablecoins, and but
+// a token that was only a small side leg (tradedLegs).
 function tradedTokens(input: StoryInput, side: 'any' | 'bought'): string[] {
   const tokens = new Set<string>()
   for (const decision of input.decisions) {
     if (localTime(decision.time, input.timeZone).year !== input.year) continue
-    const legs = side === 'bought' ? decision.bought : [...decision.sold, ...decision.bought]
-    for (const leg of legs) if (input.kindOf(leg.token) === 'token') tokens.add(leg.token)
+    for (const leg of tradedLegs(decision, side)) if (input.kindOf(leg.token) === 'token') tokens.add(leg.token)
   }
   return [...tokens]
 }
@@ -551,7 +564,7 @@ function dna(input: StoryInput): Dna | null {
   for (const decision of input.decisions) {
     const local = localTime(decision.time, input.timeZone)
     if (local.year !== input.year) continue
-    const tokens = new Set([...decision.sold, ...decision.bought].map((leg) => leg.token))
+    const tokens = new Set(tradedLegs(decision).map((leg) => leg.token))
     for (const token of tokens) if (input.kindOf(token) === 'token') trades.push({ token, month: local.month, group: groupOf(token) })
   }
   return buildDna(trades, (token) => ({ symbol: cleanSymbol(input.symbolOf(token)), image: input.imageOf?.(token) ?? null }))
@@ -564,7 +577,7 @@ export function firstBuys(input: Pick<StoryInput, 'decisions' | 'year' | 'timeZo
   const buys = new Map<string, number>()
   for (const decision of input.decisions) {
     if (localTime(decision.time, input.timeZone).year !== input.year) continue
-    for (const leg of decision.bought) {
+    for (const leg of tradedLegs(decision, 'bought')) {
       if (buys.has(leg.token) || input.kindOf(leg.token) !== 'token' || NEVER_EARLY.has(leg.token)) continue
       if (!cleanSymbol(input.symbolOf(leg.token)) || !input.aliveOf(leg.token)) continue
       buys.set(leg.token, decision.time)
