@@ -14,3 +14,7 @@ backend/data/
 
 # Screenshots from the phone (they can show a wallet name)
 /screenshots/
+
+# For the AI agent only, not part of the entry
+/.claude/
+/docs/prompts/
