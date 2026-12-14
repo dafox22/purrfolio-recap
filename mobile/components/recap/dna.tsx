@@ -7,6 +7,7 @@ import { useScale } from '@/components/recap/screen'
 import { BigText, Disc, DiscLabel, SerifLine, useCountUp, WarmLine } from '@/components/recap/story-bits'
 import { TokenLogo } from '@/components/recap/token-logo'
 import { colors, DESIGN_WIDTH, easeOut, fonts } from '@/constants/theme'
+import { dnaVoice } from '@/features/recap/story-texts'
 import type { DnaGroup, Story } from '@/utils/api'
 
 // Story screen 6 (boards F02_DNAa, F02_DNAb and V02_DNA_*): the big question, then which groups
@@ -79,11 +80,9 @@ export function erasLine(dna: DnaData): string | null {
   return eras.map((era) => DNA_WORDS[era.group].era).join(', then ')
 }
 
-// The gold line on top: the eras of the year when it had some.
-function voiceLine(dna: DnaData): string {
-  if (dna.mixed) return 'you tried a bit of everything'
-  return erasLine(dna) ?? 'most of your trades went to'
-}
+// The gold line on top: the eras of the year when it had some, else what the top group's share
+// allows (dnaVoice).
+const voiceLine = (dna: DnaData): string => dnaVoice(dna, erasLine(dna))
 
 export function DnaQuestion() {
   const scale = useScale()

@@ -7,6 +7,7 @@ import { Fade, Voice } from '@/components/recap/motion'
 import { useScale } from '@/components/recap/screen'
 import { SoftLight } from '@/components/recap/story-bits'
 import { colors, easeOut, fonts } from '@/constants/theme'
+import { loafLine } from '@/features/recap/story-texts'
 import type { Story } from '@/utils/api'
 
 // Story screen 9, part 2 (boards F02_TypeA and V02_Type_*, build notes sections 7 and 15): the
@@ -36,7 +37,8 @@ const number = (value: number) => value.toLocaleString('en-US')
 // The line under the card: why this type. Small first letter, no full stop.
 // `hold` is the longest hold of the story. A card from before the server said whether the token
 // is still held takes that from it, when it is the same hold.
-export function whyLine(card: CardData, hold?: Story['hold'], dna?: Story['dna']): string {
+// `activeDays`: the active days of the year, for the Loaf line.
+export function whyLine(card: CardData, hold?: Story['hold'], dna?: Story['dna'], activeDays?: number): string {
   const why = card.why
   switch (card.type) {
     case 'diamond': {
@@ -56,7 +58,7 @@ export function whyLine(card: CardData, hold?: Story['hold'], dna?: Story['dna']
     case 'zoomies':
       return 'half of your holds lasted less than 2 days'
     default:
-      return 'a calm year, loaves know how to wait'
+      return loafLine(activeDays)
   }
 }
 
@@ -290,7 +292,7 @@ export function YearCard({ story }: { story: Story }) {
         </Animated.View>
       </View>
       <Fade delay={900} style={{ marginTop: 20, marginHorizontal: 12 }}>
-        <Text style={styles.why}>{whyLine(story.card, story.hold, story.dna)}</Text>
+        <Text style={styles.why}>{whyLine(story.card, story.hold, story.dna, story.activity?.activeDays)}</Text>
       </Fade>
     </>
   )
