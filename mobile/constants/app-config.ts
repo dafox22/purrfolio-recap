@@ -15,9 +15,11 @@ export class AppConfig {
   static website = `https://${AppConfig.host}`
   // What the wallet shows in its connect and sign in sheet. The Seeker wallet does not show the
   // name: its "Application" row shows the icon and the host of `uri`. The name is the app's name
-  // in the dApp Store all the same. The icon path is relative to `uri`. The sign in message names
-  // the same host (api.challenge sends it, SIGN_IN_DOMAINS in the backend): change both together.
-  static identity: DappIdentity = { name: 'Recap', uri: AppConfig.website, icon: 'favicon.ico' }
+  // in the dApp Store all the same. The icon path is relative to `uri`: the 192 px PNG of the
+  // website, because with `favicon.ico` the wallet showed a globe (14 Dec). The sign in message
+  // names the same host (api.challenge sends it, SIGN_IN_DOMAINS in the backend): change both
+  // together.
+  static identity: DappIdentity = { name: 'Recap', uri: AppConfig.website, icon: 'icon.png' }
 
   // The Recap terms of use and privacy page on its website. The opener links to both. Their text
   // is kept in docs/legal/recap-web-prompt.md.

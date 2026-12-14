@@ -518,6 +518,8 @@ Tested outside the repo in a local Postgres (PGlite): the whole schema file run 
 
 **The website.** The three pages are live on purrfolioapp.com since 10 Dec (the website's own repo, made from `docs/legal/recap-web-prompt.md`). A second set of drafts with another design sits outside this repo; Claude filled them with the same texts word for word and changed nothing on the website. See the progress log for what is open.
 
+**The legal file follows the live pages again (Claude, 14 Dec).** The pages moved to `recap.purrfolioapp.com` (`/terms.html`, `/privacy.html`, `/`) and got new text on 13 and 14 Dec (limits, Seeker Genesis Token, Helius, Telegram alerts, the kept trades, no backup), while `docs/legal/recap-web-prompt.md` still held the text of 10 Dec. The file is now made from the live pages, word for word, with `[NAME]` in place of the name, and its head says where the pages are and how a change goes. Every statement of both pages was checked against the code on 14 Dec. Two sentences of the privacy page did not fit and are changed in the file, ahead of the live page (the file lists them under "Waiting for the website"): section 4 now names that the phone keeps whether the signed in wallet was left out as a bot (`mainSkipped`), and section 10 says what happens when a wallet cannot add the address we send for the ownership check (one added wallet without a Seeker Genesis Token, ten with one). Not checked: the settings on Vercel (`KEEP_BOT_VERDICTS`, the node address), and whether an error text of Coingecko that the server copies into its log (`recap failed: ...`) can carry a wallet address, which the privacy page rules out.
+
 ## 19. First dApp Store build: no music (Foxy, 10 Dec, night)
 
 Foxy: the first dApp Store release ships without any music, the music comes with the next update (he is still waiting for an approval).
@@ -658,10 +660,13 @@ Checked on 14 Dec:
 - On the Seeker, with the signed APK (the development build had another key and was uninstalled with Foxy's yes): the wallet's "Application" row reads `recap.purrfolioapp.com` (full text read from the screen's accessibility tree; the sheet cuts it to "recap.purrfolio..."), on the wallet list and on the sign in screen. No warning about an unverified app. Foxy signed, the app was signed in and a recap opened.
 
 Not as hoped, or not checked:
-- The row shows a generic globe, not Recap's icon, although `favicon.ico` and `icon.png` on the subdomain answer 200. Not known whether the Seeker wallet ever shows a dApp's icon there: no screenshot of that row from builds 1 to 3 to compare.
+- With `favicon.ico` the row showed a generic globe; solved with `icon.png`, see below.
 - Whether the store's reviewer passes it: only the next review tells.
 
 **Music back in build 4 (Foxy, 14 Dec, after the checks above).** Foxy: the approval for the songs came, both go into build 4. `mobile/features/music/tracks.ts` has the two files again (`loading-elevator.mp3` on the loading screen, `story-solana.mp3` from the intro on) and `MODIFY_AUDIO_SETTINGS` is out of `blockedPermissions` in `mobile/app.json` (`expo-audio` needs it, see section 18). This ends the open question of section 19 about the files in the repo. The final build 4 was rebuilt and signed with the same key; its checks are below.
 
 - The final APK (about 56 MB): `apksigner verify` passes, one signer `43c3934f...ac3eb2aa`, package `app.purrfolio.recap`, version code 4, `allowBackup=false`. Two sound files, the same bytes as the two files in `mobile/assets/music` (SHA-256 compared). Permissions: those of build 3 plus `MODIFY_AUDIO_SETTINGS`, nothing else.
 - On the Seeker (installed over the first build 4, same key, so the sign in stayed): Foxy heard both songs, and the phone's audio service showed a media player of the app's process playing.
+- The elevator music is royalty free: its author's upload says anyone may use it and asks only for credit (Foxy showed it, 14 Dec). The record's pill credits "Nassau of Lyrailie". The Solana song: Maurice said yes (Foxy, 14 Dec).
+
+**The icon in the wallet's sheet (14 Dec).** With `icon: 'favicon.ico'` the "Application" row showed a generic globe. With `icon: 'icon.png'` (the 192 px PNG at `https://recap.purrfolioapp.com/icon.png`) it shows Recap's "2026" icon next to `recap.purrfolio...`: checked on the Seeker after Foxy signed out and tapped sign in again. Likely the wallet does not read `.ico`. The final build 4 carries `icon.png`; same key, version code 4, the same two sound files and the same permissions as the music build.
