@@ -107,7 +107,7 @@ Leftovers in build-notes (I follow the newer rule, listed here so nobody is surp
 - Bots: the cap is 50 pages per 30 day window (15,000 rows). Only a wallet that hits it gets no recap. No "200 decisions a day" rule. The screen: gold serif "beep boop", big "This wallet trades like a bot.", small "Mittens only sniffs humans. Try another wallet.", button "Add more wallets". Log how often the cap is hit, with no addresses.
 - DCA and limit orders: one "plan" decision per DCA, until Foxy finds a wallet that uses them.
 - DNA order and results stay. A small AI group is fine, $USDY out as a stablecoin is fine.
-- Greeting: the name the wallet sends in the authorization (like "alice.skr"). No RPC. No name: the short address. `SOLANA_MAINNET_RPC_URL` stays empty.
+- Greeting: the name the wallet sends in the authorization (like "alice.skr"). No RPC. No name: the short address. `SOLANA_MAINNET_RPC_URL` stays empty. (Since 13 Dec it is Helius, for the Seeker Genesis Token check only; the greeting still uses no RPC.)
 - Assets arrived (in `mobile/assets/recap/`): `recap-pack.png` is 756 x 1225, `mittens-sitting.png` is 384 x 384, the sniffing loop has 16 frames of 360 x 360 (not 12), 300 ms each. Nothing is missing.
 
 ## Status (9 Dec, end of session 2): M1 done
@@ -411,7 +411,8 @@ Share:
 12. The legal pages are live and the links are in the app (10 Dec). `daily_cleanup` is live. Section 3 of the terms lost the sentence that nobody has to agree to the privacy page (website and this repo, 10 Dec), so it fits the opener line. `LICENSE` reads "Copyright 2026 Purrfolio". Open: whether the website keeps its pages or takes the drafts with the other design.
 14. Stops for Coingecko credits (build notes section 20). Open for Foxy: the wording of the three notes on the loading screen, the number 5 for new recaps per wallet per day, the sentence for the privacy page about the marks of added wallets (the stops are live, the page does not name the marks yet), one new recap from the phone to see the live path, and what Coingecko does when a month goes past the plan.
 15. dApp Store review of 11 Dec (build notes section 21): sent back. The wallet name is "Recap" now; the host the wallet shows stays purrfolioapp.com (Foxy: leave it). A reply to the store was drafted for Foxy, he sends it with the new APK (version code 3).
-16. Read once, kept to the end of the year (build notes section 23): built and tested, not live. Order: Foxy has the website change the privacy page (and one sentence of the terms), then the push.
+16. Read once, kept to the end of the year (build notes section 23): live since 13 Dec (`KEEP_BOT_VERDICTS=1`, the privacy page of 2026-12-13 names it).
+17. Credit stops, Seeker Genesis Token, Telegram alerts and the new sign in (build notes sections 20, 25, 26, 27): live since 13 Dec, all seven `backend/supabase/2026-12-*.sql` run in production. Checked on the Seeker on 14 Dec: the 76-character nonce signs and verifies, and the token check through Helius finds the Seeker Genesis Token (10 added wallets). The waiting screen ("Daily limit reached." with the countdown and the place in line) is only in the code: it ships with the next APK (version code 4), which Foxy has not asked for yet. Its wording is not confirmed by Foxy.
 13. First dApp Store build (10 Dec, night): music is off (`file: null` in `tracks.ts`, no audio file in the APK, `MODIFY_AUDIO_SETTINGS` blocked), package `app.purrfolio.recap`, version 1.0.0 (1). Signed with our own key from `~/purrfolio-keys` by `mobile/scripts/sign-release.sh` (build notes, section 19); Foxy keeps a backup of the key and its password. Open: a run on the Seeker, and whether the two audio files stay in the public repo while the approval is pending.
 
 ## Next steps

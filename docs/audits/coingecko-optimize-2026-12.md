@@ -1,6 +1,8 @@
 # Optimalizace Coingecko callů (13. 12. 2026)
 
-Zadání: `docs/prompts/coingecko-optimize.md` (necommitované). Výchozí stav: `main` @ `f2c67c1`, po prvním kroku `d4e75a7` (nasazeno 13. 12.). Vše ostatní v tomto reportu je **commitnuté na `main`, nepushnuté a nenasazené** (§8). Prvních pět SQL souborů už běží v produkční Supabase (ověřil uživatel 13. 12.); `2026-12-owner-reserve.sql` a `2026-12-nonce-claim.sql` jsou připravené, nespuštěné. Ochrana proti zneužití (zadání B) je v §9.
+Zadání: `docs/prompts/coingecko-optimize.md` (necommitované). Výchozí stav: `main` @ `f2c67c1`, po prvním kroku `d4e75a7` (nasazeno 13. 12.). Ochrana proti zneužití (zadání B) je v §9.
+
+> **Stav 14. 12. 2026:** vše v tomto reportu je **pushnuté a nasazené** (`main` @ `006f647`). Všech 7 SQL souborů `backend/supabase/2026-12-*.sql` běží v produkční Supabase (spuštěno a ověřeno 13. 12.). Ve Vercelu jsou nastavené `TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID`, `KEEP_BOT_VERDICTS=1` a `SOLANA_MAINNET_RPC_URL` (Helius). Ověřeno 14. 12. na Seekeru: přihlášení s nonce o 76 znacích prošlo a kontrola SGT přes Helius našla token (peněženka s SGT dostala limit 10 přidaných peněženek). Poznámky „nepushnuté“ a „SQL nespuštěné“ níže popisují stav při psaní reportu 13. 12.
 
 Živé cally za celou práci: **144 z 300** (nahrávky pro simulaci a ověření PnL). Žádný živý call po nahrávání.
 
@@ -168,7 +170,7 @@ Náhled na Seekeru (vývojový build, `/loading?preview=waiting&position=12&star
 
 ## 8. Deploy checklist
 
-Commity jsou na `main` v tomto pořadí (nepushnuté): `ffe0b79` (commit 1), `5894e01` (2), `30ab3d5` (3), `1d32c57` (4, B1), `f7a0284` (5, B2), `a2b4119` (6, B3), `763893b` (7, B4), `656dfc5` (8, B5), `ff2c04b` (report), `ab7f28d` (9, schválené prahy), `76fd51c` (10, rezervace rozpočtu účtu), `a751c63` (11, B6), `4e7ff71` (12, Helius) a tento doplněk reportu. Každý commit prošel testy sám o sobě. Uživatel pushne jen po `ff2c04b`; commity 9–12 zůstávají na později.
+Commity jsou na `main` v tomto pořadí (14. 12. všechny pushnuté a nasazené, SQL spuštěné; postup níže zůstává jako záznam a pro případné vrácení): `ffe0b79` (commit 1), `5894e01` (2), `30ab3d5` (3), `1d32c57` (4, B1), `f7a0284` (5, B2), `a2b4119` (6, B3), `763893b` (7, B4), `656dfc5` (8, B5), `ff2c04b` (report), `ab7f28d` (9, schválené prahy), `76fd51c` (10, rezervace rozpočtu účtu), `a751c63` (11, B6), `4e7ff71` (12, Helius) a tento doplněk reportu. Každý commit prošel testy sám o sobě. Uživatel pushne jen po `ff2c04b`; commity 9–12 zůstávají na později.
 
 **SQL v Supabase, v tomto pořadí, vždy před pushem commitu, který ho potřebuje:** `2026-12-ahead-index.sql` → `2026-12-waiting-recaps.sql` → `2026-12-owner-budget.sql` → `2026-12-seeker-wallets.sql` → `2026-12-alerts.sql` (těchto pět už běží) → `2026-12-owner-reserve.sql` (commit 10) → `2026-12-nonce-claim.sql` (commit 11). Každý soubor jde spustit víckrát a každý má na konci část „Undo“.
 
