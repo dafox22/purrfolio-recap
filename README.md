@@ -4,7 +4,7 @@ Your year on Solana, told like a story. Sign in with your wallet on a Solana See
 
 Purrfolio Recap is a new app, built from scratch during the hackathon window (from 1 December 2026) for the Superteam Long Tail track "Seeker Mobile Apps with Coingecko Data". It is separate from the existing Purrfolio app.
 
-**Status: work in progress.** What works today and what is next is in [docs/PROGRESS.md](docs/PROGRESS.md).
+**Status: work in progress.**
 
 ## Try it in 60 seconds
 
@@ -20,7 +20,7 @@ The example wallet is a real Solana wallet we picked at random from recent trade
 |---|---|
 | `mobile/` | The native Android app (Expo, React Native), started from the official Solana Mobile template `expo-kit-minimal`. Wallet sign in through Seeker Connect (Sign In With Solana). |
 | `backend/` | A small server (Node, Hono). It is the only thing that talks to Coingecko. It checks the wallet's signature, reads the wallet's trades, and computes the recap as a job the phone polls. It also builds and pays for the transaction that seals a goal on Solana. |
-| `docs/` | Design notes, the screen designs, research on the Coingecko endpoints and the progress log. |
+| `docs/` | The screen designs, how the app uses the Coingecko API, and research on the Coingecko endpoints. |
 
 ## Coingecko data
 

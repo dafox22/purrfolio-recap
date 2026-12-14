@@ -18,3 +18,10 @@ backend/data/
 # For the AI agent only, not part of the entry
 /.claude/
 /docs/prompts/
+
+# Internal notes, audits and prompts: kept on the disk, not in the public repo
+/docs/audits/
+/docs/CLAUDE_CODE_PROMPT.md
+/docs/legal/recap-web-prompt.md
+/docs/PROGRESS.md
+/docs/build-notes.md
