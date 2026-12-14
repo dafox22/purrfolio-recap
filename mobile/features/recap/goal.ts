@@ -19,6 +19,13 @@ export const GOALS = [
 
 export type GoalId = (typeof GOALS)[number]['id']
 
+// The choices for this story. A goal the wallets already live by is not offered: a year mostly
+// in DeFi does not get "Try DeFi" (UI check O6, Foxy said yes for build 8, 14 Dec). A goal picked
+// before stays, so it is never lost. `topGroup`: the biggest group of the DNA, when there is one.
+export function goalsFor(topGroup: string | null | undefined, picked: GoalId | null | undefined) {
+  return GOALS.filter((goal) => !(goal.id === 'defi' && topGroup === 'defi' && picked !== 'defi'))
+}
+
 // `own`: the words typed under "Other". Kept when another choice is picked, so they come back.
 export interface Goal {
   id: GoalId

@@ -81,9 +81,11 @@ export function shortDay(ms: number): string {
 // The text of "Not much data". It says what a trade is here (trades under 5 dollars are not
 // counted, metrics check N3) and up to which day the wallets were read (N10: a wallet is read
 // once in the year). `readAt`: ms, from the server; without it that sentence is left out.
-export function gateText(readAt: number | null | undefined): string {
-  const until = typeof readAt === 'number' && Number.isFinite(readAt) && readAt > 0 ? ` This recap counts your trades until ${shortDay(readAt)}.` : ''
-  return `A recap needs at least 10 trades of $5 or more, on 5 different days in 2026.${until}\n\nDid you use another wallet this year?\n\nAdd it and we count them together.`
+// Two short lines since build 8 (Foxy, 14 Dec: "too much text"). `example`: the example wallet
+// is still offered, so the second line names it too.
+export function gateText(readAt: number | null | undefined, example = true): string {
+  const until = typeof readAt === 'number' && Number.isFinite(readAt) && readAt > 0 ? ` Counted until ${shortDay(readAt)}.` : ''
+  return `A recap needs 10 trades of $5+ on 5 days in 2026.${until}\n\n${example ? 'Add another wallet or try a real one.' : 'Add another wallet you used this year.'}`
 }
 
 // The title of the year card, on screen and shared. With the example wallet on the list the

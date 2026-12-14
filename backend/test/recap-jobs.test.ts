@@ -521,11 +521,12 @@ test('with categories and holders the story has a DNA and "You were early"', asy
 test('crypto age: a listed coin is as old as its first price, not as its top pool', async () => {
   const tokens = ['jup', 'wif', 'pengu']
   const trades = Array.from({ length: 12 }, (_, i) => ({ wallet: WALLET, time: jan(1 + (i % 6)) + i, tx: `tx${i}`, from: 'usdc', to: tokens[i % 3] }))
-  // Without the first price $PENGU is dated by its pool of May 2026, cut to its first trade.
+  // Without the first price $PENGU is left out, not dated by its pool of May 2026 (UI check L7,
+  // build 8). Two dated tokens are too few for the screen.
   const before = setup(fakeCoingecko(trades))
   const plain = await before.jobs.start(WALLET, [WALLET], 'UTC')
   await before.jobs.idle()
-  assert.deepEqual((await before.jobs.get(plain.id))!.story?.age?.youngest, { symbol: 'PENGU', year: 2026, image: null })
+  assert.equal((await before.jobs.get(plain.id))!.story?.age, null)
 
   const fake = fakeCoingecko(trades)
   const { jobs, lines } = setup(fake, { infos: true })
@@ -562,8 +563,9 @@ test('a story whose first prices failed is partial, and the next opening makes i
   assert.equal(partial.status, 'ready')
   assert.equal(partial.story?.partial, true)
   assert.equal(partial.story?.version, STORY_VERSION)
-  // Without the first price $PENGU falls back to its pool of May 2026: the bug of 13 Dec.
-  assert.deepEqual(partial.story?.age?.youngest, { symbol: 'PENGU', year: 2026, image: null })
+  // Without the first price $PENGU is left out (it fell back to its pool of May 2026: the bug of
+  // 13 Dec, and of the example wallet's $PEPE, UI check L7).
+  assert.equal(partial.story?.age, null)
   assert.ok(lines.some((line) => line.includes('first prices were not loaded')))
   assert.ok(lines.some((line) => line.includes('recap ready partial:')))
 

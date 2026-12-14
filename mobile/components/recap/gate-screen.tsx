@@ -9,6 +9,7 @@ import { colors, fonts } from '@/constants/theme'
 
 // The screens that say "no recap" (board F02_Empty and the bot screen in the same style):
 // a gold serif line, a big statement with a gold ending, a small text and "Add more wallets".
+// `footnote`: one small line under the buttons, so nothing stands between them (build 8, Foxy).
 
 export function GateScreen({
   voice,
@@ -18,7 +19,8 @@ export function GateScreen({
   heroSize = 74,
   children,
   actions,
-}: PropsWithChildren<{ voice: string; title: string; titleGold: string; text?: string; heroSize?: number; actions?: ReactNode }>) {
+  footnote,
+}: PropsWithChildren<{ voice: string; title: string; titleGold: string; text?: string; heroSize?: number; actions?: ReactNode; footnote?: string }>) {
   const router = useRouter()
   const scale = useScale()
   return (
@@ -34,6 +36,7 @@ export function GateScreen({
       <Fade style={{ marginTop: 'auto', gap: 10 }}>
         {actions}
         <AddWalletsButton primary={!actions} onPress={() => router.replace('/wallets')} />
+        {footnote ? <Text style={[gateStyles.note, { marginTop: 0, textAlign: 'center' }]}>{footnote}</Text> : null}
       </Fade>
     </RecapScreen>
   )

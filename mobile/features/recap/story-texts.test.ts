@@ -89,15 +89,17 @@ describe('the text of "Not much data"', () => {
 
   it('says what counts as a trade and up to which day the wallets were read', () => {
     expect(shortDay(read)).toBe('Dec 14')
-    expect(gateText(read)).toBe(
-      'A recap needs at least 10 trades of $5 or more, on 5 different days in 2026. This recap counts your trades until Dec 14.\n\nDid you use another wallet this year?\n\nAdd it and we count them together.',
-    )
+    expect(gateText(read)).toBe('A recap needs 10 trades of $5+ on 5 days in 2026. Counted until Dec 14.\n\nAdd another wallet or try a real one.')
     expect(shortDay(new Date(2026, 0, 3, 12).getTime())).toBe('Jan 3')
   })
 
   it('a server that does not say the day: that sentence is left out', () => {
     for (const none of [null, undefined, Number.NaN, 0]) {
-      expect(gateText(none)).toBe('A recap needs at least 10 trades of $5 or more, on 5 different days in 2026.\n\nDid you use another wallet this year?\n\nAdd it and we count them together.')
+      expect(gateText(none)).toBe('A recap needs 10 trades of $5+ on 5 days in 2026.\n\nAdd another wallet or try a real one.')
     }
+  })
+
+  it('with the example wallet already on the list it is not offered again', () => {
+    expect(gateText(read, false)).toBe('A recap needs 10 trades of $5+ on 5 days in 2026. Counted until Dec 14.\n\nAdd another wallet you used this year.')
   })
 })

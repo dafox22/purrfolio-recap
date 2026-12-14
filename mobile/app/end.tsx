@@ -10,7 +10,7 @@ import { Fade, Rise, Voice } from '@/components/recap/motion'
 import { RecapScreen, useLeave, useScale } from '@/components/recap/screen'
 import { SealButton } from '@/components/recap/seal-button'
 import { colors, DESIGN_WIDTH, fonts } from '@/constants/theme'
-import { goalFromText, GOALS, GoalId, goalText, useGoal } from '@/features/recap/goal'
+import { goalFromText, GoalId, goalsFor, goalText, useGoal } from '@/features/recap/goal'
 import { cleanOwn, finalOwn, hasBlocked, OWN_MAX_CHARS, OWN_MAX_WORDS, ownWords } from '@/features/recap/own-goal'
 import { explorerUrl, Sealed, SealError, SealPhase, useSeal } from '@/features/recap/seal'
 import { useStory } from '@/features/recap/use-story'
@@ -57,6 +57,8 @@ interface SealView {
 }
 
 interface GoalProps {
+  // The choices for this story (goalsFor).
+  goals: ReturnType<typeof goalsFor>
   picked: GoalId | null
   own: string
   seal: SealView
@@ -66,7 +68,7 @@ interface GoalProps {
   onSeal: () => void
 }
 
-function Goal({ picked, own, seal, onPick, onOwn, onSet, onSeal }: GoalProps) {
+function Goal({ goals, picked, own, seal, onPick, onOwn, onSet, onSeal }: GoalProps) {
   // While the wallet is open, and while Solana confirms, the goal cannot change.
   const busy = seal.phase !== 'idle'
   // "Other" with nothing written is no goal yet: it would seal "My own goal" for good (UI check T4, 14 Dec).
@@ -125,7 +127,7 @@ function Goal({ picked, own, seal, onPick, onOwn, onSet, onSeal }: GoalProps) {
         </View>
         <Fade delay={500} style={styles.grid}>
           <View accessibilityRole="radiogroup" style={styles.gridRows}>
-            {GOALS.map((goal) => {
+            {goals.map((goal) => {
               const on = goal.id === picked
               return (
                 <Pressable
@@ -370,6 +372,7 @@ export default function EndRoute() {
       >
         {shown === 'goal' ? (
           <Goal
+            goals={goalsFor(story?.dna?.groups[0]?.group, goal?.id)}
             picked={choice}
             own={own}
             seal={sealView}

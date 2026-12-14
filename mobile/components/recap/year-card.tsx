@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
 import { StyleSheet, Text, View } from 'react-native'
 import Animated, { useAnimatedStyle, useDerivedValue, useFrameCallback, useReducedMotion, useSharedValue, withDelay, withSpring, withTiming } from 'react-native-reanimated'
-import { DNA_COLORS, DNA_WORDS, erasLine, MONTH_NAMES } from '@/components/recap/dna'
+import { DNA_COLORS } from '@/components/recap/dna'
+import { DNA_WORDS, erasLine, hopLine, MONTH_NAMES } from '@/features/recap/dna-eras'
 import { MOODS, topMood } from '@/components/recap/mood-gauge'
 import { Fade, Voice } from '@/components/recap/motion'
 import { useScale } from '@/components/recap/screen'
@@ -47,8 +48,9 @@ export function whyLine(card: CardData, dna?: Story['dna'], activeDays?: number)
     case 'survivor':
       return `${why.alive} of your ${why.picks} picks still trade`
     case 'hopper':
-      // The same months as the DNA screen. Without its bars, the month each quarter starts.
-      return (dna ? erasLine(dna) : null) ?? (why.eras ?? []).map((era) => `${DNA_WORDS[era.group].era} from ${MONTH_NAMES[era.quarter * 3]}`).join(', ')
+      // The same months as the DNA screen. When that line cannot be said, the eras in order.
+      // Without its bars, the month each quarter starts.
+      return (dna ? (erasLine(dna) ?? hopLine(dna)) : null) ?? (why.eras ?? []).map((era) => `${DNA_WORDS[era.group].era} from ${MONTH_NAMES[era.quarter * 3]}`).join(', ')
     case 'night':
       return 'most of your trades happened after 10 PM'
     case 'zoomies':

@@ -17,8 +17,8 @@ const MESSAGES = {
   invalid: 'That does not look like a Solana wallet address.',
   repeated: 'That wallet is already on the list.',
   full: 'Ten wallets is the limit.',
-  // Without a Seeker Genesis Token (UI check T2, 14 Dec).
-  one: 'Without a Seeker Genesis Token you can add one wallet.',
+  // Without a Seeker Genesis Token (UI check T2, 14 Dec; the words of build 8, Foxy).
+  one: 'Unlock up to 10 wallets with a Seeker Genesis Token.',
 }
 
 export default function Wallets() {
@@ -36,6 +36,8 @@ export default function Wallets() {
   }, [leaving])
   const full = session.walletCount >= session.maxWallets
   const fullText = session.maxWallets < MAX_WALLETS ? MESSAGES.one : MESSAGES.full
+  // After an address that could not be added the button is "Done" again, so nobody is stuck.
+  const typing = !full && text.trim().length > 0 && message === null
 
   function add() {
     const result = session.addWallet(text)
@@ -131,12 +133,12 @@ export default function Wallets() {
             </View>
           )}
           {message ? <Text style={styles.message}>{message}</Text> : full && session.maxWallets < MAX_WALLETS ? <Text style={styles.hint}>{fullText}</Text> : null}
-          <Text style={styles.hint}>
-            Trades of all wallets are counted together. Only the wallet you sign in with needs a signature.
-          </Text>
+          <Text style={styles.hint}>Only the wallet you sign in with needs a signature.</Text>
         </ScrollView>
 
-        <PrimaryButton label="Done" onPress={done} />
+        {/* With an address in the field the button above the keyboard adds it: people tapped
+            "Done" there and the address was lost (build 8, Foxy, 14 Dec). */}
+        {typing ? <PrimaryButton label="Add wallet" onPress={add} /> : <PrimaryButton label="Done" onPress={done} />}
       </KeyboardAvoidingView>
     </RecapScreen>
   )

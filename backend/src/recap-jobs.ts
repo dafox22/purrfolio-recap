@@ -556,8 +556,12 @@ export class RecapJobs {
       now: Math.floor(this.now() / 1000),
       // The earliest date Coingecko has: the first price of a listed coin or its top pool today.
       // Both can only be later than the launch. (The story takes the first trade into account too.)
+      // A listed coin whose first price is not known (it failed, or was left out at the ceiling
+      // of calls) is left out: its top pool alone made an old coin "brand new" (the example
+      // wallet's $PEPE of 2026, UI check L7, build 8). A coin with no price chart keeps its pool.
       launchOf: (token) => {
         const coinId = facts.get(token)?.coinId
+        if (coinId && !firstPrices.has(coinId)) return null
         const dates = [facts.get(token)?.poolCreatedAt, coinId ? firstPrices.get(coinId) : null].filter((at): at is number => typeof at === 'number')
         return dates.length > 0 ? Math.min(...dates) : null
       },

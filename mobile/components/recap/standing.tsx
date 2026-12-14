@@ -141,7 +141,7 @@ function Dots({ data, width, picked, onPick }: { data: StandingData; width: numb
   const topOf = (index: number) => Math.floor(index / grid.columns) * grid.step * unit
   const token = tokens && picked !== null ? tokens[picked] : null
   return (
-    <View accessibilityLabel={`${data.picks} dots for the ${data.picks} tokens you picked. ${data.alive} still trade today, ${gone} are quiet now.`}>
+    <View accessibilityLabel={`${data.picks} dots for the ${data.picks} tokens you bought in 2026. ${data.alive} still trade today, ${gone} are quiet now.`}>
       <View style={styles.labels}>
         <Text style={[styles.label, { color: colors.gold }]}>Still trading</Text>
         <Text style={[styles.label, { color: colors.quiet }]}>Quiet</Text>
@@ -198,7 +198,9 @@ function Dots({ data, width, picked, onPick }: { data: StandingData; width: numb
         {token && picked !== null ? <TokenBubble key={picked} token={token} center={leftOf(picked) + dot / 2} bottom={height - topOf(picked) + 12} width={width} /> : null}
       </Fade>
       <View style={styles.under}>
-        <Text style={[styles.gone, { flex: 1 }]}>{per > 1 ? `One dot is ${per} tokens` : ' '}</Text>
+        {/* A pick is a token bought this year, not every token traded (UI check L7, build 8):
+            the card's "Tokens traded" can be higher. */}
+        <Text style={[styles.gone, { flex: 1 }]}>{per > 1 ? `One dot is ${per} tokens bought in 2026` : 'Tokens bought in 2026'}</Text>
         <Text style={styles.gone}>{gone > 0 ? shownGone : ' '}</Text>
       </View>
     </View>
