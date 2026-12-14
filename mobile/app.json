@@ -52,7 +52,7 @@
       ],
       "predictiveBackGestureEnabled": false,
       "package": "app.purrfolio.recap",
-      "versionCode": 9,
+      "versionCode": 10,
       "allowBackup": false,
       "permissions": ["android.permission.POST_NOTIFICATIONS"]
     },
@@ -100,7 +100,8 @@
         }
       ],
       "expo-localization",
-      "./plugins/with-app-queries"
+      "./plugins/with-app-queries",
+      "./plugins/with-fcm-auto-init-off"
     ],
     "experiments": {
       "reactCompiler": true,

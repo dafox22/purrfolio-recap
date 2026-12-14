@@ -676,12 +676,21 @@ export class RecapJobs {
     gaps: Gaps,
   ): Promise<Map<string, number | null>> {
     if (!this.infos) return new Map()
+    const coinIds = traded.filter((token) => base.kindOf(token) === 'token').map((token) => facts.get(token)?.coinId).filter((id): id is string => !!id)
     try {
-      const coinIds = traded.filter((token) => base.kindOf(token) === 'token').map((token) => facts.get(token)?.coinId).filter((id): id is string => !!id)
       return await this.infos.firstPrices(coinIds, counter)
     } catch (error) {
       this.missed(gaps, error, 'first prices')
-      return new Map()
+      if (!(error instanceof CallCapError)) return new Map()
+      // At the ceiling of calls the prices in the cache still count: one read, no call. Before,
+      // every listed coin was left out and the story was not made again (N2, build 10, Foxy, 14 Dec).
+      try {
+        return await this.infos.keptFirstPrices(coinIds)
+      } catch {
+        gaps.failed = true
+        this.log('kept first prices were not read')
+        return new Map()
+      }
     }
   }
 

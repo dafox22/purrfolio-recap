@@ -151,7 +151,7 @@ function row(trade: FakeTrade, index: number) {
 
 const jan = (day: number, hour = 12) => Date.UTC(2026, 0, day, hour) / 1000
 
-function setup(fake: ReturnType<typeof fakeCoingecko>, options: { workBudgetMs?: number; clock?: () => number; mood?: boolean; infos?: boolean; keepBotVerdicts?: boolean; push?: PushSender } = {}) {
+function setup(fake: ReturnType<typeof fakeCoingecko>, options: { workBudgetMs?: number; clock?: () => number; mood?: boolean; infos?: boolean; keepBotVerdicts?: boolean; push?: PushSender; firstPricesCap?: boolean } = {}) {
   const clock = options.clock ?? (() => NOW)
   const lines: string[] = []
   const cache = new MemoryStore(clock)
@@ -159,6 +159,12 @@ function setup(fake: ReturnType<typeof fakeCoingecko>, options: { workBudgetMs?:
   const tokens = new Tokens({ coingecko: fake.coingecko, store: cache })
   const market = options.mood ? new Market({ coingecko: fake.coingecko, store: cache, now: clock }) : undefined
   const infos = options.infos ? new TokenInfos({ coingecko: fake.coingecko, store: cache, year: 2026, now: clock }) : undefined
+  // The recap reaches its ceiling of calls when it asks for the first prices.
+  if (infos && options.firstPricesCap) {
+    infos.firstPrices = async () => {
+      throw new CallCapError()
+    }
+  }
   const jobs = new RecapJobs({ coingecko: fake.coingecko, tokens, market, infos, cache, store, now: clock, log: (line) => lines.push(line), workBudgetMs: options.workBudgetMs, keepBotVerdicts: options.keepBotVerdicts, push: options.push })
   return { jobs, store, lines, cache }
 }
@@ -544,6 +550,47 @@ test('crypto age: a listed coin is as old as its first price, not as its top poo
   // chart, for the one listed coin.
   assert.equal(job.calls, yearWindows(2026, NOW).length + QUIET_CHECK + TOKEN_CALLS + 3 + 1 + 3 + 1)
   assert.equal(lines.some((line) => line.includes('not loaded')), false)
+})
+
+test('at the ceiling of calls crypto age uses the first prices in the cache, with no call (N2, build 10)', async () => {
+  const tokens = ['jup', 'wif', 'pengu']
+  const trades = Array.from({ length: 12 }, (_, i) => ({ wallet: WALLET, time: jan(1 + (i % 6)) + i, tx: `tx${i}`, from: 'usdc', to: tokens[i % 3] }))
+  const fake = fakeCoingecko(trades)
+  const { jobs, cache, lines } = setup(fake, { infos: true, firstPricesCap: true })
+  // Another recap already paid for the first price of $PENGU.
+  await cache.setMany([['firstprice:pudgy-penguins', { at: Math.floor(FIRST_PRICES['pudgy-penguins'] / 1000) }]], DAY * 1000)
+  let charts = 0
+  const fetchOne = fake.coingecko.get.bind(fake.coingecko)
+  fake.coingecko.get = (path, counter) => {
+    if (path.includes('/market_chart')) charts++
+    return fetchOne(path, counter)
+  }
+  const started = await jobs.start(WALLET, [WALLET], 'UTC')
+  await jobs.idle()
+  const job = (await jobs.get(started.id))!
+  assert.equal(job.status, 'ready')
+  assert.deepEqual(job.story?.age, {
+    year: 2024,
+    tokens: 3,
+    oldest: { symbol: 'WIF', year: 2023, image: null },
+    youngest: { symbol: 'PENGU', year: 2024, image: null },
+  })
+  // Left out on purpose, so the story is whole and is not made again.
+  assert.equal(job.story?.partial, undefined)
+  assert.equal(charts, 0)
+  assert.ok(lines.some((line) => line.includes('first prices were left out at the ceiling of calls')))
+})
+
+test('at the ceiling of calls a coin whose first price is not in the cache is still left out', async () => {
+  const tokens = ['jup', 'wif', 'pengu']
+  const trades = Array.from({ length: 12 }, (_, i) => ({ wallet: WALLET, time: jan(1 + (i % 6)) + i, tx: `tx${i}`, from: 'usdc', to: tokens[i % 3] }))
+  const { jobs } = setup(fakeCoingecko(trades), { infos: true, firstPricesCap: true })
+  const started = await jobs.start(WALLET, [WALLET], 'UTC')
+  await jobs.idle()
+  const job = (await jobs.get(started.id))!
+  assert.equal(job.status, 'ready')
+  assert.equal(job.story?.age, null)
+  assert.equal(job.story?.partial, undefined)
 })
 
 test('a story whose first prices failed is partial, and the next opening makes it again on the same job', async () => {

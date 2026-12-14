@@ -98,6 +98,19 @@ export class TokenInfos {
     return new Map([...kept].map(([id, value]) => [id, value.at]))
   }
 
+  // Only the first prices the cache has, without a call: for a recap at its ceiling of calls,
+  // which still dates the coins other recaps already paid for (N2, build 10, Foxy, 14 Dec).
+  async keptFirstPrices(coinIds: string[]): Promise<Map<string, number | null>> {
+    const wanted = [...new Set(coinIds)]
+    const kept = await this.store.getMany<{ at: number | null }>(wanted.map((id) => `firstprice:${id}`))
+    const found = new Map<string, number | null>()
+    for (const id of wanted) {
+      const value = kept.get(`firstprice:${id}`)
+      if (value !== undefined) found.set(id, value.at)
+    }
+    return found
+  }
+
   // A token or coin Coingecko does not know answers 404 (checked live, 13 Dec): that is an empty
   // answer, not a failure, and it is kept like any answer. Every other error is thrown and nothing
   // is kept, also a 400: it says our request was wrong (a parameter Coingecko no longer takes),
