@@ -1,5 +1,7 @@
 // Talks to our own backend. The app never calls Coingecko itself and holds no API key.
 
+import { AppConfig } from '@/constants/app-config'
+
 // The hosted backend. To work against a backend on the Mac instead, put
 // EXPO_PUBLIC_BACKEND_URL=http://localhost:8787 into mobile/.env.local and run
 // `adb reverse tcp:8787 tcp:8787`.
@@ -164,7 +166,8 @@ export function fromBase64(text: string): Uint8Array {
 export type SealStatus = 'sealed' | 'pending' | 'expired' | 'failed'
 
 export const api = {
-  challenge: () => request<Challenge>('/auth/challenge', { method: 'POST' }),
+  // host: the host the wallet shows (AppConfig.identity), so the sign in message names it too.
+  challenge: () => request<Challenge>('/auth/challenge', { method: 'POST', body: { host: AppConfig.host } }),
   verify: (input: { address: string; signedMessage: Uint8Array; signature: Uint8Array }) =>
     request<{ address: string; token: string; expiresAt: number }>('/auth/verify', {
       method: 'POST',

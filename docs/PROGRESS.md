@@ -98,7 +98,7 @@ Leftovers in build-notes (I follow the newer rule, listed here so nobody is surp
 ## Decisions by Foxy (9 Dec, late)
 
 - Corner text: "Powered by Coingecko" everywhere (replaces "Data: Coingecko"), same small quiet style, a tap opens https://www.coingecko.com/en/api. One config value: `AppConfig.attribution` in `mobile/constants/app-config.ts`.
-- Website shown by the wallet: https://purrfolioapp.com (`AppConfig.website`).
+- Website shown by the wallet: https://recap.purrfolioapp.com from build 4 (`AppConfig.website`, with the icon `favicon.ico` there). Builds 1 to 3 showed https://purrfolioapp.com.
 - DNA order: Cat coins, Memecoins, DePIN, AI agents, RWA, Gaming, Infrastructure, DeFi, Majors. Meme category or Pump Fun label means Memecoins. pump.fun token with no other label is a memecoin, a token with no label that is not from pump.fun is Other. Code: `backend/src/dna.ts`, result table: `docs/research/dna-categories.md`.
 - Crypto age: oldest pool date when the genesis date is empty (it was empty for all 21 tested tokens).
 

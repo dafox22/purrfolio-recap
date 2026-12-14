@@ -8,23 +8,27 @@ import {
 } from '@wallet-ui/react-native-kit'
 
 export class AppConfig {
-  static website = 'https://purrfolioapp.com'
-  // What the wallet shows in its connect and sign in sheet. The name is the app's name in the
-  // dApp Store, "Recap" (the store's review of 11 Dec asked for it; it was "Purrfolio Recap").
-  // The Seeker wallet shows the host of `uri` too, and the server's sign in message names the
-  // same host (SIGN_IN_DOMAIN in the backend): change both together.
-  static identity: DappIdentity = { name: 'Recap', uri: AppConfig.website }
+  // Recap's own host. purrfolioapp.com belongs to the Purrfolio app (its assetlinks.json names only
+  // that app), and the dApp Store refused Recap twice because the wallet showed it (14 Dec).
+  // recap.purrfolioapp.com has an assetlinks.json for this package and signing key.
+  static host = 'recap.purrfolioapp.com'
+  static website = `https://${AppConfig.host}`
+  // What the wallet shows in its connect and sign in sheet. The Seeker wallet does not show the
+  // name: its "Application" row shows the icon and the host of `uri`. The name is the app's name
+  // in the dApp Store all the same. The icon path is relative to `uri`. The sign in message names
+  // the same host (api.challenge sends it, SIGN_IN_DOMAINS in the backend): change both together.
+  static identity: DappIdentity = { name: 'Recap', uri: AppConfig.website, icon: 'favicon.ico' }
 
-  // The Recap terms of use and privacy page on the website. The opener links to both. Their text
+  // The Recap terms of use and privacy page on its website. The opener links to both. Their text
   // is kept in docs/legal/recap-web-prompt.md.
-  static legal = { terms: `${AppConfig.website}/recap-terms.html`, privacy: `${AppConfig.website}/recap-privacy.html` }
+  static legal = { terms: `${AppConfig.website}/terms.html`, privacy: `${AppConfig.website}/privacy.html` }
 
   // Coingecko attribution, the same text everywhere it is shown. A tap opens the link.
   static attribution = { text: 'Powered by Coingecko', url: 'https://www.coingecko.com/en/api' }
 
   // "Copy link" in the share sheet. It will be the launch post on X; until that post exists it
   // is the Purrfolio website.
-  static shareLink = AppConfig.website
+  static shareLink = 'https://purrfolioapp.com'
 
   // The Purrfolio app in the Solana dApp Store. "Open Purrfolio" opens the app when it is
   // installed, otherwise its store page.
