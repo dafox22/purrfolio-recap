@@ -13,6 +13,8 @@ import { Standing } from '@/components/recap/standing'
 import { TopTokens } from '@/components/recap/top-tokens'
 import { CardFace } from '@/components/recap/year-card'
 import { AppConfig } from '@/constants/app-config'
+import { yearTitle } from '@/features/recap/story-texts'
+import { useSession } from '@/features/session/session-provider'
 import { colors, DESIGN_WIDTH, fonts } from '@/constants/theme'
 import type { Story } from '@/utils/api'
 
@@ -92,6 +94,10 @@ interface ShareCardProps {
 }
 
 export function ShareCard({ spec, story, goal, unit, id }: ShareCardProps) {
+  // A recap with the example wallet says so on every card (UI check L6, 14 Dec): the trades are
+  // not only the user's own.
+  const { hasExample } = useSession()
+  const brand = hasExample ? 'Purrfolio Recap · example wallet' : 'Purrfolio Recap'
   const width = SHARE_WIDTH * unit
   const height = SHARE_HEIGHT * unit
   const label = { fontFamily: fonts.bold, fontSize: 9 * unit, letterSpacing: 0.9 * unit, textTransform: 'uppercase' as const }
@@ -101,9 +107,9 @@ export function ShareCard({ spec, story, goal, unit, id }: ShareCardProps) {
       {spec.kind === 'year' ? (
         <>
           <View style={{ alignSelf: 'flex-start', height: 22 * unit, paddingHorizontal: 10 * unit, borderRadius: 11 * unit, borderWidth: Math.max(1, 0.6 * unit), borderColor: colors.line, justifyContent: 'center' }}>
-            <Text style={[label, { color: colors.milk, fontSize: 8 * unit }]}>Purrfolio Recap</Text>
+            <Text style={[label, { color: colors.milk, fontSize: 8 * unit }]}>{brand}</Text>
           </View>
-          <Text style={{ fontFamily: fonts.serif, fontSize: 21 * unit, lineHeight: 24 * unit, color: colors.gold, marginTop: 22 * unit }}>my 2026 on Solana</Text>
+          <Text style={{ fontFamily: fonts.serif, fontSize: 21 * unit, lineHeight: 24 * unit, color: colors.gold, marginTop: 22 * unit }}>{yearTitle(hasExample)}</Text>
           <View style={{ marginTop: 12 * unit }}>
             <CardFace story={story} scale={((SHARE_WIDTH - 36) / 342) * unit} />
           </View>
@@ -117,7 +123,8 @@ export function ShareCard({ spec, story, goal, unit, id }: ShareCardProps) {
           ) : null}
           <View style={{ marginTop: 'auto', gap: 5 * unit }}>
             <Text numberOfLines={1} adjustsFontSizeToFit style={{ fontFamily: fonts.bold, fontSize: 8.5 * unit, color: colors.milk }}>
-              Get yours: Purrfolio Recap on the dApp Store
+              {/* Not "on the dApp Store": the Recap is not there yet (14 Dec). */}
+              Get yours at recap.purrfolioapp.com
             </Text>
             <Text style={[label, { color: colors.muted, fontSize: 8 * unit }]}>{AppConfig.attribution.text}</Text>
           </View>
@@ -129,7 +136,7 @@ export function ShareCard({ spec, story, goal, unit, id }: ShareCardProps) {
             <SnapshotContext.Provider value>{partOf(spec.part, story)}</SnapshotContext.Provider>
           </View>
           <View style={styles.boardFooter}>
-            <Text style={[styles.boardLabel, { color: colors.milk }]}>Purrfolio Recap</Text>
+            <Text style={[styles.boardLabel, { color: colors.milk }]}>{brand}</Text>
             <Text style={[styles.boardLabel, { color: colors.muted }]}>{AppConfig.attribution.text}</Text>
           </View>
         </View>

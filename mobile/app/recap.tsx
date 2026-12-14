@@ -8,6 +8,7 @@ import { Fade, Rise, Voice } from '@/components/recap/motion'
 import { Attribution, RecapScreen, useLeave, useScale } from '@/components/recap/screen'
 import { SolLine } from '@/components/recap/sol-line'
 import { colors, fonts } from '@/constants/theme'
+import { peekResumeStep } from '@/features/recap/saved-story'
 import { useStory } from '@/features/recap/use-story'
 import { shortAddress, useSession } from '@/features/session/session-provider'
 import { api } from '@/utils/api'
@@ -41,6 +42,8 @@ export default function Recap() {
       <Fade delay={50} style={{ marginTop: 24 }}>
         {/* The name the wallet sent, like "alice.skr". No name: the short address. */}
         <Text style={styles.greeting}>gm, {session.name ?? shortAddress(session.address)}</Text>
+        {/* The recap counts the example wallet's trades too (UI check L6, 14 Dec). */}
+        {session.hasExample ? <Text style={styles.example}>With the example wallet: not only your own trades.</Text> : null}
       </Fade>
       <Voice text="2026 was a rollercoaster" delay={250} style={{ marginTop: 10 }} />
       <Rise delay={400} style={{ marginTop: 12, marginLeft: -4 }}>
@@ -49,7 +52,7 @@ export default function Recap() {
       <View style={{ marginTop: 'auto', marginHorizontal: -24, height: 210 }}>{sol.data ? <SolLine data={sol.data} width={width} /> : null}</View>
       {/* Start needs the story the loading screen brought. Without it the button keeps its place. */}
       <Fade delay={900} style={{ marginTop: 28, height: 58 }}>
-        {story ? <PrimaryButton label="Start" iconAfter={<ArrowIcon />} onPress={() => leave(() => router.push('/story'))} /> : null}
+        {story ? <PrimaryButton label={peekResumeStep() > 0 ? 'Continue' : 'Start'} iconAfter={<ArrowIcon />} onPress={() => leave(() => router.push('/story'))} /> : null}
       </Fade>
       <Fade delay={1000} style={{ marginTop: 14, alignItems: 'center' }}>
         <Attribution />
@@ -60,4 +63,5 @@ export default function Recap() {
 
 const styles = StyleSheet.create({
   greeting: { fontFamily: fonts.bold, fontSize: 18, letterSpacing: -0.18, color: colors.milk },
+  example: { fontFamily: fonts.regular, fontSize: 13, lineHeight: 18, color: colors.quiet, marginTop: 4 },
 })

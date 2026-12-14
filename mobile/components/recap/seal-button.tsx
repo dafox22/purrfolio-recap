@@ -30,7 +30,7 @@ export function SealButton({ phase, disabled, onPress }: { phase: SealPhase; dis
   const ground = useContext(GroundContext)
   if (phase === 'idle') {
     return (
-      <Pressable accessibilityRole="button" accessibilityState={{ disabled }} disabled={disabled} onPress={onPress} style={({ pressed }) => [styles.pill, styles.gold, (pressed || disabled) && { opacity: 0.75 }]}>
+      <Pressable accessibilityRole="button" accessibilityState={{ disabled }} disabled={disabled} onPress={onPress} style={({ pressed }) => [styles.pill, styles.gold, disabled ? { opacity: 0.4 } : pressed && { opacity: 0.75 }]}>
         <SealIcon />
         <Text style={styles.goldText}>Seal it onchain</Text>
       </Pressable>

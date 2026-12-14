@@ -1,5 +1,5 @@
 import { useRouter } from 'expo-router'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { KeyboardAvoidingView, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native'
 import { CloseIcon, PrimaryButton } from '@/components/recap/buttons'
 import { Fade, Voice } from '@/components/recap/motion'
@@ -11,10 +11,14 @@ import { MAX_WALLETS, shortAddress, useSession } from '@/features/session/sessio
 // The wallet list behind "Add more wallets". There is no board for it: built in the opener's style.
 // Extra wallets are pasted addresses. Only the wallet you sign in with needs a signature.
 
+const SIGN_OUT_CONFIRM_MS = 4000
+
 const MESSAGES = {
   invalid: 'That does not look like a Solana wallet address.',
   repeated: 'That wallet is already on the list.',
   full: 'Ten wallets is the limit.',
+  // Without a Seeker Genesis Token (UI check T2, 14 Dec).
+  one: 'Without a Seeker Genesis Token you can add one wallet.',
 }
 
 export default function Wallets() {
@@ -22,7 +26,16 @@ export default function Wallets() {
   const session = useSession()
   const [text, setText] = useState('')
   const [message, setMessage] = useState<string | null>(null)
-  const full = session.walletCount >= MAX_WALLETS
+  // Sign out asks once (UI check L13, 14 Dec): the first tap turns the link into "Tap again",
+  // which goes back after a few seconds.
+  const [leaving, setLeaving] = useState(false)
+  useEffect(() => {
+    if (!leaving) return
+    const timer = setTimeout(() => setLeaving(false), SIGN_OUT_CONFIRM_MS)
+    return () => clearTimeout(timer)
+  }, [leaving])
+  const full = session.walletCount >= session.maxWallets
+  const fullText = session.maxWallets < MAX_WALLETS ? MESSAGES.one : MESSAGES.full
 
   function add() {
     const result = session.addWallet(text)
@@ -30,7 +43,7 @@ export default function Wallets() {
       setText('')
       setMessage(null)
     } else {
-      setMessage(MESSAGES[result])
+      setMessage(result === 'full' ? fullText : MESSAGES[result])
     }
   }
 
@@ -46,7 +59,7 @@ export default function Wallets() {
         <Fade delay={200} style={styles.titleRow}>
           <Text style={styles.title}>Count them together.</Text>
           <Text style={styles.count}>
-            {session.walletCount} of {MAX_WALLETS}
+            {session.walletCount} of {session.maxWallets}
           </Text>
         </Fade>
 
@@ -65,8 +78,16 @@ export default function Wallets() {
               </Text>
             </View>
             {session.signedIn ? (
-              <Pressable accessibilityRole="button" hitSlop={10} onPress={() => session.signOut()}>
-                <Text style={styles.link}>Sign out</Text>
+              <Pressable
+                accessibilityRole="button"
+                hitSlop={10}
+                onPress={() => {
+                  if (!leaving) return setLeaving(true)
+                  setLeaving(false)
+                  session.signOut()
+                }}
+              >
+                <Text style={styles.link}>{leaving ? 'Tap again to sign out' : 'Sign out'}</Text>
               </Pressable>
             ) : null}
           </View>
@@ -109,7 +130,7 @@ export default function Wallets() {
               </Pressable>
             </View>
           )}
-          {message ? <Text style={styles.message}>{message}</Text> : null}
+          {message ? <Text style={styles.message}>{message}</Text> : full && session.maxWallets < MAX_WALLETS ? <Text style={styles.hint}>{fullText}</Text> : null}
           <Text style={styles.hint}>
             Trades of all wallets are counted together. Only the wallet you sign in with needs a signature.
           </Text>

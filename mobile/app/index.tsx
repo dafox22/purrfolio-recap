@@ -8,7 +8,7 @@ import { Fade, Rise } from '@/components/recap/motion'
 import { RecapScreen, useLeave, useScale } from '@/components/recap/screen'
 import { AppConfig } from '@/constants/app-config'
 import { colors, fonts } from '@/constants/theme'
-import { MAX_WALLETS, useSession } from '@/features/session/session-provider'
+import { useSession } from '@/features/session/session-provider'
 import { ApiError } from '@/utils/api'
 
 // Opener (board F02_Open): the big 2026, the gold disc, sign in and the wallet list.
@@ -107,7 +107,7 @@ export default function Opener() {
         <OutlineButton
           label="Add more wallets"
           icon={<PlusIcon />}
-          note={`${session.walletCount} of ${MAX_WALLETS}`}
+          note={`${session.walletCount} of ${session.maxWallets}`}
           onPress={() => leave(() => router.push('/wallets'))}
         />
         {/* Foxy's wording (10 Dec): the line names both pages with "and". A signed in user gets
@@ -144,9 +144,13 @@ function signInProblem(error: unknown): string {
     if (error.code === 'authorization-declined' || error.code === 'request-declined' || error.code === 'cancelled') {
       return 'Sign in was cancelled. Tap to try again.'
     }
+    // The wallet sheet closed with the back button, or the link to it broke (UI check L11, 14 Dec).
+    if (error.code === 'session-closed') return 'The wallet closed before signing. Tap to try again.'
     return 'The wallet did not answer. Tap to try again.'
   }
   if (error instanceof ApiError && error.status === 401) return 'We could not check the signature. Tap to try again.'
+  // No answer at all (utils/api.ts status 0): the phone is offline (UI check T1, 14 Dec).
+  if (error instanceof ApiError && error.status === 0) return 'No connection. Tap to try again.'
   return 'Something went wrong on our side. Tap to try again.'
 }
 

@@ -96,6 +96,10 @@ describe('sealing a goal', () => {
     const limit = setup([{ status: 'pending' }], { prepare: async () => Promise.reject(serverSays(429)) })
     expect(await runSeal(limit.run)).toEqual({ sealed: null, error: 'limit', open: null })
     expect(limit.send).not.toHaveBeenCalled()
+    // 423: the last try of this wallet is still open, with another goal (UI check T6).
+    const busy = setup([{ status: 'pending' }], { prepare: async () => Promise.reject(serverSays(423)) })
+    expect((await runSeal(busy.run)).error).toBe('busy')
+    expect(busy.send).not.toHaveBeenCalled()
     const off = setup([{ status: 'pending' }], { prepare: async () => Promise.reject(serverSays(503)) })
     expect((await runSeal(off.run)).error).toBe('failed')
     expect(off.send).not.toHaveBeenCalled()

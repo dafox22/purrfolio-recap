@@ -11,7 +11,7 @@ import { RecapScreen, useLeave, useScale } from '@/components/recap/screen'
 import { SealButton } from '@/components/recap/seal-button'
 import { colors, DESIGN_WIDTH, fonts } from '@/constants/theme'
 import { goalFromText, GOALS, GoalId, goalText, useGoal } from '@/features/recap/goal'
-import { cleanOwn, hasBlocked, OWN_MAX_CHARS, OWN_MAX_WORDS, ownWords } from '@/features/recap/own-goal'
+import { cleanOwn, finalOwn, hasBlocked, OWN_MAX_CHARS, OWN_MAX_WORDS, ownWords } from '@/features/recap/own-goal'
 import { explorerUrl, Sealed, SealError, SealPhase, useSeal } from '@/features/recap/seal'
 import { useStory } from '@/features/recap/use-story'
 import { useSession } from '@/features/session/session-provider'
@@ -46,6 +46,7 @@ const SEAL_ERRORS: Record<SealError, string> = {
   limit: 'No tries left for this wallet. You can still just set your goal.',
   empty: "We can't cover the fee right now. Set your goal and seal it later.",
   slow: 'Solana has not answered yet. Tap again in a moment.',
+  busy: 'Your wallet may still be finishing the last try. Wait a minute, then tap again.',
 }
 
 // What the goal screen needs to know about the seal. `on`: the server can seal.
@@ -68,6 +69,8 @@ interface GoalProps {
 function Goal({ picked, own, seal, onPick, onOwn, onSet, onSeal }: GoalProps) {
   // While the wallet is open, and while Solana confirms, the goal cannot change.
   const busy = seal.phase !== 'idle'
+  // "Other" with nothing written is no goal yet: it would seal "My own goal" for good (UI check T4, 14 Dec).
+  const ready = picked !== null && (picked !== 'other' || finalOwn(own).length > 0)
   const scale = useScale()
   const scroll = useRef<ComponentRef<typeof ScrollView>>(null)
   const box = useRef<ComponentRef<typeof View>>(null)
@@ -195,17 +198,17 @@ function Goal({ picked, own, seal, onPick, onOwn, onSet, onSeal }: GoalProps) {
                 {SEAL_ERRORS[seal.error]}
               </Text>
             ) : null}
-            <SealButton phase={seal.phase} disabled={!picked} onPress={onSeal} />
+            <SealButton phase={seal.phase} disabled={!ready} onPress={onSeal} />
             <Text style={styles.sealNote}>
               {busy ? 'Approve it there. It only writes a note, no tokens move.' : "Your goal goes publicly on Solana for anyone to see and can't be deleted. The fee is on us."}
             </Text>
-            <Pressable accessibilityRole="button" accessibilityState={{ disabled: !picked || busy }} disabled={!picked || busy} onPress={onSet} style={({ pressed }) => [styles.just, (pressed || !picked || busy) && { opacity: 0.5 }]}>
+            <Pressable accessibilityRole="button" accessibilityState={{ disabled: !ready || busy }} disabled={!ready || busy} onPress={onSet} style={({ pressed }) => [styles.just, (pressed || !ready || busy) && { opacity: 0.5 }]}>
               <Text style={styles.againText}>Just set my goal</Text>
             </Pressable>
           </View>
         ) : (
           <View style={{ marginTop: 'auto', paddingTop: 20 }}>
-            <PrimaryButton label="Set my goal" iconAfter={<ArrowIcon />} disabled={!picked} onPress={onSet} />
+            <PrimaryButton label="Set my goal" iconAfter={<ArrowIcon />} disabled={!ready} onPress={onSet} />
           </View>
         )}
       </ScrollView>

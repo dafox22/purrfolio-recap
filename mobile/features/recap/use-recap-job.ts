@@ -2,6 +2,7 @@ import { useQueryClient } from '@tanstack/react-query'
 import { useEffect, useState } from 'react'
 import { setStoryJob, STORY_KEY } from '@/features/recap/use-story'
 import { pollAfter, waitingOf } from '@/features/recap/poll'
+import { saveStory } from '@/features/recap/saved-story'
 import { api, ApiError, type JobStatus } from '@/utils/api'
 
 // Follows the recap job on the server (build notes, section 16).
@@ -28,6 +29,8 @@ const REFUSALS: readonly string[] = ['busy', 'daily', 'wallets']
 export interface RecapJobView {
   slow: boolean
   retrying: boolean
+  // The last request got no answer at all: the phone is offline, not the server busy (UI check T1, 14 Dec).
+  offline: boolean
   outcome: Outcome | null
   // How many recaps are in line before this one, from the last answer of the server. 0: it is
   // this one's turn. Null: not known (no answer yet, the last request failed, or a server that
@@ -47,8 +50,9 @@ export interface RecapJobView {
   waiting: { resetAt: number; position: number | null } | null
 }
 
-export function useRecapJob(token: string | null, wallets: string[], enabled: boolean): RecapJobView {
-  const [view, setView] = useState<RecapJobView>({ slow: false, retrying: false, outcome: null, ahead: null, botWallet: null, readAt: null, signedOut: false, refused: null, waiting: null })
+// owner: the signed in wallet. A finished story is kept on the phone for it (saved-story.ts).
+export function useRecapJob(token: string | null, wallets: string[], enabled: boolean, owner: string | null = null): RecapJobView {
+  const [view, setView] = useState<RecapJobView>({ slow: false, retrying: false, offline: false, outcome: null, ahead: null, botWallet: null, readAt: null, signedOut: false, refused: null, waiting: null })
   // The wallet list as one string, so the effect below restarts only when the set really changes.
   const walletsKey = wallets.join(',')
   const queryClient = useQueryClient()
@@ -96,6 +100,7 @@ export function useRecapJob(token: string | null, wallets: string[], enabled: bo
         const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone ?? 'UTC'
         const job = jobId ? await api.recap(token, jobId) : await api.startRecap(token, walletsKey.split(','), timeZone)
         if (!alive) return
+        patch({ offline: false })
         const waiting = waitingOf(job)
         if (waiting) {
           wait(waiting)
@@ -118,6 +123,7 @@ export function useRecapJob(token: string | null, wallets: string[], enabled: bo
           // The story screens read their data from here.
           queryClient.setQueryData(STORY_KEY, job.status === 'ready' ? (job.story ?? null) : null)
           setStoryJob(job.status === 'ready' ? job.jobId : null)
+          if (job.status === 'ready' && job.story && owner) saveStory(owner, walletsKey.split(','), job.jobId, job.story)
           patch({ retrying: false, outcome: job.status, botWallet: job.botWallet ?? null, readAt: typeof job.readAt === 'number' ? job.readAt : null })
           return
         }
@@ -141,6 +147,8 @@ export function useRecapJob(token: string | null, wallets: string[], enabled: bo
           patch({ refused: error.reason as Refused, retrying: false, slow: false, ahead: null })
           return
         }
+        // No answer at all (status 0 from utils/api.ts): the screen talks about the connection.
+        patch({ offline: error instanceof ApiError && error.status === 0 })
         // The server forgot the job (restart): ask for it again.
         if (error instanceof ApiError && error.status === 404) jobId = null
         failed()
@@ -153,7 +161,7 @@ export function useRecapJob(token: string | null, wallets: string[], enabled: bo
       clearTimeout(timer)
       clearTimeout(slowTimer)
     }
-  }, [enabled, queryClient, token, walletsKey])
+  }, [enabled, owner, queryClient, token, walletsKey])
 
   return view
 }

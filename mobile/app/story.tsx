@@ -19,7 +19,8 @@ import { LEAVE_MS, StoryFrame } from '@/components/recap/story-frame'
 import { TopTokens } from '@/components/recap/top-tokens'
 import { YearCard } from '@/components/recap/year-card'
 import { goalText, useGoal } from '@/features/recap/goal'
-import { useStory } from '@/features/recap/use-story'
+import { saveStep, takeResumeStep } from '@/features/recap/saved-story'
+import { getStoryJob, useStory } from '@/features/recap/use-story'
 import { ShareSpec, shareSpecOf } from '@/features/share/share-card'
 import { useSealInfo } from '@/features/recap/seal'
 import { useSession } from '@/features/session/session-provider'
@@ -140,7 +141,9 @@ export default function StoryRoute() {
   const story = useStory()
   // Asked here already, so the end screen knows at once whether a goal is sealed.
   useSealInfo()
-  const [index, setIndex] = useState(0)
+  // After a restart the story opens on the part it was left on (saved-story.ts), once.
+  // A kept part past the end of a shorter story opens the last one.
+  const [index, setIndex] = useState(() => Math.max(0, Math.min(takeResumeStep(), (story ? partsOf(story).length : 1) - 1)))
   // The move that is under way: the part on show leaves first, then the next one comes.
   const [leaving, setLeaving] = useState<1 | -1 | null>(null)
   // 1 when the last move went forward, -1 when it went back.
@@ -221,6 +224,11 @@ export default function StoryRoute() {
     const handler = BackHandler.addEventListener('hardwareBackPress', () => onBackPress())
     return () => handler.remove()
   }, [focused])
+
+  // The part on show is kept, so a restart goes on from here.
+  useEffect(() => {
+    if (count > 0 && index < count) saveStep(getStoryJob(), index)
+  }, [count, index])
 
   const current = parts[index]
   const shareKey = current?.key

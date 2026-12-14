@@ -173,7 +173,7 @@ export const api = {
   // host: the host the wallet shows (AppConfig.identity), so the sign in message names it too.
   challenge: () => request<Challenge>('/auth/challenge', { method: 'POST', body: { host: AppConfig.host } }),
   verify: (input: { address: string; signedMessage: Uint8Array; signature: Uint8Array }) =>
-    request<{ address: string; token: string; expiresAt: number }>('/auth/verify', {
+    request<{ address: string; token: string; expiresAt: number; seeker?: boolean | null }>('/auth/verify', {
       method: 'POST',
       body: {
         address: input.address,

@@ -7,7 +7,8 @@ import { Fade, Voice } from '@/components/recap/motion'
 import { useScale } from '@/components/recap/screen'
 import { SoftLight } from '@/components/recap/story-bits'
 import { colors, easeOut, fonts } from '@/constants/theme'
-import { diamondLine, loafLine } from '@/features/recap/story-texts'
+import { diamondLine, loafLine, yearTitle } from '@/features/recap/story-texts'
+import { useSession } from '@/features/session/session-provider'
 import type { Story } from '@/utils/api'
 
 // Story screen 9, part 2 (boards F02_TypeA and V02_Type_*, build notes sections 7 and 15): the
@@ -204,6 +205,7 @@ const MAX_TURN = 22
 
 export function YearCard({ story }: { story: Story }) {
   const scale = useScale()
+  const { hasExample } = useSession()
   const still = useReducedMotion()
   // Where the float is in its waves. It stands still while a finger holds the card.
   const clock = useSharedValue(0)
@@ -257,7 +259,7 @@ export function YearCard({ story }: { story: Story }) {
   if (!story.card) return null
   return (
     <>
-      <Voice text="my 2026 on Solana" size={36} delay={100} style={{ marginTop: 34 }} />
+      <Voice text={yearTitle(hasExample)} size={36} delay={100} style={{ marginTop: 34 }} />
       <View style={{ marginTop: 18 }}>
         <Animated.View style={!still && { animationName: popFrames, animationDuration: '550ms', animationTimingFunction: easeOut, animationFillMode: 'both' }}>
           <Animated.View

@@ -20,7 +20,7 @@ export type SealPhase = 'idle' | 'wallet' | 'sealing'
 // closed: the user closed or declined in the wallet. failed: nothing landed. limit: the wallet
 // has no tries left. empty: our fee payer is out of SOL, so nothing can be sealed right now.
 // slow: the wallet sent it, but nobody could say yet whether it landed.
-export type SealError = 'closed' | 'failed' | 'limit' | 'empty' | 'slow'
+export type SealError = 'closed' | 'failed' | 'limit' | 'empty' | 'slow' | 'busy'
 
 type Confirm = (ticket: string) => Promise<{ status: 'sealed' | 'pending' | 'expired' | 'failed'; signature?: string }>
 
@@ -119,6 +119,8 @@ export async function runSeal(run: SealRun): Promise<SealEnd> {
     // The server refused before anything was signed: nothing went to the wallet.
     if (statusOf(failure) === 409) return { sealed: null, error: 'taken', open: null }
     if (reasonOf(failure) === 'empty') return { sealed: null, error: 'empty', open }
+    // 423: the wallet's last try is still open on Solana, for at most about a minute (UI check T6).
+    if (statusOf(failure) === 423) return { sealed: null, error: 'busy', open }
     return { sealed: null, error: statusOf(failure) === 429 ? 'limit' : 'failed', open }
   }
 }

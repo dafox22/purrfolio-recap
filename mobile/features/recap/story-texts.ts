@@ -85,3 +85,9 @@ export function gateText(readAt: number | null | undefined): string {
   const until = typeof readAt === 'number' && Number.isFinite(readAt) && readAt > 0 ? ` This recap counts your trades until ${shortDay(readAt)}.` : ''
   return `A recap needs at least 10 trades of $5 or more, on 5 different days in 2026.${until}\n\nDid you use another wallet this year?\n\nAdd it and we count them together.`
 }
+
+// The title of the year card, on screen and shared. With the example wallet on the list the
+// trades are not only the user's own (UI check L6, 14 Dec).
+export function yearTitle(example: boolean): string {
+  return example ? 'an example 2026' : 'my 2026 on Solana'
+}

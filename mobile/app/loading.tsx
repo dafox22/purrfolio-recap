@@ -1,4 +1,5 @@
 import { useLocalSearchParams, useRouter } from 'expo-router'
+import { useQueryClient } from '@tanstack/react-query'
 import { useEffect, useState } from 'react'
 import { PermissionsAndroid, Platform, Pressable, StyleSheet, Text, View } from 'react-native'
 import Animated, { useAnimatedStyle, useReducedMotion, withDelay, withTiming } from 'react-native-reanimated'
@@ -8,7 +9,9 @@ import { QueuePill } from '@/components/recap/queue-pill'
 import { Attribution, RecapScreen } from '@/components/recap/screen'
 import { colors, fonts } from '@/constants/theme'
 import { QUICK_FADE_MS, setScene } from '@/features/music/music'
+import { loadSavedStory, setResumeStep } from '@/features/recap/saved-story'
 import { useRecapJob, type Refused as RefusedReason } from '@/features/recap/use-recap-job'
+import { setStoryJob, STORY_KEY } from '@/features/recap/use-story'
 import { useSession } from '@/features/session/session-provider'
 
 // Loading after sign in (board F02_Load) and its slow state (board V02_LoadSlow). When the recap
@@ -38,6 +41,11 @@ const NOTIFICATIONS = 'android.permission.POST_NOTIFICATIONS'
 // The loading screen stays at least this long before the ready line, also when the recap is
 // already there (Foxy, 10 Dec: 5.75 s; before it was one loop of the 16 frames, 4.8 s).
 const MIN_SHOWN_MS = 5750
+// With a story kept on the phone (saved-story.ts, UI check T3, 14 Dec) the screen is short: the
+// sniff shows this long, and the server gets this long to answer before the kept story is used.
+const SAVED_SHOWN_MS = 1200
+const SAVED_WAIT_MS = 4000
+const SAVED_READY_MS = 700
 // Push is cut for now (Foxy, 9 Dec). Set to true when the server can send one: the slow state then
 // offers "Turn on notifications" again. Its text must then promise the notification again too.
 // The app does not declare the notification permission while push is cut (app.json blocks it):
@@ -51,6 +59,8 @@ const HINT_ROOM = 60
 const HINTS = {
   first: 'Big wallets take a little longer.\nThanks for waiting.',
   retrying: 'Something went wrong on our side.\nTrying again…',
+  // No answer at all: the phone is offline (UI check T1, 14 Dec).
+  offline: 'No connection right now.\nTrying again…',
   line: 'Lots of people are opening their Recap right now.',
   turn: 'Almost there. Thanks for waiting.',
 }
@@ -80,16 +90,48 @@ export default function Loading() {
   // /loading?preview=waiting&position=12&startsIn=3725 shows a recap that waits for the next day.
   const { preview, ahead: previewAhead, position: previewPosition, startsIn: previewStartsIn } = useLocalSearchParams<{ preview?: string; ahead?: string; position?: string; startsIn?: string }>()
   const previewing = __DEV__ && Boolean(preview)
-  const job = useRecapJob(session.token, session.wallets, session.ready && session.signedIn && !previewing && session.wallets.length > 0)
+  const job = useRecapJob(session.token, session.wallets, session.ready && session.signedIn && !previewing && session.wallets.length > 0, session.address)
+  const queryClient = useQueryClient()
+
+  // A story kept from an earlier open of the same wallets. It is shown while the server is asked;
+  // an answer from the server in time replaces it.
+  const [saved, setSaved] = useState<boolean | null>(previewing ? false : null)
+  useEffect(() => {
+    if (previewing || !session.ready) return
+    let alive = true
+    loadSavedStory(session.address, session.wallets).then((found) => {
+      if (!alive) return
+      if (found) {
+        queryClient.setQueryData(STORY_KEY, found.story)
+        setStoryJob(found.jobId)
+        setResumeStep(found.step)
+      }
+      setSaved(Boolean(found))
+    })
+    return () => {
+      alive = false
+    }
+    // Asked once, when the screen opens with the session read.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [previewing, session.ready])
   const slow = previewing ? preview === 'slow' : job.slow
   const still = useReducedMotion()
 
   // Mittens sniffs for at least MIN_SHOWN_MS, also when the data is ready earlier.
   const [loopDone, setLoopDone] = useState(false)
   useEffect(() => {
-    const timer = setTimeout(() => setLoopDone(true), MIN_SHOWN_MS)
+    if (saved === null) return
+    const timer = setTimeout(() => setLoopDone(true), saved ? SAVED_SHOWN_MS : MIN_SHOWN_MS)
     return () => clearTimeout(timer)
-  }, [])
+  }, [saved])
+  // The kept story is used when the server has not answered after SAVED_WAIT_MS, or cannot be reached.
+  const [savedDue, setSavedDue] = useState(false)
+  useEffect(() => {
+    if (!saved) return
+    const timer = setTimeout(() => setSavedDue(true), SAVED_WAIT_MS)
+    return () => clearTimeout(timer)
+  }, [saved])
+  const fromSaved = Boolean(saved) && job.outcome === null && !job.refused && !job.waiting && (savedDue || job.offline || job.retrying)
 
   // The whole seconds since this screen came, which is right after the tap that asked for the recap.
   const [waited, setWaited] = useState(0)
@@ -120,7 +162,7 @@ export default function Loading() {
   }, [job.botWallet, job.outcome, job.readAt, job.signedOut, loopDone, previewing, router, session])
 
   // The recap is ready: the ready line stays for a moment, then the screen lifts away.
-  const ready = loopDone && (previewing ? preview === 'ready' : session.ready && session.signedIn && !job.signedOut && job.outcome === 'ready')
+  const ready = loopDone && (previewing ? preview === 'ready' : session.ready && session.signedIn && !job.signedOut && (job.outcome === 'ready' || fromSaved))
   const [leaving, setLeaving] = useState(false)
   // The song of the recap starts with the ready line (Foxy, 10 Dec), not only on the intro.
   useEffect(() => {
@@ -128,13 +170,14 @@ export default function Loading() {
   }, [ready])
   useEffect(() => {
     if (!ready) return
-    const lift = setTimeout(() => setLeaving(true), READY_SHOWN_MS)
-    const go = previewing ? null : setTimeout(() => router.replace('/recap'), READY_SHOWN_MS + (still ? 0 : LEAVE_MS))
+    const shown = saved ? SAVED_READY_MS : READY_SHOWN_MS
+    const lift = setTimeout(() => setLeaving(true), shown)
+    const go = previewing ? null : setTimeout(() => router.replace('/recap'), shown + (still ? 0 : LEAVE_MS))
     return () => {
       clearTimeout(lift)
       if (go) clearTimeout(go)
     }
-  }, [previewing, ready, router, still])
+  }, [previewing, ready, router, saved, still])
 
   // The pill: there from 5 s on while the server has no answer about the recap. When the answer
   // comes it fades away.
@@ -168,9 +211,9 @@ export default function Loading() {
         ) : nextDay ? (
           <NextDay resetAt={nextDay.resetAt} position={nextDay.position} />
         ) : slow && !ready ? (
-          <Slow pill={pill} />
+          <Slow pill={pill} offline={!previewing && job.offline} />
         ) : (
-          <Normal retrying={job.retrying} done={ready} pill={pill} />
+          <Normal retrying={job.retrying} offline={!previewing && job.offline} done={ready} pill={pill} />
         )}
       </Animated.View>
       <Attribution />
@@ -180,7 +223,7 @@ export default function Loading() {
 
 type Pill = { ahead: number | null; waited: number; gone: boolean } | null
 
-function Normal({ retrying, done, pill }: { retrying: boolean; done: boolean; pill: Pill }) {
+function Normal({ retrying, offline, done, pill }: { retrying: boolean; offline: boolean; done: boolean; pill: Pill }) {
   const still = useReducedMotion()
   const [index, setIndex] = useState(0)
   // The hint goes when the ready line comes.
@@ -193,7 +236,7 @@ function Normal({ retrying, done, pill }: { retrying: boolean; done: boolean; pi
   // With the pill the hint speaks about the line. A place that is not known says nothing about
   // other people: the first hint stays.
   const lined = pill !== null && !pill.gone && pill.ahead !== null
-  const hint = retrying ? HINTS.retrying : !lined ? HINTS.first : pill.ahead === 0 ? HINTS.turn : HINTS.line
+  const hint = retrying ? (offline ? HINTS.offline : HINTS.retrying) : !lined ? HINTS.first : pill.ahead === 0 ? HINTS.turn : HINTS.line
   const oneLine = hint === HINTS.line || hint === HINTS.turn
   return (
     <>
@@ -293,7 +336,7 @@ function NextDay({ resetAt, position }: { resetAt: number; position: number | nu
   )
 }
 
-function Slow({ pill }: { pill: Pill }) {
+function Slow({ pill, offline }: { pill: Pill; offline: boolean }) {
   const [granted, setGranted] = useState(true)
   useEffect(() => {
     if (!PUSH_ENABLED || Platform.OS !== 'android' || Platform.Version < 33) return
@@ -306,12 +349,14 @@ function Slow({ pill }: { pill: Pill }) {
   return (
     <>
       <Fade>
-        <Text style={[styles.line, { marginTop: 40 }]}>This is taking longer than we expected.</Text>
+        <Text style={[styles.line, { marginTop: 40 }]}>{offline ? 'No connection.' : 'This is taking longer than we expected.'}</Text>
       </Fade>
       <Fade delay={300}>
         <Text style={styles.slowText}>
-          Lots of people are opening their Recap right now. You are in the queue, so you can close the app and come back later. Your Recap
-          will wait for you.
+          {/* Offline there is no queue to talk about (UI check T1, 14 Dec). */}
+          {offline
+            ? 'Your phone has no connection right now. We keep trying, and your Recap starts as soon as it is back online.'
+            : 'Lots of people are opening their Recap right now. You are in the queue, so you can close the app and come back later. Your Recap will wait for you.'}
         </Text>
       </Fade>
       {/* The pill was on screen before the slow state came: it does not slide in again. */}

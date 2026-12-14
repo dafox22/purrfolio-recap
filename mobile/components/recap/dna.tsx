@@ -94,7 +94,7 @@ export function DnaQuestion() {
       </Rise>
       <Rise delay={450} style={{ marginTop: 34 }}>
         <Text accessibilityRole="header" style={[styles.question, { fontSize: 58 * scale, lineHeight: 58 * scale }]}>
-          What is your investor DNA?
+          What is your trading DNA?
         </Text>
       </Rise>
     </>
