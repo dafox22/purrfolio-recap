@@ -145,3 +145,35 @@ test('you were early: the rules that keep a token out, and the biggest growth wi
   assert.equal(winner.symbol, 'WIF')
   assert.equal(winner.times, 37)
 })
+
+test('you were early, situation A: grew ten times or more from under 5,000 holders', () => {
+  const early = buildEarly([candidate({})], NOW)!
+  assert.equal(early.kind, 'early')
+  assert.deepEqual([early.times, early.from], [13, 3100])
+})
+
+test('you were early, situation B: on the wave, under ten times or 5,000 holders and more at the buy', () => {
+  // Grew 8 times: not ten.
+  const slow = buildEarly([candidate({ boughtAt: week(2) + 5 * 86400 })], NOW)!
+  assert.deepEqual([slow.kind, slow.times, slow.from], ['wave', 8, 5000])
+  // Grew 15 times, but 6,000 wallets held it already.
+  const crowded = buildEarly([candidate({ holdersToday: 90_000, chart: chartOf([4000, 5000, 6000, 20_000, 60_000, 85_000]) })], NOW)!
+  assert.deepEqual([crowded.kind, crowded.times, crowded.from], ['wave', 15, 6000])
+})
+
+test('you were early, situation C: a token the wallets sold before they first bought it', () => {
+  const early = buildEarly([candidate({ hadBefore: true })], NOW)!
+  assert.equal(early.kind, 'had')
+  assert.equal(early.to, 41_000)
+})
+
+test('you were early: the better situation wins before the bigger growth', () => {
+  // WIF grew 37 times, but the wallets had it before. BONK grew 13 times and was bought early.
+  const had = candidate({ symbol: 'WIF', hadBefore: true, chart: chartOf([900, 1000, 1100, 5000, 30_000]) })
+  assert.equal(buildEarly([had, candidate({})], NOW)!.symbol, 'BONK')
+  // A wave of 15 times loses to an early buy of 13 times.
+  const wave = candidate({ symbol: 'JUP', holdersToday: 90_000, chart: chartOf([4000, 5000, 6000, 20_000, 60_000, 85_000]) })
+  assert.equal(buildEarly([wave, candidate({})], NOW)!.symbol, 'BONK')
+  // Without an early buy the wave goes before the token the wallets already had.
+  assert.equal(buildEarly([had, wave], NOW)!.symbol, 'JUP')
+})

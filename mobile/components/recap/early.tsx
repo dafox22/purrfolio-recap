@@ -7,11 +7,15 @@ import { Fade, Rise, Voice } from '@/components/recap/motion'
 import { useScale } from '@/components/recap/screen'
 import { BigText, Disc, DiscLabel, WarmLine } from '@/components/recap/story-bits'
 import { colors, DESIGN_WIDTH, fonts } from '@/constants/theme'
+import { earlyTexts } from '@/features/recap/story-texts'
 import type { Story } from '@/utils/api'
 
 // Story screen 7 (board F02_Early): a token bought this year whose holders grew three times or
 // more since. The holders line runs over the full width, with a dot where the wallets joined.
 // A finger on the chart reads the holders and the date under it.
+// The words follow how early the buy was (earlyTexts): early, on the wave, or a token the wallets
+// had before they bought it. That last one has no growth disc and no "You" dot: nobody knows
+// when the token came.
 
 type EarlyData = NonNullable<Story['early']>
 
@@ -43,7 +47,7 @@ function dateWords(seconds: number): string {
 
 const drawFrames = { from: { width: 0 }, to: { width: '100%' as const } }
 
-function HoldersLine({ early, width }: { early: EarlyData; width: number }) {
+function HoldersLine({ early, width, you }: { early: EarlyData; width: number; you: boolean }) {
   const still = useStill()
   const unit = width / DESIGN_WIDTH
   const low = Math.min(...early.line)
@@ -93,7 +97,7 @@ function HoldersLine({ early, width }: { early: EarlyData; width: number }) {
     })
   }, [left, unit])
   // Close to the dot the finger snaps to it, so the readout there is the number the screen names.
-  const held = finger !== null && Math.abs(finger - youAcross) < 8 ? youAcross : finger
+  const held = you && finger !== null && Math.abs(finger - youAcross) < 8 ? youAcross : finger
   const read = held === null ? null : { ...readAt(held), today: held > DESIGN_WIDTH - 6 }
 
   return (
@@ -114,12 +118,14 @@ function HoldersLine({ early, width }: { early: EarlyData; width: number }) {
           <Path d={path} fill="none" stroke={colors.gold} strokeWidth={4} strokeLinejoin="round" strokeLinecap="round" />
         </Svg>
       </Animated.View>
-      <Fade delay={1100} style={StyleSheet.absoluteFill}>
-        <Svg width={width} height={CHART_HEIGHT * unit} viewBox={`0 0 ${DESIGN_WIDTH} ${CHART_HEIGHT}`}>
-          <Circle cx={youX} cy={youY} r={7} fill={colors.silver} />
-        </Svg>
-        <Text style={[styles.you, { left: youX * unit - 30, top: (youY + 11) * unit }]}>You</Text>
-      </Fade>
+      {you ? (
+        <Fade delay={1100} style={StyleSheet.absoluteFill}>
+          <Svg width={width} height={CHART_HEIGHT * unit} viewBox={`0 0 ${DESIGN_WIDTH} ${CHART_HEIGHT}`}>
+            <Circle cx={youX} cy={youY} r={7} fill={colors.silver} />
+          </Svg>
+          <Text style={[styles.you, { left: youX * unit - 30, top: (youY + 11) * unit }]}>You</Text>
+        </Fade>
+      ) : null}
       {held !== null && read ? (
         <View pointerEvents="none" style={StyleSheet.absoluteFill}>
           <View style={[styles.fingerLine, { left: held * unit - 0.5, top: -8 * unit, height: (BOTTOM + 8) * unit }]} />
@@ -139,35 +145,40 @@ function HoldersLine({ early, width }: { early: EarlyData; width: number }) {
 export function Early({ early }: { early: EarlyData }) {
   const scale = useScale()
   const width = CONTENT_WIDTH * scale
+  const texts = earlyTexts(early)
   return (
     <>
-      <Voice text="you got in early on" size={31} delay={100} style={{ marginTop: 34 }} />
+      <Voice text={texts.voice} size={texts.voice.length > 20 ? 29 : 31} delay={100} style={{ marginTop: 34 }} />
       <View style={{ height: 112 * scale, marginTop: 8 }}>
         <Rise delay={250} style={{ marginLeft: -5 }}>
           <BigText text={`$${early.symbol}`} size={106 * scale} width={width + 5} color={colors.gold} />
         </Rise>
-        <View style={{ position: 'absolute', right: -8, top: 98 * scale }}>
-          <Disc size={116 * scale} label={`${early.times} times more holders since ${MONTH_NAMES[early.month]}`}>
-            <Text numberOfLines={1} adjustsFontSizeToFit style={[styles.times, { fontSize: 44 * scale, lineHeight: 46 * scale, maxWidth: 100 * scale }]}>
-              {early.times}x
-            </Text>
-            <DiscLabel text={`since ${MONTH_NAMES[early.month]}`} style={{ marginTop: 4, maxWidth: 96 * scale, textAlign: 'center' }} />
-          </Disc>
-        </View>
+        {texts.disc ? (
+          <View style={{ position: 'absolute', right: -8, top: 98 * scale }}>
+            <Disc size={116 * scale} label={`${early.times} times more holders since ${MONTH_NAMES[early.month]}`}>
+              <Text numberOfLines={1} adjustsFontSizeToFit style={[styles.times, { fontSize: 44 * scale, lineHeight: 46 * scale, maxWidth: 100 * scale }]}>
+                {early.times}x
+              </Text>
+              <DiscLabel text={`since ${MONTH_NAMES[early.month]}`} style={{ marginTop: 4, maxWidth: 96 * scale, textAlign: 'center' }} />
+            </Disc>
+          </View>
+        ) : null}
       </View>
-      <WarmLine text="You saw it before the crowd did." style={{ marginTop: 26, maxWidth: 200 * scale }} />
+      <WarmLine text={texts.warm} style={{ marginTop: 26, maxWidth: 200 * scale }} />
       <View
         accessible
         accessibilityRole="image"
-        accessibilityLabel={`The $${early.symbol} holders curve from about ${number(early.from)} to about ${number(early.to)} holders, with you marked where you joined.`}
+        accessibilityLabel={
+          texts.disc
+            ? `The $${early.symbol} holders curve from about ${number(early.from)} to about ${number(early.to)} holders, with you marked where you joined.`
+            : `The $${early.symbol} holders curve, up to about ${number(early.to)} holders today.`
+        }
         style={{ marginTop: 'auto', marginHorizontal: -24 }}
       >
-        <HoldersLine early={early} width={DESIGN_WIDTH * scale} />
+        <HoldersLine early={early} width={DESIGN_WIDTH * scale} you={texts.disc} />
       </View>
       <Fade delay={1300} style={{ marginTop: 18 }}>
-        <Text style={styles.fromTo}>
-          from {number(early.from)} holders to {number(early.to)}
-        </Text>
+        <Text style={styles.fromTo}>{texts.line}</Text>
       </Fade>
       <View style={{ height: 24 }} />
     </>

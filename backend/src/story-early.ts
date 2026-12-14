@@ -1,9 +1,20 @@
 // Story screen 7, "You were early" (build notes section 12, "Screen 5 is optional"): a token the
 // wallets bought this year whose holders grew three times or more since that buy.
+// What the screen says depends on how early the buy really was (Foxy, 14 Dec, after the metrics
+// check): see EarlyKind.
 
 import type { HolderPoint } from './token-info.ts'
 
+// - early: the holders grew ten times or more and fewer than 5,000 wallets held the token at the
+//   buy. "you got in early on". Only this one makes the Scout type.
+// - wave: grew three times or more, but 5,000 or more wallets held it at the buy, or it grew
+//   under ten times. "you were there as it grew".
+// - had: the wallets sold the token this year before they first bought it, so they had it from
+//   somewhere else (an airdrop, a transfer, last year). "you already had", with no growth number.
+export type EarlyKind = 'early' | 'wave' | 'had'
+
 export interface Early {
+  kind: EarlyKind
   symbol: string
   // Month of the first buy on the phone's calendar.
   month: number
@@ -24,6 +35,15 @@ export interface Early {
 export const MIN_HOLDERS_AT_BUY = 50
 export const MIN_HOLDERS_TODAY = 1000
 export const MIN_GROWTH = 3
+// From this growth on, and under this many holders at the buy, the buy was really early.
+export const EARLY_GROWTH = 10
+export const EARLY_MAX_HOLDERS = 5000
+// Tokens that never get "You were early", by mint address (a ticker can be copied).
+// SKR, the Seeker token (Coingecko coin id "seeker"): nearly every Seeker owner got it in the
+// airdrop of 20 January 2026, about 100,000 wallets, so "early" is never true for it. Its first
+// weekly reading says 228 holders, from the day before the airdrop: a wallet that bought in the
+// first days was told "you found $SKR at 230 holders". With SKR out, its Scout card is gone too.
+export const NEVER_EARLY: ReadonlySet<string> = new Set(['SKRbvo6Gf7GondiT3BbTfuRDPqLWei4j2Qy2NPGZhW3'])
 // The chart point for the buy may be at most this far from it.
 const MAX_GAP_SECONDS = 8 * 24 * 60 * 60
 // "The holder count did not fall after the buy": today it is not far under its highest point.
@@ -37,7 +57,12 @@ export interface EarlyCandidate {
   month: number
   holdersToday: number | null
   chart: HolderPoint[]
+  // True when the wallets sold the token this year before they first bought it.
+  hadBefore?: boolean
 }
+
+// The better kind goes first when several tokens qualify.
+const KIND_ORDER: EarlyKind[] = ['early', 'wave', 'had']
 
 // Two digits that count: 3,142 becomes 3,100 and 41,280 becomes 41,000.
 export function roundHolders(count: number): number {
@@ -47,7 +72,7 @@ export function roundHolders(count: number): number {
 }
 
 export function buildEarly(candidates: EarlyCandidate[], now: number): Early | null {
-  let best: { candidate: EarlyCandidate; atBuy: number; today: number; growth: number; index: number } | null = null
+  let best: { candidate: EarlyCandidate; atBuy: number; today: number; growth: number; index: number; kind: EarlyKind } | null = null
   for (const candidate of candidates) {
     const today = candidate.holdersToday
     if (today === null || today < MIN_HOLDERS_TODAY || candidate.chart.length < 2) continue
@@ -64,7 +89,10 @@ export function buildEarly(candidates: EarlyCandidate[], now: number): Early | n
     if (growth < MIN_GROWTH) continue
     const peak = Math.max(today, ...candidate.chart.slice(index).map((point) => point[1]))
     if (today < peak * MIN_SHARE_OF_PEAK) continue
-    if (!best || growth > best.growth) best = { candidate, atBuy, today, growth, index }
+    const kind: EarlyKind = candidate.hadBefore ? 'had' : growth >= EARLY_GROWTH && atBuy < EARLY_MAX_HOLDERS ? 'early' : 'wave'
+    // The better kind wins, inside one kind the biggest growth.
+    const better = !best || KIND_ORDER.indexOf(kind) < KIND_ORDER.indexOf(best.kind) || (kind === best.kind && growth > best.growth)
+    if (better) best = { candidate, atBuy, today, growth, index, kind }
   }
   if (!best) return null
 
@@ -79,6 +107,7 @@ export function buildEarly(candidates: EarlyCandidate[], now: number): Early | n
   const joined = best.index - start
   const kept = points.filter((_, i) => i % step === 0 || i === points.length - 1 || i === joined)
   return {
+    kind: best.kind,
     symbol: best.candidate.symbol,
     month: best.candidate.month,
     times: Math.floor(best.growth),

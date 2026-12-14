@@ -8,7 +8,7 @@
 
 import type { DnaResult } from './dna.ts'
 import { buildDna, type Dna, type DnaEra, type DnaTrade } from './story-dna.ts'
-import { buildEarly, type Early } from './story-early.ts'
+import { buildEarly, EARLY_GROWTH, NEVER_EARLY, type Early } from './story-early.ts'
 import type { HolderPoint } from './token-info.ts'
 import type { Decision, Leg, TokenKind } from './decisions.ts'
 import type { Mood, MoodDay, Moods } from './market.ts'
@@ -166,7 +166,6 @@ export interface Card {
 
 // The lines of the six type rules. A score is the wallet's value divided by its line.
 const DIAMOND_DAYS = 180
-const SCOUT_GROWTH = 10
 const SURVIVOR_SHARE = 0.5
 const SURVIVOR_MIN_PICKS = 8
 const HOPPER_ERAS = 3
@@ -507,18 +506,22 @@ function age(input: StoryInput): Age | null {
   for (const decision of input.decisions) {
     for (const leg of [...decision.sold, ...decision.bought]) firstTrade.set(leg.token, Math.min(firstTrade.get(leg.token) ?? Infinity, decision.time))
   }
-  const dated: { symbol: string; image: string | null; launch: number; year: number }[] = []
+  const dated: { symbol: string; image: string | null; launch: number; year: number; major: boolean }[] = []
   for (const token of tradedTokens(input, 'any')) {
     const pool = input.launchOf(token)
     const symbol = cleanSymbol(input.symbolOf(token))
     if (pool === null || !symbol) continue
     const launch = Math.min(pool, firstTrade.get(token) ?? pool)
-    dated.push({ symbol, image: input.imageOf?.(token) ?? null, launch, year: new Date(launch * 1000).getUTCFullYear() })
+    dated.push({ symbol, image: input.imageOf?.(token) ?? null, launch, year: new Date(launch * 1000).getUTCFullYear(), major: input.groupOf?.(token) === 'majors' })
   }
   if (dated.length < MIN_AGE_TOKENS) return null
   dated.sort((a, b) => a.launch - b.launch)
-  const oldest = dated[0]
-  const youngest = dated[dated.length - 1]
+  // A big coin from another chain is not named as the oldest or the youngest: its date is the
+  // first price of the wrapped coin (WETH: 2022), not the age of the coin itself. When every
+  // dated token is one of them there is nobody else to name.
+  const named = dated.some((token) => !token.major) ? dated.filter((token) => !token.major) : dated
+  const oldest = named[0]
+  const youngest = named[named.length - 1]
   return {
     year: Math.round(dated.reduce((sum, token) => sum + token.year, 0) / dated.length),
     tokens: dated.length,
@@ -555,13 +558,14 @@ function dna(input: StoryInput): Dna | null {
 }
 
 // The tokens bought this year with the moment of the first buy. Only tokens that have a ticker
-// and still trade: the others never get "You were early".
+// and still trade: the others never get "You were early". Neither does a token on the
+// NEVER_EARLY list (SKR), so its holders are not asked for either.
 export function firstBuys(input: Pick<StoryInput, 'decisions' | 'year' | 'timeZone' | 'kindOf' | 'symbolOf' | 'aliveOf'>): Map<string, number> {
   const buys = new Map<string, number>()
   for (const decision of input.decisions) {
     if (localTime(decision.time, input.timeZone).year !== input.year) continue
     for (const leg of decision.bought) {
-      if (buys.has(leg.token) || input.kindOf(leg.token) !== 'token') continue
+      if (buys.has(leg.token) || input.kindOf(leg.token) !== 'token' || NEVER_EARLY.has(leg.token)) continue
       if (!cleanSymbol(input.symbolOf(leg.token)) || !input.aliveOf(leg.token)) continue
       buys.set(leg.token, decision.time)
     }
@@ -572,10 +576,27 @@ export function firstBuys(input: Pick<StoryInput, 'decisions' | 'year' | 'timeZo
 function early(input: StoryInput): Early | null {
   const holdersOf = input.holdersOf
   if (!holdersOf) return null
-  const candidates = [...firstBuys(input)].map(([token, boughtAt]) => {
-    const holders = holdersOf(token)
-    return { symbol: cleanSymbol(input.symbolOf(token))!, boughtAt, month: localTime(boughtAt, input.timeZone).month, holdersToday: holders.today, chart: holders.chart }
-  })
+  // The first sale of every token: a token sold before it was first bought came from somewhere
+  // else (an airdrop, a transfer, a buy before this year), so the wallets did not find it.
+  const firstSale = new Map<string, number>()
+  for (const decision of input.decisions) {
+    for (const leg of decision.sold) if (!firstSale.has(leg.token)) firstSale.set(leg.token, decision.time)
+  }
+  const candidates = [...firstBuys(input)]
+    // A big coin from another chain (HYPE over Wormhole, WETH, cbBTC): the holders are those of
+    // the wrapped coin on Solana, and nobody was early on the coin itself. No screen for it.
+    .filter(([token]) => input.groupOf?.(token) !== 'majors')
+    .map(([token, boughtAt]) => {
+      const holders = holdersOf(token)
+      return {
+        symbol: cleanSymbol(input.symbolOf(token))!,
+        boughtAt,
+        month: localTime(boughtAt, input.timeZone).month,
+        holdersToday: holders.today,
+        chart: holders.chart,
+        hadBefore: (firstSale.get(token) ?? Infinity) < boughtAt,
+      }
+    })
   return buildEarly(candidates, input.now)
 }
 
@@ -607,7 +628,8 @@ function card(input: StoryInput, parts: { ranked: Ranked[]; spans: Span[]; dna: 
 
   const scores: [TypeName, number][] = [
     ['diamond', real ? daysOf(real) / DIAMOND_DAYS : 0],
-    ['scout', parts.early ? parts.early.times / SCOUT_GROWTH : 0],
+    // Only a buy that was really early (story-early.ts, EarlyKind) makes a Scout.
+    ['scout', parts.early?.kind === 'early' ? parts.early.times / EARLY_GROWTH : 0],
     ['survivor', standing && standing.picks >= SURVIVOR_MIN_PICKS ? standing.alive / standing.picks / SURVIVOR_SHARE : 0],
     ['hopper', eras.length / HOPPER_ERAS],
     ['night', night / trades / NIGHT_SHARE],

@@ -324,3 +324,71 @@ test('Narrative Hopper: three eras in one year', () => {
   assert.equal(card.type, 'hopper')
   assert.deepEqual(card.why.eras, [{ group: 'memes', quarter: 0 }, { group: 'ai', quarter: 1 }, { group: 'depin', quarter: 2 }])
 })
+
+// The first weekly readings of SKR: 228 holders the day before the airdrop, 30,757 a week later.
+const SKR = 'SKRbvo6Gf7GondiT3BbTfuRDPqLWei4j2Qy2NPGZhW3'
+const skrChart: [number, number][] = [[at(0, 19, 0), 228], [at(0, 26, 0), 30_757]]
+// A wallet that bought `token` on 21 January, and seven other tokens so the card has its picks.
+const boughtInJanuary = (token: string) => [
+  decision('buy', at(0, 21, 2, 34), [['usdc', 170]], [[token, 170]]),
+  ...['jup', 'wif', 'bonk', 'rug', 't5', 't6', 't7'].map((other, i) => decision('buy', at(4, 1 + i), [[WSOL, 50]], [[other, 50]])),
+]
+const holdersOnly = (token: string, today: number, chart: [number, number][]) => (asked: string) => (asked === token ? { today, chart } : { today: null, chart: [] })
+
+test('SKR never gets "You were early" or a Scout card: nearly every Seeker owner got it in the airdrop', () => {
+  symbols[SKR] = 'SKR'
+  const result = buildStory({ ...base(boughtInJanuary(SKR)), holdersOf: holdersOnly(SKR, 46_249, skrChart) })
+  assert.equal(result.early, null)
+  assert.notEqual(result.card!.type, 'scout')
+  // It is the mint address that counts: another token with the same ticker and the same chart is early.
+  symbols.copy = 'SKR'
+  const copy = buildStory({ ...base(boughtInJanuary('copy')), holdersOf: holdersOnly('copy', 46_249, skrChart) })
+  assert.deepEqual([copy.early!.kind, copy.early!.symbol, copy.early!.from, copy.early!.times], ['early', 'SKR', 230, 202])
+  assert.equal(copy.card!.type, 'scout')
+})
+
+test('situation A makes a Scout, situations B and C do not', () => {
+  symbols.gem = 'GEM'
+  // A: 500 holders at the buy, 10,000 today.
+  const early = buildStory({ ...base(boughtInJanuary('gem')), holdersOf: holdersOnly('gem', 10_000, [[at(0, 19, 0), 500], [at(0, 26, 0), 4000]]) })
+  assert.equal(early.early!.kind, 'early')
+  assert.equal(early.card!.type, 'scout')
+  assert.deepEqual(early.card!.why, { symbol: 'GEM', from: 500, to: 10_000 })
+  // B: 6,000 holders at the buy, 90,000 today.
+  const wave = buildStory({ ...base(boughtInJanuary('gem')), holdersOf: holdersOnly('gem', 90_000, [[at(0, 19, 0), 6000], [at(0, 26, 0), 40_000]]) })
+  assert.deepEqual([wave.early!.kind, wave.early!.times], ['wave', 15])
+  assert.notEqual(wave.card!.type, 'scout')
+  // C: the wallet sold GEM on 2 January and first bought it on 21 January.
+  const soldFirst = [decision('sell', at(0, 2), [['gem', 300]], [['usdc', 300]]), ...boughtInJanuary('gem')]
+  const had = buildStory({ ...base(soldFirst), holdersOf: holdersOnly('gem', 10_000, [[at(0, 19, 0), 500], [at(0, 26, 0), 4000]]) })
+  assert.equal(had.early!.kind, 'had')
+  assert.notEqual(had.card!.type, 'scout')
+})
+
+test('situation D: a big coin from another chain gets no "You were early"', () => {
+  symbols.hype = 'HYPE'
+  const input = { ...base(boughtInJanuary('hype')), holdersOf: holdersOnly('hype', 87_520, [[at(0, 19, 0), 18_385], [at(0, 26, 0), 18_772]]) }
+  // Without its group it would be on the wave (4 times more holders).
+  assert.equal(buildStory({ ...input, groupOf: () => 'other' }).early!.kind, 'wave')
+  assert.equal(buildStory({ ...input, groupOf: (token) => (token === 'hype' ? 'majors' : 'other') }).early, null)
+})
+
+test('crypto age: a big coin from another chain is not named as the oldest or the youngest', () => {
+  const year = (value: number, month = 5) => Date.UTC(value, month, 1) / 1000
+  symbols.weth = 'WETH'
+  symbols.cbbtc = 'cbBTC'
+  for (const token of Object.keys(launches)) delete launches[token]
+  Object.assign(launches, { weth: year(2022), jup: year(2024), wif: year(2025), cbbtc: year(2026, 0) })
+  const buy = (token: string, day: number) => decision('buy', at(1, day), [[WSOL, 50]], [[token, 50]])
+  const decisions = [buy('weth', 1), buy('jup', 2), buy('wif', 3), buy('cbbtc', 4)]
+  const groupOf = (token: string) => (token === 'weth' || token === 'cbbtc' ? ('majors' as const) : ('other' as const))
+  const age = buildStory({ ...base(decisions), groupOf }).age!
+  // The average still counts all four.
+  assert.deepEqual([age.year, age.tokens], [2024, 4])
+  assert.equal(age.oldest.symbol, 'JUP')
+  assert.equal(age.youngest.symbol, 'WIF')
+  // Without the groups, or when every dated token is a big coin, the dates decide as before.
+  assert.equal(buildStory(base(decisions)).age!.oldest.symbol, 'WETH')
+  assert.equal(buildStory({ ...base(decisions), groupOf: () => 'majors' }).age!.oldest.symbol, 'WETH')
+  for (const token of Object.keys(launches)) delete launches[token]
+})
