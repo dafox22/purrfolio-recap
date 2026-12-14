@@ -31,7 +31,7 @@ On the canvas every part is one board in the flow. The "cover" files are the liv
 | 1 | 1b | First trade | one part (the year tape 1a is cut, Coingecko has no trades before 28 Apr 2022) | F02_First |
 | 2 | 2a, 2b | Your activity | Days on-chain with the busiest day (2c is now inside 2a, Foxy 9 Dec), then Market mood | F02_Heat, parts F02_HeatA, F02_Mood |
 | 3 | 3a, 3b | Quick guess | Question, then Most traded with top four | F02_Guess, parts F02_GuessA, F02_Top |
-| 4 | 7 | Longest hold | one part (Foxy, 9 Dec: right after 3b, "What loyalty!" leads into "the one you did not let go") | F02_Held |
+| 4 | 7 | Longest hold | one part (Foxy, 9 Dec: right after 3b, "What loyalty!" leads into "the one you did not let go"; since 14 Dec that line is "your longest hold", section 29) | F02_Held |
 | 5 | 11 | Crypto age | one part, now with the 2026 glow (big gold top right, small silver bottom left) | F02_Age |
 | 6 | 4a, 4b | 2026 DNA | The big question, then the DNA reveal | F02_DNA, parts F02_DNAa, F02_DNAb |
 | 7 | 5 | You were early | one part | F02_Early |
@@ -335,7 +335,7 @@ Decision (Foxy, 8 Dec, final): every group keeps its own line. He liked the line
 
 No Dog coins group (Foxy, 8 Dec): dog coins count as Memecoins. All 10 cases are drawn in the flow on the canvas (F02_DNAb for Memecoins, V02_DNA_* for the others).
 
-The screen shows the three biggest groups and "Other" (Foxy, 9 Dec: one word everywhere, also in the legend). The gold disc says "TOP GROUP" and the group word (not "top type", the word type belongs to the card). The gold serif line on top is the eras line when the year had clear eras ("memes in spring, AI by autumn"), otherwise "most of your trades went to", and for Mixed "you tried a bit of everything".
+The screen shows the three biggest groups and "Other" (Foxy, 9 Dec: one word everywhere, also in the legend). The gold disc says "TOP GROUP" and the group word (not "top type", the word type belongs to the card). The gold serif line on top is the eras line when the year had clear eras ("memes in spring, AI by autumn"), otherwise "most of your trades went to", and for Mixed "you tried a bit of everything". Since 14 Dec "most" needs half of the trades; from 35 to 49 percent the line is "your biggest group was" (section 29).
 
 ## 12. The look back, skipped screens and the "Not much data" gate (8 Dec)
 
@@ -345,7 +345,7 @@ Screens 1 to 8 are the year 2026. They end with screen 8: the pack "Who you real
 
 ### Screen 5 is optional
 
-"You were early" shows only when a token fits the rule from the data spec (K7): a token the wallet bought itself in 2026 (not SOL, liquid staking tokens or stablecoins), 50 or more holders at the buy (keeps out snipers and bots), 1,000 or more today, holders grew 3 times or more, and the holder count did not fall after the buy (no rugs). How long the token was held does NOT matter (Foxy, 9 Dec: the 30 day rule is gone, the screen is about buying early, holding has its own screen). If several tokens fit, the biggest growth wins. No such token: the screen is skipped.
+"You were early" shows only when a token fits the rule from the data spec (K7): a token the wallet bought itself in 2026 (not SOL, liquid staking tokens or stablecoins), 50 or more holders at the buy (keeps out snipers and bots), 1,000 or more today, holders grew 3 times or more, and the holder count did not fall after the buy (no rugs). How long the token was held does NOT matter (Foxy, 9 Dec: the 30 day rule is gone, the screen is about buying early, holding has its own screen). If several tokens fit, the biggest growth wins. No such token: the screen is skipped. Since 14 Dec the screen has three situations, $SKR and big coins from other chains never get it, and only a really early buy makes a Scout: section 29.
 
 How to get the data without a cap (Foxy, 9 Dec: no limit of 5 tokens, it must be correct for everyone):
 1. Only tokens that still trade are candidates (Foxy, 9 Dec, to save calls): the same check as screen 6 (Still standing), from `/onchain/networks/solana/tokens/multi` (50 tokens per call). A dead token never gets this screen.
@@ -435,13 +435,13 @@ Every wallet gets exactly one type: Loaf catches everyone else (the old Loaf rul
 
 | # | Type | When | Sentence (sample) | Dots | Why you got it |
 |---|---|---|---|---|---|
-| 1 | Diamond Paw | a token that still trades was held 180 days or more | "You held JUP for 214 days and never let go." | 12, one per month, held months gold | 214 days holding JUP; 31/48 picks still trade |
-| 2 | Scout | a token's holders grew 10 times or more after the first buy (from screen 5 data) | "You joined BONK at about 3,100 holders. It has about 41,000 now." | 13, one per 3,100 holders, the first gold | 13× more holders since you joined; 41,000 holders today |
+| 1 | Diamond Paw | a token that still trades was held 180 days or more | "You held JUP for 214 days." (until 14 Dec with "and never let go", section 29) | 12, one per month, held months gold | 214 days holding JUP; 31/48 picks still trade |
+| 2 | Scout | a token's holders grew 10 times or more after the first buy, from under 5,000 holders at the buy (screen 5 data, situation "early" of section 29) | "You joined BONK at about 3,100 holders. It has about 41,000 now." | 13, one per 3,100 holders, the first gold | 13× more holders since you joined; 41,000 holders today |
 | 3 | Survivor Picker | half or more of 8 or more picks still trade (screen 6 data) | "26 of your 40 picks still trade." | one per token, the living ones gold | 26/40 picks still trade; 40 tokens traded |
 | 4 | Narrative Hopper | the year had 3 or more eras (DNA data) | "Memes in spring, AI in summer, DePIN in autumn." | 12 months in the three DNA colours | 3 eras in one year; the month the second era began |
 | 5 | Night Shift Cat | half or more of the trades between 22:00 and 04:00 phone time | "Most of your trades happened late at night." | 24, one per hour, night hours gold (no hour number on the screen) | 6/10 trades late at night; nights traded |
 | 6 | Zoomies | half or more of the holds lasted under 2 days | "Half of your holds lasted less than 2 days." | 10, one per tenth of the holds | 6/10 holds under 2 days; trades this year |
-| 7 | Loaf | none of the above | "A calm year. Loaves know how to wait." | 12 months, months with a trade gold | trades this year; months with a trade |
+| 7 | Loaf | none of the above | "A calm year. Loaves know how to wait." under 75 active days; from 75 "no single habit ruled your year", over 200 "always around, never one habit" (section 29) | 12 months, months with a trade gold | trades this year; months with a trade |
 
 Night Shift Cat needs the block times converted from UTC to the phone's time zone. Token names follow the share card rule (name only for tokens with 1,000 or more holders).
 
@@ -670,3 +670,49 @@ Not as hoped, or not checked:
 - The elevator music is royalty free: its author's upload says anyone may use it and asks only for credit (Foxy showed it, 14 Dec). The record's pill credits "Nassau of Lyrailie". The Solana song: Maurice said yes (Foxy, 14 Dec).
 
 **The icon in the wallet's sheet (14 Dec).** With `icon: 'favicon.ico'` the "Application" row showed a generic globe. With `icon: 'icon.png'` (the 192 px PNG at `https://recap.purrfolioapp.com/icon.png`) it shows Recap's "2026" icon next to `recap.purrfolio...`: checked on the Seeker after Foxy signed out and tapped sign in again. Likely the wallet does not read `.ico`. The final build 4 carries `icon.png`; same key, version code 4, the same two sound files and the same permissions as the music build.
+
+## 29. Fixes after the metrics check (Foxy, 14 Dec)
+
+The check is `docs/audits/metrics-check-2026-12.md` (findings N1 to N24). Foxy picked five fixes and approved every English line below. Story version 16.
+
+### "You were early" and Scout (N1, N6)
+
+The first number is still the weekly reading closest to the buy, and the note under the data source stays "Based on the closest weekly snapshot". What changed is what the screen dares to say (`EarlyKind` in `backend/src/story-early.ts`, the words in `mobile/features/recap/story-texts.ts`):
+
+| Situation | When | Gold line | Warm line | Line under the chart | Scout |
+|---|---|---|---|---|---|
+| early | holders grew 10 times or more, and under 5,000 wallets held the token at the buy | "you got in early on" | "You saw it before the crowd did." | "from {N} holders to {M}" | yes |
+| wave | grew 3 times or more, but 5,000 or more held it at the buy, or it grew under 10 times | "you were there as it grew" | "Not first, but not late either." | "from about {N} holders to {M}" | no |
+| had | the wallets sold the token this year before they first bought it (an airdrop, a transfer, a bag from last year) | "you already had" | "It found you before you bought it." | "{M} holders today" | no |
+
+- "had" has no growth disc and no "You" dot on the chart: nobody knows when the token came.
+- When several tokens fit, the better situation wins (early, then wave, then had), inside one situation the biggest growth.
+- **$SKR never gets the screen**, by its mint address `SKRbvo6Gf7GondiT3BbTfuRDPqLWei4j2Qy2NPGZhW3` (`NEVER_EARLY`; a ticker can be copied). Nearly every Seeker owner got it in the airdrop of 20 January 2026, so "early" is never true for it. Its first weekly reading (228 holders) is from the day before the airdrop, the next one says 30,757: a wallet that bought in the first days was told "you found $SKR at 230 holders" and got a Scout card. With $SKR out its Scout card is gone too, and its holders chart is no longer asked for.
+- **A big coin from another chain (DNA group majors: $HYPE over Wormhole, WETH, cbBTC) gets no screen.** The holders are those of the wrapped coin on Solana. The same tokens are not named as the oldest or the youngest token in Crypto age (they still count for the average year); when every dated token is one of them they are named after all.
+- The Scout card line is unchanged: "you found $X at {N} holders, now it has {M}".
+
+### A leg under a dollar is not a traded token (N7)
+
+A route can leave a few cents of a third token. A leg worth more than 0 and less than 1 dollar no longer counts as a traded token when the whole decision is 5 dollars or more (`tradedLegs` in `backend/src/story.ts`). It holds for the ranking of the most traded tokens, the traded tokens (Crypto age, Still standing, the card's "tokens traded"), the DNA and the first buys of "You were early". A leg without a price (0 dollars) stays: nobody knows what it was worth. The real case: 0.44 dollars of $RAY next to a 9 dollar sale made $RAY a pick and "Oldest 2021".
+
+### Loaf and the DNA line (N4, N9)
+
+- Loaf is the type of everyone no rule fits, so its line follows the active days: under 75 "a calm year, loaves know how to wait", 75 to 200 "no single habit ruled your year", over 200 "always around, never one habit". A card without the number of days says the middle line.
+- The gold line of the DNA, when the year has no eras line: the biggest group has half of the trades or more "most of your trades went to", 35 to 49 percent "your biggest group was". Mixed stays "you tried a bit of everything", and an eras line still goes first.
+
+### Longest hold: the wording only (N2, N5)
+
+The recap sees the trades of the year of 5 dollars or more. A sale in pieces under 5 dollars, a transfer out or a bag from last year is not seen, so `held` only means that no sale of all of it was seen. The screen no longer says more than that:
+
+- gold line "the one you did not let go" is now "your longest hold" (a hold of 30 days or more with no sale seen; otherwise "the longest you held on was" as before)
+- the end of the gold reads "Still" / "holding?" instead of "Still held" / "today"
+- Diamond Paw: "you held $X for 316 days", without "and never let go"
+- the chart's accessibility label ends "to today: no full sale was seen" instead of "to today: you still hold it"
+
+Not done (Foxy: not now): keeping the trades under 5 dollars as dust and counting the balance from them. `card.why.held` is still sent, the app no longer reads it.
+
+### Trades of 5 dollars or more, and the day of the reading (N3, N10)
+
+- Step 2 (the days and the mood) has the note "Trades of $5 or more" under the data source.
+- "Not much data": "A recap needs at least 10 trades of $5 or more, on 5 different days in 2026. This recap counts your trades until Dec 14." Then, as before: "Did you use another wallet this year?" and "Add it and we count them together."
+- The day comes from the server: a job with the status `not_enough_data` carries `readAt` (ms), the earliest moment its wallets were read. The time is kept with the wallet's year in the cache and in the job's `summary` (both are stored as JSON, so the database is unchanged and no wallet is read again). A wallet or a job stored before has none: the time the job was made stands in. The app shows it as a day on the phone's calendar; a server that does not send it leaves the sentence out.

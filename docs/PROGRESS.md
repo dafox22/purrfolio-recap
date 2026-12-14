@@ -394,6 +394,20 @@ Share:
 - Story version stays 15. Tests: 129 pass.
 - **Open for Foxy:** H1 (a hold sold in pieces under $5 reads as still held; proposal in section 8 of the audit, it needs the kept wallets read again), M1 (keep the bot verdict, waits for a sentence on the privacy page), M2 and M3 (product questions). `daily_cleanup` no longer removes a job that has a story while it is not ready (a partial story being made again), so a dead worker does not cost the owner a new recap. Tested in PGlite on the whole schema.
 
+## Metrics check and fixes (14 Dec)
+
+- **Check** of every number and sentence of the story against real wallets: `docs/audits/metrics-check-2026-12.md` (not in git). 24 findings, 2 high. 965 live Coingecko calls on 8 wallets; Foxy's limit was 400 and was raised to 1,000 during the check. **No more live Coingecko calls without Foxy's yes.**
+- **Fixed** (Foxy's pick and wording, five local commits, details in build notes section 29):
+  - N1, N6: "You were early" has three situations (early, wave, had). Only "early" makes a Scout. $SKR is out by its mint address, big coins from other chains get no screen and are not named as oldest or youngest in Crypto age.
+  - N7: a leg under a dollar inside a decision of 5 dollars or more is not a traded token.
+  - N4, N9: the Loaf line follows the active days; the DNA says "most" only from half of the trades.
+  - N2, N5 (wording only): the longest hold and Diamond Paw no longer say the token is still held.
+  - N3, N10: the note "Trades of $5 or more" under step 2; the gate says what counts and until which day the wallets were read (`readAt` from the server).
+- Story version 16: every stored recap is built once more when it is opened (the wallets come from the cache, only the story's calls are paid), and it counts as a new recap for the owner's 5 a day. A stored "Not much data" is not made again: it shows the day its job was made.
+- Tests: backend 224, app 101, `tsc` clean in both. No test on the Seeker yet: the new lines were not looked at on the phone.
+- **Not pushed, not deployed, no APK.** The app texts need a new build to reach the phone; the server part (situations, $SKR, small legs, `readAt`) works with the old app, which reads every "You were early" as before.
+- **Still open from the check:** the full fix of N2 (keep trades under 5 dollars as dust and count the balance), N8 and the low findings, and the questions in section 5 of the report.
+
 ## Waiting on Foxy
 
 1. Nothing for hosting. One real recap ran from the Seeker through Vercel and Supabase: ready in 2.3 s, 18 Coingecko calls, the usage table counted it.
