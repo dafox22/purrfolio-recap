@@ -8,6 +8,7 @@ import type { Auth } from './auth.ts'
 import { isSolanaAddress } from './base58.ts'
 import type { Market } from './market.ts'
 import { canonicalTimeZone, nextPollMs, OWNER_MAX_ADDED_WALLETS, OWNER_MAX_ADDED_WALLETS_NO_SEEKER, RECAP_YEAR, RecapRefused, type Job, type RecapJobs } from './recap-jobs.ts'
+import { isPushToken } from './push.ts'
 import type { Seals } from './seal.ts'
 
 export const MAX_WALLETS = 10
@@ -79,6 +80,9 @@ export function createApp(options: AppOptions) {
   app.use('*', bodyLimit({ maxSize: MAX_BODY_BYTES, onError: (c) => c.json({ error: 'request too large' }, 413) }))
   const session = (c: Context) => auth.readSession(c.req.header('authorization')?.replace(/^Bearer /, ''))
   const json = async (c: Context) => (await c.req.json().catch(() => null)) as Record<string, unknown> | null
+  // `push: true` on a job that is not done, when the server can say "Your Recap is ready" (apps
+  // from build 9 then offer "Notify me"; older apps never read it).
+  const pushFlag = (job: Job) => (jobs?.pushOn && (job.status === 'waiting' || job.status === 'queued' || job.status === 'running') ? { push: true } : {})
   // What a signed in wallet may start: with a Seeker Genesis Token ten added wallets and the
   // full calls of the day, without one added wallet and a share of the calls (recap-jobs.ts,
   // NO_SEEKER_SHARE). A session that does not say is asked now; a node that fails counts as no
@@ -134,8 +138,8 @@ export function createApp(options: AppOptions) {
       const job = await jobs.start(signedIn, check.wallets, timeZone, await recapLimits(c, signedIn))
       // The day's calls are used up: the recap waits for 00:00 UTC. Apps up to v3 know only the
       // refusal and show their "come back tomorrow" line for "busy"; apps from v4 read the job.
-      if (job.status === 'waiting') return c.json({ error: 'no new recap right now', reason: 'busy', ...publicJob(job, null, await jobs.waiting(job)) }, 429)
-      return c.json(publicJob(job, await jobs.ahead(job)))
+      if (job.status === 'waiting') return c.json({ error: 'no new recap right now', reason: 'busy', ...publicJob(job, null, await jobs.waiting(job)), ...pushFlag(job) }, 429)
+      return c.json({ ...publicJob(job, await jobs.ahead(job)), ...pushFlag(job) })
     } catch (error) {
       if (!(error instanceof RecapRefused)) throw error
       // A stop for Coingecko credits (recap-jobs.ts). The phone has a line for each reason.
@@ -148,8 +152,22 @@ export function createApp(options: AppOptions) {
     if (!signedIn) return c.json({ error: 'not signed in' }, 401)
     const job = await jobs?.get(c.req.param('id'))
     if (!jobs || !job || job.owner !== signedIn) return c.json({ error: 'not found' }, 404)
-    if (job.status === 'waiting') return c.json(publicJob(job, null, await jobs.waiting(job)))
-    return c.json(publicJob(job, await jobs.ahead(job)))
+    if (job.status === 'waiting') return c.json({ ...publicJob(job, null, await jobs.waiting(job)), ...pushFlag(job) })
+    return c.json({ ...publicJob(job, await jobs.ahead(job)), ...pushFlag(job) })
+  })
+
+  // "Tell me when it is ready" (build 9): the phone's push token for its own job that is not done
+  // yet. Signed in only, only the owner's job, one token per job (a new one takes the old one's
+  // place), kept at most 24 hours (push.ts). The token is never logged or answered back.
+  app.post('/recap/:id/push', async (c) => {
+    const signedIn = session(c)
+    if (!signedIn) return c.json({ error: 'not signed in' }, 401)
+    const job = await jobs?.get(c.req.param('id'))
+    if (!jobs || !job || job.owner !== signedIn) return c.json({ error: 'not found' }, 404)
+    if (!jobs.pushOn) return c.json({ error: 'push is off' }, 404)
+    const token = (await json(c))?.token
+    if (!isPushToken(token)) return c.json({ error: 'invalid token' }, 400)
+    return c.json({ push: await jobs.registerPush(job, token) })
   })
 
   // The $SOL line of the year for the intro. The same for everyone.

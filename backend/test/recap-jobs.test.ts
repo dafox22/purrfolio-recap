@@ -6,6 +6,7 @@ import { MemoryJobStore } from '../src/job-store.ts'
 import { Market } from '../src/market.ts'
 import { canonicalTimeZone, DAY_MAX_CALLS, EXAMPLE_WALLET, JOB_MAX_CALLS, MAX_PARTIAL_TRIES, MONTH_MAX_CALLS, nextPollMs, NO_SEEKER_SHARE, OWNER_MAX_DAY_CALLS, RecapJobs, RecapRefused } from '../src/recap-jobs.ts'
 import { createApp, MAX_DRAIN_HOPS, publicJob } from '../src/routes.ts'
+import { PUSH_DONE, PUSH_READY, type PushMessage, type PushSender } from '../src/push.ts'
 import { MemoryStore } from '../src/store.ts'
 import { TokenInfos } from '../src/token-info.ts'
 import { STORY_VERSION } from '../src/story.ts'
@@ -150,7 +151,7 @@ function row(trade: FakeTrade, index: number) {
 
 const jan = (day: number, hour = 12) => Date.UTC(2026, 0, day, hour) / 1000
 
-function setup(fake: ReturnType<typeof fakeCoingecko>, options: { workBudgetMs?: number; clock?: () => number; mood?: boolean; infos?: boolean; keepBotVerdicts?: boolean } = {}) {
+function setup(fake: ReturnType<typeof fakeCoingecko>, options: { workBudgetMs?: number; clock?: () => number; mood?: boolean; infos?: boolean; keepBotVerdicts?: boolean; push?: PushSender } = {}) {
   const clock = options.clock ?? (() => NOW)
   const lines: string[] = []
   const cache = new MemoryStore(clock)
@@ -158,7 +159,7 @@ function setup(fake: ReturnType<typeof fakeCoingecko>, options: { workBudgetMs?:
   const tokens = new Tokens({ coingecko: fake.coingecko, store: cache })
   const market = options.mood ? new Market({ coingecko: fake.coingecko, store: cache, now: clock }) : undefined
   const infos = options.infos ? new TokenInfos({ coingecko: fake.coingecko, store: cache, year: 2026, now: clock }) : undefined
-  const jobs = new RecapJobs({ coingecko: fake.coingecko, tokens, market, infos, cache, store, now: clock, log: (line) => lines.push(line), workBudgetMs: options.workBudgetMs, keepBotVerdicts: options.keepBotVerdicts })
+  const jobs = new RecapJobs({ coingecko: fake.coingecko, tokens, market, infos, cache, store, now: clock, log: (line) => lines.push(line), workBudgetMs: options.workBudgetMs, keepBotVerdicts: options.keepBotVerdicts, push: options.push })
   return { jobs, store, lines, cache }
 }
 
@@ -1336,4 +1337,132 @@ test('a record from before the read time was kept: the wallets were read when th
   assert.equal(publicJob(old).readAt, old.createdAt)
   // Only the gate carries it.
   assert.equal('readAt' in publicJob({ ...old, status: 'ready' }), false)
+})
+
+// "Your Recap is ready" (build 9, push.ts). A fake FCM: no network.
+const PHONE = 'fcmTokenOfThePhone_abc123:APA91bH-xyz_0123456789abcdefghijklmnop'
+
+function fakePush(answer: () => Promise<'sent' | 'gone' | 'failed'> = async () => 'sent') {
+  const sent: { token: string; message: PushMessage; jobId: string }[] = []
+  const push: PushSender = {
+    async send(token, message, jobId) {
+      sent.push({ token, message, jobId })
+      return answer()
+    },
+  }
+  return { push, sent }
+}
+
+const readyTrades = () => Array.from({ length: 12 }, (_, i) => ({ wallet: WALLET, time: jan(1 + (i % 6)), tx: `tx${i}` }))
+
+test('push: the phone that waited is told once, with the words only, and no Coingecko call is added', async () => {
+  const plain = setup(fakeCoingecko(readyTrades()))
+  const before = await plain.jobs.start(WALLET, [WALLET], 'UTC')
+  await plain.jobs.idle()
+  const without = (await plain.jobs.get(before.id))!
+
+  const fake = fakeCoingecko(readyTrades())
+  const { push, sent } = fakePush()
+  const { jobs, cache, lines } = setup(fake, { push })
+  const started = await jobs.start(WALLET, [WALLET], 'UTC')
+  assert.equal(await jobs.registerPush(started, PHONE), 'kept')
+  await jobs.idle()
+  const job = (await jobs.get(started.id))!
+  assert.equal(job.status, 'ready')
+  assert.deepEqual(sent, [{ token: PHONE, message: PUSH_READY, jobId: started.id }])
+  // The token is gone with the notification, and never in a log line.
+  assert.equal((await cache.getMany([`push:${started.id}`])).size, 0)
+  assert.ok(lines.includes('push sent'))
+  assert.ok(lines.every((line) => !line.includes(PHONE) && !line.includes(WALLET)))
+  // The same calls as a recap without push.
+  assert.equal(job.calls, without.calls)
+
+  // Opening it again tells nobody twice.
+  await jobs.start(WALLET, [WALLET], 'UTC')
+  await jobs.idle()
+  assert.equal(sent.length, 1)
+})
+
+test('push: a recap without enough data says Mittens is done, a failed one says nothing', async () => {
+  const few = fakePush()
+  const small = setup(fakeCoingecko([{ wallet: WALLET, time: jan(1), tx: 'tx0' }]), { push: few.push })
+  const job = await small.jobs.start(WALLET, [WALLET], 'UTC')
+  await small.jobs.registerPush(job, PHONE)
+  await small.jobs.idle()
+  assert.equal((await small.jobs.get(job.id))!.status, 'not_enough_data')
+  assert.deepEqual(few.sent.map((item) => item.message), [PUSH_DONE])
+
+  const none = fakePush()
+  const broken = setup(fakeCoingecko(readyTrades(), { failFirst: 1_000 }), { push: none.push })
+  const failing = await broken.jobs.start(WALLET, [WALLET], 'UTC')
+  await broken.jobs.registerPush(failing, PHONE)
+  await broken.jobs.idle()
+  assert.equal((await broken.jobs.get(failing.id))!.status, 'failed')
+  assert.equal(none.sent.length, 0)
+  assert.equal((await broken.cache.getMany([`push:${failing.id}`])).size, 0)
+})
+
+test('push: FCM that fails or throws never changes the recap', async () => {
+  for (const answer of [async () => 'failed' as const, async () => 'gone' as const, () => Promise.reject(new Error('down'))]) {
+    const { push } = fakePush(answer)
+    const { jobs, lines } = setup(fakeCoingecko(readyTrades()), { push })
+    const job = await jobs.start(WALLET, [WALLET], 'UTC')
+    await jobs.registerPush(job, PHONE)
+    await jobs.idle()
+    assert.equal((await jobs.get(job.id))!.status, 'ready')
+    assert.ok(lines.some((line) => /^push (failed|gone)$/.test(line)))
+  }
+})
+
+test('push: a job that is done keeps no token, and without FCM push is off', async () => {
+  const { push, sent } = fakePush()
+  const { jobs, cache } = setup(fakeCoingecko(readyTrades()), { push })
+  const job = await jobs.start(WALLET, [WALLET], 'UTC')
+  await jobs.idle()
+  const done = (await jobs.get(job.id))!
+  assert.equal(await jobs.registerPush(done, PHONE), 'done')
+  assert.equal((await cache.getMany([`push:${job.id}`])).size, 0)
+  assert.equal(sent.length, 0)
+
+  const off = setup(fakeCoingecko(readyTrades()))
+  const other = await off.jobs.start(WALLET, [WALLET], 'UTC')
+  assert.equal(off.jobs.pushOn, false)
+  assert.equal(await off.jobs.registerPush(other, PHONE), 'off')
+  assert.equal((await off.cache.getMany([`push:${other.id}`])).size, 0)
+})
+
+test('push route: signed in only, own job only, a token only; old apps see no change', async () => {
+  const { push } = fakePush()
+  const { jobs } = setup(fakeCoingecko(readyTrades()), { push })
+  let signedIn: string | null = WALLET
+  const app = createApp({ auth: { readSession: () => signedIn } as unknown as Auth, jobs })
+  const post = (id: string, body: unknown) => app.request(`/recap/${id}/push`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: typeof body === 'string' ? body : JSON.stringify(body) })
+  const asked = await app.request('/recap', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ wallets: [WALLET], timeZone: 'UTC' }) })
+  const first = (await asked.json()) as { jobId: string; push?: boolean; status: string }
+  assert.equal(first.push, true, 'a job that is not done says the server can tell the phone')
+
+  assert.equal((await post(first.jobId, { token: 'bad token!' })).status, 400)
+  assert.equal((await post(first.jobId, 'not json')).status, 400)
+  assert.equal((await post(first.jobId, { token: PHONE.repeat(20) })).status, 400)
+  assert.equal((await post('no-such-job', { token: PHONE })).status, 404)
+  const kept = await post(first.jobId, { token: PHONE })
+  assert.equal(kept.status, 200)
+  assert.deepEqual(await kept.json(), { push: 'kept' })
+  signedIn = OTHER
+  assert.equal((await post(first.jobId, { token: PHONE })).status, 404, 'not the owner')
+  signedIn = null
+  assert.equal((await post(first.jobId, { token: PHONE })).status, 401)
+  signedIn = WALLET
+  await jobs.idle()
+  const ready = (await (await app.request(`/recap/${first.jobId}`)).json()) as { status: string; push?: boolean }
+  assert.equal(ready.status, 'ready')
+  assert.equal(ready.push, undefined, 'a job that is done has no push flag')
+
+  // Without FCM: no flag on any job, and the route says push is off.
+  const off = setup(fakeCoingecko(readyTrades()))
+  const plain = createApp({ auth: { readSession: () => WALLET } as unknown as Auth, jobs: off.jobs })
+  const answer = (await (await plain.request('/recap', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ wallets: [WALLET], timeZone: 'UTC' }) })).json()) as { jobId: string; push?: boolean }
+  assert.equal(answer.push, undefined)
+  assert.equal((await plain.request(`/recap/${answer.jobId}/push`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ token: PHONE }) })).status, 404)
+  await off.jobs.idle()
 })

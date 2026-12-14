@@ -9,7 +9,8 @@ import { createHmac, randomBytes } from 'node:crypto'
 import { CallCapError, type CallCounter, type Coingecko } from './coingecko.ts'
 import { OwnerBudget } from './owner-budget.ts'
 import { toDecisions, type Decision } from './decisions.ts'
-import { utcDay, type Job, type JobStore, type Refusal } from './job-store.ts'
+import { utcDay, type Job, type JobStatus, type JobStore, type Refusal } from './job-store.ts'
+import { isPushToken, PUSH_DONE, PUSH_KEEP_MS, PUSH_READY, type PushSender } from './push.ts'
 import type { Market, Moods } from './market.ts'
 import { classifyToken, type DnaResult } from './dna.ts'
 import { buildStory, firstBuys, STORY_VERSION, type Story } from './story.ts'
@@ -37,6 +38,10 @@ const walletKey = (wallet: string) => `wallet:${RECAP_YEAR}:${wallet}`
 // Off unless keepBotVerdicts is set: it keeps a new fact about a wallet, which the privacy page
 // has to name first (Foxy, 13 Dec: on only once the new privacy page is out).
 const botKey = (wallet: string) => `bot:${RECAP_YEAR}:${wallet}`
+// A job that has not ended: a phone may still wait for it.
+const UNFINISHED = new Set<JobStatus>(['waiting', 'queued', 'running'])
+// The push token that waits for a job (push.ts). Only the token: the job says whose it is.
+const pushKey = (jobId: string) => `push:${jobId}`
 
 // A wallet's year as it is kept: the rows read and the decisions made of them.
 interface WalletYear {
@@ -147,6 +152,8 @@ export interface RecapJobsOptions {
   // The Telegram alerts (alerts.ts). Told when the waiting line starts, and asked to look at the
   // counts as recaps start and end; they decide themselves how often they really look.
   alerts?: { check(): Promise<void>; queueStarted(): Promise<void> }
+  // "Your Recap is ready" (push.ts). Without it, or without the cache, push is off.
+  push?: PushSender
 }
 
 export class RecapJobs {
@@ -160,6 +167,7 @@ export class RecapJobs {
   private log: (line: string) => void
   private keepBotVerdicts: boolean
   private alerts: RecapJobsOptions['alerts']
+  private push: PushSender | undefined
   // The place in line of jobs asked for in the last AHEAD_KEEP_MS (see ahead()).
   private aheadKept = new Map<string, { at: number; value: number }>()
   // The go of drain() that is running in this process, if any.
@@ -183,6 +191,45 @@ export class RecapJobs {
     this.markSecret = options.markSecret ?? 'local'
     this.keepBotVerdicts = options.keepBotVerdicts ?? false
     this.alerts = options.alerts
+    this.push = options.cache ? options.push : undefined
+  }
+
+  // Whether the server can send "Your Recap is ready".
+  get pushOn(): boolean {
+    return this.push !== undefined
+  }
+
+  // Keeps a phone's push token for a job that is not done yet, so finish() can tell the phone
+  // (build 9). One token per job: a new one takes the place of the old. A job that is done
+  // already keeps nothing: the phone sees it at its next poll. 'off' without push.
+  async registerPush(job: Job, token: string): Promise<'kept' | 'done' | 'off'> {
+    if (!this.push || !this.cache) return 'off'
+    if (!UNFINISHED.has(job.status)) return 'done'
+    await this.cache.setMany([[pushKey(job.id), { token }]], PUSH_KEEP_MS)
+    // The job may have ended while the token was kept: then nobody would take it. It goes now.
+    const now = await this.store.get(job.id)
+    if (!now || !UNFINISHED.has(now.status)) {
+      await this.cache.take(pushKey(job.id)).catch(() => null)
+      return 'done'
+    }
+    return 'kept'
+  }
+
+  // Tells the phone that waited for this job, once: the token is taken out of the cache in one
+  // step, so two finishes never send two. Nothing here can stop or fail the recap: it is done
+  // and stored before this runs, and every error ends in one log line with no token in it.
+  private async notify(jobId: string, status: JobStatus | undefined) {
+    if (!this.push || !this.cache) return
+    try {
+      const kept = await this.cache.take<{ token?: unknown }>(pushKey(jobId))
+      if (!kept || !isPushToken(kept.token)) return
+      // A failed recap has nothing to show: the phone says so when it is opened.
+      if (status !== 'ready' && status !== 'not_enough_data' && status !== 'bot') return
+      const result = await this.push.send(kept.token, status === 'ready' ? PUSH_READY : PUSH_DONE, jobId)
+      this.log(`push ${result}`)
+    } catch {
+      this.log('push failed')
+    }
   }
 
   // An alert runs beside the recap: whatever it does, the recap goes on.
@@ -668,6 +715,7 @@ export class RecapJobs {
     const partial = patch.story?.partial ? ' partial' : ''
     this.log(`recap ${patch.status}${partial}${again ? ' again' : ''}: wallets=${job.wallets.length} calls=${job.calls + calls} rows=${patch.rows ?? job.rows} decisions=${decisions} ms=${ms}`)
     this.alert((alerts) => alerts.check())
+    await this.notify(job.id, patch.status)
   }
 }
 

@@ -15,6 +15,7 @@ import { Coingecko } from './coingecko.ts'
 import { MemoryJobStore } from './job-store.ts'
 import { Market } from './market.ts'
 import { DAY_MAX_CALLS, MONTH_MAX_CALLS, OWNER_MAX_DAY_CALLS, RECAP_YEAR, RecapJobs } from './recap-jobs.ts'
+import { FcmSender, type PushSender } from './push.ts'
 import { createApp } from './routes.ts'
 import { MemoryPromiseStore, Seals } from './seal.ts'
 import { checkGenesisToken, SEEKER_CHECK_MS } from './seeker.ts'
@@ -50,6 +51,17 @@ const alerts = new Alerts({
   dayMaxCalls: DAY_MAX_CALLS,
   monthMaxCalls: MONTH_MAX_CALLS,
 })
+// "Your Recap is ready" (build 9): the Firebase service account JSON, set by Foxy in Vercel only.
+// Without it, or with one that cannot be read, push is off and everything else works as before.
+// Nothing of it is ever logged.
+let push: PushSender | undefined
+if (process.env.FCM_SERVICE_ACCOUNT) {
+  try {
+    push = new FcmSender({ serviceAccount: process.env.FCM_SERVICE_ACCOUNT })
+  } catch (error) {
+    console.warn(`FCM_SERVICE_ACCOUNT: ${error instanceof Error ? error.message : 'cannot be read'}. Push is off.`)
+  }
+}
 const coingecko = apiKey ? new Coingecko({ apiKey, reserve: supabase?.reserve, onRateLimited: () => alerts.rateLimited() }) : undefined
 // The $SOL line belongs to no recap: its calls are added to the day's count here (audit L2).
 const market = coingecko ? new Market({ coingecko, store, usage: (calls) => jobStore.addUsage({ recaps: 0, botHits: 0, calls, ms: 0 }) }) : undefined
@@ -67,6 +79,7 @@ const jobs = coingecko
       // Off until the privacy page names it (Foxy, 13 Dec).
       keepBotVerdicts: process.env.KEEP_BOT_VERDICTS === '1',
       alerts: alerts.on ? alerts : undefined,
+      push,
     })
   : undefined
 
