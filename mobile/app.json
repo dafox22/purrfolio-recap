@@ -31,8 +31,7 @@
         "android.permission.FOREGROUND_SERVICE",
         "android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK",
         "android.permission.VIBRATE",
-        "android.permission.WAKE_LOCK",
-        "android.permission.MODIFY_AUDIO_SETTINGS"
+        "android.permission.WAKE_LOCK"
       ],
       "predictiveBackGestureEnabled": false,
       "package": "app.purrfolio.recap",

@@ -654,9 +654,14 @@ What changed:
 Checked on 14 Dec:
 - The subdomain: `assetlinks.json` answers 200 as `application/json` with no redirect; the fingerprint is the one `apksigner` prints for builds 3 and 4; Google's Digital Asset Links API returns the same statement; `purrfolioapp.com`'s file is unchanged; icons, pages and the redirects answer.
 - Live server after the push: `/health` 200; `/auth/challenge` with `{"host":"recap.purrfolioapp.com"}` returns the new host, without a body the old one. Backend tests 213 and `tsc` pass; app tests 86 and `tsc` pass.
-- The APK (`purrfolio-recap.apk`): `apksigner verify` passes, one signer `43c3934f...ac3eb2aa`, package `app.purrfolio.recap`, version code 4, `allowBackup=false`, no sound files, permissions the same as build 3 (`INTERNET`, `ACCESS_NETWORK_STATE`, `DETECT_SCREEN_CAPTURE`).
+- The APK of these checks (`purrfolio-recap.apk`, before the music came back): `apksigner verify` passes, one signer `43c3934f...ac3eb2aa`, package `app.purrfolio.recap`, version code 4, `allowBackup=false`, no sound files, permissions the same as build 3 (`INTERNET`, `ACCESS_NETWORK_STATE`, `DETECT_SCREEN_CAPTURE`).
 - On the Seeker, with the signed APK (the development build had another key and was uninstalled with Foxy's yes): the wallet's "Application" row reads `recap.purrfolioapp.com` (full text read from the screen's accessibility tree; the sheet cuts it to "recap.purrfolio..."), on the wallet list and on the sign in screen. No warning about an unverified app. Foxy signed, the app was signed in and a recap opened.
 
 Not as hoped, or not checked:
 - The row shows a generic globe, not Recap's icon, although `favicon.ico` and `icon.png` on the subdomain answer 200. Not known whether the Seeker wallet ever shows a dApp's icon there: no screenshot of that row from builds 1 to 3 to compare.
 - Whether the store's reviewer passes it: only the next review tells.
+
+**Music back in build 4 (Foxy, 14 Dec, after the checks above).** Foxy: the approval for the songs came, both go into build 4. `mobile/features/music/tracks.ts` has the two files again (`loading-elevator.mp3` on the loading screen, `story-solana.mp3` from the intro on) and `MODIFY_AUDIO_SETTINGS` is out of `blockedPermissions` in `mobile/app.json` (`expo-audio` needs it, see section 18). This ends the open question of section 19 about the files in the repo. The final build 4 was rebuilt and signed with the same key; its checks are below.
+
+- The final APK (about 56 MB): `apksigner verify` passes, one signer `43c3934f...ac3eb2aa`, package `app.purrfolio.recap`, version code 4, `allowBackup=false`. Two sound files, the same bytes as the two files in `mobile/assets/music` (SHA-256 compared). Permissions: those of build 3 plus `MODIFY_AUDIO_SETTINGS`, nothing else.
+- On the Seeker (installed over the first build 4, same key, so the sign in stayed): Foxy heard both songs, and the phone's audio service showed a media player of the app's process playing.
