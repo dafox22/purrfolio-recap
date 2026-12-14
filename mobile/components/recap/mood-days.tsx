@@ -10,8 +10,9 @@ import { DESIGN_WIDTH } from '@/constants/theme'
 
 const CONTENT_WIDTH = DESIGN_WIDTH - 48
 
-// The screen counts active days (buys and sells), so the fear line says "show up", not "buy".
-const WARM = ['You show up when others hide. Brave.', 'You show up when others hide. Brave.', 'No drama needed.', 'You like a good party.', 'You like a good party.']
+// The screen counts active days (buys and sells), so the fear line says "show up", not "buy". It
+// says nothing about courage: the screen does not compare the wallet with the market (14 Dec).
+const WARM = ['Fear did not keep you away.', 'Fear did not keep you away.', 'No drama needed.', 'You like a good party.', 'You like a good party.']
 
 export function MoodDays({ counts }: { counts: number[] }) {
   const scale = useScale()

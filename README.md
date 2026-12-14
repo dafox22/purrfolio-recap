@@ -6,6 +6,14 @@ Purrfolio Recap is a new app, built from scratch during the hackathon window (fr
 
 **Status: work in progress.** What works today and what is next is in [docs/PROGRESS.md](docs/PROGRESS.md).
 
+## Try it in 60 seconds
+
+1. Install the APK and sign in with any wallet: the Seeker's own wallet, or the Fake Wallet on an emulator.
+2. A wallet with no trades in 2026 gets "Not much data". Tap **Try a real example wallet**.
+3. The app adds `AdcvkciZKEn3KtmVhohqfT5njJ9p3PFTubz1VXpJ8XfB` and builds its recap, about a minute the first time.
+
+The example wallet is a real Solana wallet we picked at random from recent traders, one that traded from January to December. No name is attached to it and its trades are real onchain data. It is not a recommendation. You can also paste any public Solana address under "Add more wallets". Without a Seeker Genesis Token a wallet can add one address.
+
 ## What is in this repo
 
 | Folder | What |

@@ -76,7 +76,13 @@ const MOTION_MS: Record<PartKey, number> = {
   card: 1500,
 }
 // A small line under the data source, on the parts that need one.
-const NOTES: Partial<Record<PartKey, string>> = { early: 'Based on the closest weekly snapshot' }
+// Age: a coin's first Coingecko price can be from before it came to Solana ($BORG: 2018, 14 Dec).
+// Standing: the rule of "still trades" in tokens.ts (ALIVE_LIQUIDITY_USD, a trade in 24 hours).
+const NOTES: Partial<Record<PartKey, string>> = {
+  age: 'From the first Coingecko price, on any chain',
+  early: 'Based on the closest weekly snapshot',
+  standing: 'Trading: $1k+ in pools and a trade in 24 h',
+}
 
 // The parts this wallet gets, in order. A screen without data is left out, and its step with it.
 function partsOf(story: Story): Part[] {

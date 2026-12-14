@@ -4,6 +4,7 @@ import { KeyboardAvoidingView, Pressable, ScrollView, StyleSheet, Text, TextInpu
 import { CloseIcon, PrimaryButton } from '@/components/recap/buttons'
 import { Fade, Voice } from '@/components/recap/motion'
 import { RecapScreen } from '@/components/recap/screen'
+import { AppConfig } from '@/constants/app-config'
 import { colors, fonts } from '@/constants/theme'
 import { MAX_WALLETS, shortAddress, useSession } from '@/features/session/session-provider'
 
@@ -72,7 +73,14 @@ export default function Wallets() {
 
           {session.extraWallets.map((address) => (
             <View key={address} style={styles.row}>
-              <Text style={[styles.rowText, { flex: 1 }]}>{shortAddress(address)}</Text>
+              {address === AppConfig.exampleWallet ? (
+                <View style={{ flex: 1 }}>
+                  <Text style={styles.rowText}>{shortAddress(address)}</Text>
+                  <Text style={styles.rowNote}>example · a random pick from Solana</Text>
+                </View>
+              ) : (
+                <Text style={[styles.rowText, { flex: 1 }]}>{shortAddress(address)}</Text>
+              )}
               <Pressable accessibilityRole="button" accessibilityLabel="Remove this wallet" hitSlop={12} onPress={() => session.removeWallet(address)}>
                 <CloseIcon />
               </Pressable>

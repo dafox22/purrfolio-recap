@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { StyleSheet, Text, View } from 'react-native'
 import Animated, { useAnimatedStyle, useDerivedValue, useFrameCallback, useReducedMotion, useSharedValue, withDelay, withSpring, withTiming } from 'react-native-reanimated'
-import { DNA_COLORS, DNA_WORDS } from '@/components/recap/dna'
+import { DNA_COLORS, DNA_WORDS, erasLine, MONTH_NAMES } from '@/components/recap/dna'
 import { MOODS, topMood } from '@/components/recap/mood-gauge'
 import { Fade, Voice } from '@/components/recap/motion'
 import { useScale } from '@/components/recap/screen'
@@ -17,7 +17,6 @@ type CardData = NonNullable<Story['card']>
 
 const MONTHS_SHORT = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
 const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December']
-const SEASONS = ['winter', 'spring', 'summer', 'autumn']
 // The light spot is wider than the card, so its soft edge never shows as a line.
 const LIGHT = 460
 
@@ -37,7 +36,7 @@ const number = (value: number) => value.toLocaleString('en-US')
 // The line under the card: why this type. Small first letter, no full stop.
 // `hold` is the longest hold of the story. A card from before the server said whether the token
 // is still held takes that from it, when it is the same hold.
-export function whyLine(card: CardData, hold?: Story['hold']): string {
+export function whyLine(card: CardData, hold?: Story['hold'], dna?: Story['dna']): string {
   const why = card.why
   switch (card.type) {
     case 'diamond': {
@@ -50,7 +49,8 @@ export function whyLine(card: CardData, hold?: Story['hold']): string {
     case 'survivor':
       return `${why.alive} of your ${why.picks} picks still trade`
     case 'hopper':
-      return (why.eras ?? []).map((era) => `${DNA_WORDS[era.group].era} in ${SEASONS[era.quarter]}`).join(', ')
+      // The same months as the DNA screen. Without its bars, the month each quarter starts.
+      return (dna ? erasLine(dna) : null) ?? (why.eras ?? []).map((era) => `${DNA_WORDS[era.group].era} from ${MONTH_NAMES[era.quarter * 3]}`).join(', ')
     case 'night':
       return 'most of your trades happened after 10 PM'
     case 'zoomies':
@@ -60,11 +60,12 @@ export function whyLine(card: CardData, hold?: Story['hold']): string {
   }
 }
 
-// The six stats: trades, tokens traded, most traded, most active on, longest streak, busiest
-// month (Foxy, 10 Dec: "Longest streak" took the place of "First trade"). A stat without data is
+// The six stats: trades, tokens traded, most traded, most active on, longest hold, busiest
+// month (Foxy, 10 Dec: it took the place of "First trade"; 14 Dec: "Longest streak" read as days
+// in a row, so it says "Longest hold", the number of the longest hold screen). A stat without data is
 // left out. Two of them have a stand-in, the first trade of the year:
 // - "Most active on" without the mood screen (under 10 active days),
-// - "Longest streak" without the longest hold screen (nothing held for a day).
+// - "Longest hold" without the longest hold screen (nothing held for a day).
 // When both are missing "First trade" stands twice. Foxy: that is fine.
 export function cardStats(story: Story): { label: string; value: string; gold?: boolean }[] {
   const card = story.card
@@ -80,7 +81,7 @@ export function cardStats(story: Story): { label: string; value: string; gold?: 
     stats.push({ label: 'Most active on', value: `${word.slice(0, 1)}${word.slice(1).toLowerCase()} days` })
   } else if (firstTrade) stats.push(firstTrade)
   // The same number of days as the longest hold screen.
-  if (story.hold) stats.push({ label: 'Longest streak', value: `${number(story.hold.days)} ${story.hold.days === 1 ? 'day' : 'days'}` })
+  if (story.hold) stats.push({ label: 'Longest hold', value: `${number(story.hold.days)} ${story.hold.days === 1 ? 'day' : 'days'}` })
   else if (firstTrade) stats.push(firstTrade)
   stats.push({ label: 'Busiest month', value: MONTHS[card.busiestMonth] })
   return stats
@@ -289,7 +290,7 @@ export function YearCard({ story }: { story: Story }) {
         </Animated.View>
       </View>
       <Fade delay={900} style={{ marginTop: 20, marginHorizontal: 12 }}>
-        <Text style={styles.why}>{whyLine(story.card, story.hold)}</Text>
+        <Text style={styles.why}>{whyLine(story.card, story.hold, story.dna)}</Text>
       </Fade>
     </>
   )

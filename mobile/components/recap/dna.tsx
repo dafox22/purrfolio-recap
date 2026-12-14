@@ -16,8 +16,7 @@ type DnaData = NonNullable<Story['dna']>
 
 const CONTENT_WIDTH = DESIGN_WIDTH - 48
 const MONTH_LETTERS = ['J', 'F', 'M', 'A', 'M', 'J', 'J', 'A', 'S', 'O', 'N', 'D']
-const MONTH_NAMES = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December']
-const SEASONS = ['winter', 'spring', 'summer', 'autumn']
+export const MONTH_NAMES = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December']
 // Gold, silver and violet by rank, everything else dark.
 export const DNA_COLORS = [colors.gold, colors.silver, colors.violet]
 export const DNA_OTHER = 'rgba(255,248,231,0.18)'
@@ -36,13 +35,54 @@ export const DNA_WORDS: Record<DnaGroup, { disc: string; name: string; serif: st
   majors: { disc: 'Majors', name: 'Big coins from other chains', serif: 'big coins from other chains', era: 'majors', warm: 'Old money, new chain.' },
 }
 
-// The gold line on top: the eras of the year when it had some, like "memes in spring, AI by autumn".
+// A month leads with a group when it has this many trades and the group this share of them
+// (the same bar as the server's quarters).
+const ERA_MIN_TRADES = 3
+const ERA_SHARE = 0.35
+
+// The eras of the year by month, read from the bars: months with the same leading group are one
+// era, empty months between them included. Months, not the server's quarters: a quarter put a
+// September start "in summer" and an infra year that ran to July "in winter" (Foxy, 14 Dec).
+export function monthEras(dna: DnaData): { group: DnaGroup; from: number; to: number }[] {
+  const eras: { group: DnaGroup; from: number; to: number }[] = []
+  dna.months.forEach((counts, month) => {
+    const total = counts.reduce((sum, count) => sum + count, 0)
+    if (total === 0) return
+    let best = -1
+    dna.groups.forEach((_, index) => {
+      if (best === -1 || (counts[index] ?? 0) > (counts[best] ?? 0)) best = index
+    })
+    if (best === -1 || (counts[best] ?? 0) / total < ERA_SHARE) return
+    const group = dna.groups[best].group
+    const last = eras.at(-1)
+    // A quiet month led by the same group carries the era on, as its bar shows (14 Dec: infra
+    // bars to July read "infra until January"). Only a new era needs ERA_MIN_TRADES.
+    if (last?.group === group) last.to = month
+    else if (total >= ERA_MIN_TRADES) eras.push({ group, from: month, to: month })
+  })
+  return eras
+}
+
+// "infra until July, memes from September", or for three eras "infra, then DeFi, then memes".
+// Null with fewer than two eras.
+export function erasLine(dna: DnaData): string | null {
+  const eras = monthEras(dna).slice(0, 3)
+  if (eras.length < 2) return null
+  if (eras.length === 2) return `${DNA_WORDS[eras[0].group].era} until ${MONTH_NAMES[eras[0].to]}, ${DNA_WORDS[eras[1].group].era} from ${MONTH_NAMES[eras[1].from]}`
+  // A break in one group's year: "DeFi, with majors in September" ("DeFi, then majors, then DeFi"
+  // read like a mistake, 14 Dec).
+  if (eras[0].group === eras[2].group) {
+    const { from, to } = eras[1]
+    const when = from === to ? `in ${MONTH_NAMES[from]}` : `from ${MONTH_NAMES[from]} to ${MONTH_NAMES[to]}`
+    return `${DNA_WORDS[eras[0].group].era}, with ${DNA_WORDS[eras[1].group].era} ${when}`
+  }
+  return eras.map((era) => DNA_WORDS[era.group].era).join(', then ')
+}
+
+// The gold line on top: the eras of the year when it had some.
 function voiceLine(dna: DnaData): string {
   if (dna.mixed) return 'you tried a bit of everything'
-  const eras = dna.eras.slice(0, 3)
-  if (eras.length < 2) return 'most of your trades went to'
-  const said = eras.map((era, index) => `${DNA_WORDS[era.group].era} ${eras.length === 2 && index === 1 ? 'by' : 'in'} ${SEASONS[era.quarter]}`)
-  return said.join(', ')
+  return erasLine(dna) ?? 'most of your trades went to'
 }
 
 export function DnaQuestion() {

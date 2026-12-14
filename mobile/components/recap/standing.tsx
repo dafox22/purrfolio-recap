@@ -97,7 +97,7 @@ function TokenBubble({ token, center, bottom, width }: { token: Token; center: n
       style={[styles.bubble, { left, bottom, width: BUBBLE_WIDTH }, !still && { animationName: popFrames, animationDuration: '180ms', animationTimingFunction: easeOut, animationFillMode: 'both' }]}
     >
       <View style={[styles.tip, { left: Math.min(BUBBLE_WIDTH - 22, Math.max(10, center - left - 6)) }]} />
-      <Text style={[styles.bubbleState, !token.alive && { color: 'rgba(22,19,29,0.55)' }]}>{token.alive ? 'Still trading' : 'Gone'}</Text>
+      <Text style={[styles.bubbleState, !token.alive && { color: 'rgba(22,19,29,0.55)' }]}>{token.alive ? 'Still trading' : 'Quiet now'}</Text>
       <View style={styles.bubbleRow}>
         <TokenLogo symbol={token.symbol ?? '?'} image={token.image} size={34} backgroundColor={colors.ink} letterStyle={styles.bubbleLetter} />
         <View style={{ flex: 1 }}>
@@ -141,10 +141,10 @@ function Dots({ data, width, picked, onPick }: { data: StandingData; width: numb
   const topOf = (index: number) => Math.floor(index / grid.columns) * grid.step * unit
   const token = tokens && picked !== null ? tokens[picked] : null
   return (
-    <View accessibilityLabel={`${data.picks} dots for the ${data.picks} tokens you picked. ${data.alive} still trade today, ${gone} are gone.`}>
+    <View accessibilityLabel={`${data.picks} dots for the ${data.picks} tokens you picked. ${data.alive} still trade today, ${gone} are quiet now.`}>
       <View style={styles.labels}>
         <Text style={[styles.label, { color: colors.gold }]}>Still trading</Text>
-        <Text style={[styles.label, { color: colors.quiet }]}>Gone</Text>
+        <Text style={[styles.label, { color: colors.quiet }]}>Quiet</Text>
       </View>
       <Fade delay={550} style={{ height, marginTop: 12 }}>
         {Array.from({ length: count }, (_, index) => {

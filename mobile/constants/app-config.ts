@@ -28,6 +28,13 @@ export class AppConfig {
   // Coingecko attribution, the same text everywhere it is shown. A tap opens the link.
   static attribution = { text: 'Powered by Coingecko', url: 'https://www.coingecko.com/en/api' }
 
+  // The wallet behind "Try a real example wallet" on "Not much data" (14 Dec), for a judge or a
+  // visitor whose own wallet has no 2026 trades. A real wallet picked at random from recent Solana
+  // traders, with no name attached, trading from January to December, and checked to give every
+  // story screen (14 Dec: 201 trades on 182 days). Its trades are real data; the app says it is a
+  // random pick and not a recommendation.
+  static exampleWallet = 'AdcvkciZKEn3KtmVhohqfT5njJ9p3PFTubz1VXpJ8XfB'
+
   // "Copy link" in the share sheet. It will be the launch post on X; until that post exists it
   // is Recap's website (Foxy, 14 Dec; before that the Purrfolio website).
   static shareLink = AppConfig.website
