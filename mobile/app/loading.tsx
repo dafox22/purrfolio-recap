@@ -57,7 +57,7 @@ const HINTS = {
 
 // A recap that waits for the next day (Foxy, 13 Dec): the day's recaps were used up when it was
 // asked for, so it starts by itself at 00:00 UTC, in the order of asking. Wording by Claude, 13 Dec,
-// in the voice of the slow state; not confirmed by Foxy.
+// in the voice of the slow state; approved by Foxy on 14 Dec.
 const WAITING = {
   title: 'Daily limit reached.',
   text: 'So many Recaps were opened today that Mittens is out of sniffs until midnight UTC. Yours is saved in line and starts by itself then. You can close the app and come back later.',
@@ -65,7 +65,7 @@ const WAITING = {
 }
 
 // When the server would not start the recap (its stops for Coingecko credits). Wording by
-// Claude, 10 Dec, not confirmed by Foxy.
+// Claude, 10 Dec, approved by Foxy on 14 Dec.
 const REFUSED: Record<RefusedReason, { title: string; text: string }> = {
   busy: { title: 'Mittens needs a nap.', text: 'Too many Recaps were opened today. Please come back tomorrow.' },
   daily: { title: 'That is enough for today.', text: 'This wallet made its Recaps for today. Please come back tomorrow.' },
