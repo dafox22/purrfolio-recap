@@ -639,3 +639,24 @@ A wallet that broke a bot rule (more than 40 pages in one window, or more than 2
 - Every route refuses a body over 16 KB with 413 `request too large`, also one sent without its length. The biggest real body, a sign in, is about 1 KB.
 - SQL: `backend/supabase/2026-12-nonce-claim.sql`, before the push.
 - Not tried: a 76 character nonce in the wallet's sign in sheet on the Seeker. The sign in message standard sets no upper length, but look at it once on the phone after the deploy.
+
+## 28. Recap's own host: recap.purrfolioapp.com, version code 4 (14 Dec)
+
+The dApp Store sent Recap back twice because the Seeker wallet showed `purrfolioapp.com` when the app connected: that is the website of the publisher's other app, Purrfolio. The reviewer confirmed on 14 Dec that `recap.purrfolioapp.com` would pass.
+
+Why a subdomain and not the name: the Seeker wallet does not show `identity.name`. Its "Application" row shows an icon and the host of `identity.uri`. Sending the name "Recap" from version code 3 changed nothing. Wallets tie an app to its host through `https://<host>/.well-known/assetlinks.json` (package and signing key), and the one on `purrfolioapp.com` names only `app.purrfolio.native`.
+
+What changed:
+- Website (its own repo, done before this): `recap.purrfolioapp.com` serves the Recap page, `/terms.html`, `/privacy.html`, `/favicon.ico`, `/icon.png` and an `assetlinks.json` for `app.purrfolio.recap` with our key. The old addresses on purrfolioapp.com redirect there (308). Section 5 of the terms names the new host.
+- Server: `POST /auth/challenge` takes an optional body `{ host }`. `recap.purrfolioapp.com` gets a challenge for itself; no body, no host or any other host gets `purrfolioapp.com`, so builds 1 to 3 work unchanged. `verifySignIn` takes both hosts and no other. The list is `SIGN_IN_DOMAINS` in `backend/src/auth.ts`; `SIGN_IN_DOMAIN` is no longer read (it may still sit on Vercel, unused). The nonce mac covers the host the nonce was asked for, so a message that names the other host is refused as "nonce unknown or expired" (decided in the test). The first host keeps the mac of before, so nonces asked for just before the deploy kept working.
+- App: `AppConfig.identity` is `{ name: 'Recap', uri: 'https://recap.purrfolioapp.com', icon: 'favicon.ico' }`, `api.challenge()` sends `host: 'recap.purrfolioapp.com'`, Terms and Privacy open the subdomain, "Copy link" copies `https://recap.purrfolioapp.com` (Foxy, 14 Dec). Version code 4. The waiting screen ("Daily limit reached.") and the three refusal notes ship for the first time; Foxy approved their wording on 14 Dec.
+
+Checked on 14 Dec:
+- The subdomain: `assetlinks.json` answers 200 as `application/json` with no redirect; the fingerprint is the one `apksigner` prints for builds 3 and 4; Google's Digital Asset Links API returns the same statement; `purrfolioapp.com`'s file is unchanged; icons, pages and the redirects answer.
+- Live server after the push: `/health` 200; `/auth/challenge` with `{"host":"recap.purrfolioapp.com"}` returns the new host, without a body the old one. Backend tests 213 and `tsc` pass; app tests 86 and `tsc` pass.
+- The APK (`purrfolio-recap.apk`): `apksigner verify` passes, one signer `43c3934f...ac3eb2aa`, package `app.purrfolio.recap`, version code 4, `allowBackup=false`, no sound files, permissions the same as build 3 (`INTERNET`, `ACCESS_NETWORK_STATE`, `DETECT_SCREEN_CAPTURE`).
+- On the Seeker, with the signed APK (the development build had another key and was uninstalled with Foxy's yes): the wallet's "Application" row reads `recap.purrfolioapp.com` (full text read from the screen's accessibility tree; the sheet cuts it to "recap.purrfolio..."), on the wallet list and on the sign in screen. No warning about an unverified app. Foxy signed, the app was signed in and a recap opened.
+
+Not as hoped, or not checked:
+- The row shows a generic globe, not Recap's icon, although `favicon.ico` and `icon.png` on the subdomain answer 200. Not known whether the Seeker wallet ever shows a dApp's icon there: no screenshot of that row from builds 1 to 3 to compare.
+- Whether the store's reviewer passes it: only the next review tells.

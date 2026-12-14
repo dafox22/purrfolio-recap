@@ -256,7 +256,7 @@ Share:
 - Share cards speak as "I" ("my first trade of the year", "this year I traded on").
 - The mood card says the word ("Greed" + "days"), the DNA card the group word, never a percent.
 - The year card image carries the goal for 2027 when one is set.
-- "Copy link" copies https://purrfolioapp.com until the launch post on X exists (`AppConfig.shareLink`).
+- "Copy link" copies https://recap.purrfolioapp.com (from build 4, Foxy 14 Dec; before that https://purrfolioapp.com) until the launch post on X exists (`AppConfig.shareLink`).
 - X or Telegram not installed: the Android share menu opens instead.
 - The share cards for First trade, Most traded and Longest hold name the token whatever its holder count. The 1,000 holders rule is applied only to the line under the year card and to "You were early".
 - X gets the picture without any text.
@@ -401,7 +401,7 @@ Share:
 3. Wording to confirm (screenshots in `screenshots/`): the wallet list, "Open my Recap", the error lines under the sign in button, the line "trades like a bot, not counted", and "Mittens only sniffs humans." on the several wallets bot screen.
 4. Bigger Mittens frames (660 px) when there are some.
 5. A screenshot with the real buttons on a story screen, to see the share sheet the way a user gets it.
-6. The link for "Copy link" (the launch post on X). Until then it copies https://purrfolioapp.com.
+6. The link for "Copy link" (the launch post on X). Until then it copies https://recap.purrfolioapp.com (build 4 on).
 7. The year card image says "Get yours: Purrfolio Recap on the dApp Store" while the app is not in the store yet.
 8. A wallet with many tokens (or a second wallet added), so DNA, You were early and Still standing show with real data.
 9. The wording of the share cards and the choices in "Assumptions made in session 6".
@@ -409,10 +409,11 @@ Share:
 
 11. For "Seal it onchain" (build notes 8b), in this order: put the key of the shared Purrfolio wallet (Foxy's pick for the fee payer) into this project on Vercel as `SEAL_FEE_PAYER_KEY`, by himself, never pasted into the chat; run `backend/supabase/schema.sql` once more in the Supabase SQL editor (it adds two tables); say yes to the push. Then the tests on the Seeker, in this order because a wallet seals once: close the wallet, airplane mode during sending, then the real seal, and the Fake Wallet.
 12. The legal pages are live and the links are in the app (10 Dec). `daily_cleanup` is live. Section 3 of the terms lost the sentence that nobody has to agree to the privacy page (website and this repo, 10 Dec), so it fits the opener line. `LICENSE` reads "Copyright 2026 Purrfolio". Open: whether the website keeps its pages or takes the drafts with the other design.
-14. Stops for Coingecko credits (build notes section 20). Open for Foxy: the wording of the three notes on the loading screen, the number 5 for new recaps per wallet per day, the sentence for the privacy page about the marks of added wallets (the stops are live, the page does not name the marks yet), one new recap from the phone to see the live path, and what Coingecko does when a month goes past the plan.
-15. dApp Store review of 11 Dec (build notes section 21): sent back. The wallet name is "Recap" now; the host the wallet shows stays purrfolioapp.com (Foxy: leave it). A reply to the store was drafted for Foxy, he sends it with the new APK (version code 3).
+14. Stops for Coingecko credits (build notes section 20). The wording of the three notes on the loading screen and of "Daily limit reached." is approved (Foxy, 14 Dec). Open for Foxy: the number 5 for new recaps per wallet per day, the sentence for the privacy page about the marks of added wallets (the stops are live, the page does not name the marks yet), one new recap from the phone to see the live path, and what Coingecko does when a month goes past the plan.
+15. dApp Store review of 11 Dec (build notes section 21): sent back. The wallet name is "Recap" now; the host the wallet shows stays purrfolioapp.com (Foxy: leave it). Sent back again for the host; solved in build 4 (item 18). A reply to the store was drafted for Foxy, he sends it with the new APK (version code 3).
 16. Read once, kept to the end of the year (build notes section 23): live since 13 Dec (`KEEP_BOT_VERDICTS=1`, the privacy page of 2026-12-13 names it).
 17. Credit stops, Seeker Genesis Token, Telegram alerts and the new sign in (build notes sections 20, 25, 26, 27): live since 13 Dec, all seven `backend/supabase/2026-12-*.sql` run in production. Checked on the Seeker on 14 Dec: the 76-character nonce signs and verifies, and the token check through Helius finds the Seeker Genesis Token (10 added wallets). The waiting screen ("Daily limit reached." with the countdown and the place in line) is only in the code: it ships with the next APK (version code 4), which Foxy has not asked for yet. Its wording is not confirmed by Foxy.
+18. Build 4 for the dApp Store (build notes section 28): the wallet shows `recap.purrfolioapp.com`, checked on the Seeker on 14 Dec with the signed APK, sign in and a recap work. Server live since 14 Dec. Open for Foxy: upload the APK (version code 4), set "App Website" to `https://recap.purrfolioapp.com`, write to the reviewer with the screenshot of the wallet's sheet. The row shows a globe, not Recap's icon. `SIGN_IN_DOMAIN` on Vercel is no longer read and can go.
 13. First dApp Store build (10 Dec, night): music is off (`file: null` in `tracks.ts`, no audio file in the APK, `MODIFY_AUDIO_SETTINGS` blocked), package `app.purrfolio.recap`, version 1.0.0 (1). Signed with our own key from `~/purrfolio-keys` by `mobile/scripts/sign-release.sh` (build notes, section 19); Foxy keeps a backup of the key and its password. Open: a run on the Seeker, and whether the two audio files stay in the public repo while the approval is pending.
 
 ## Next steps
@@ -422,7 +423,7 @@ Share:
 3. The release build (own keystore), the dApp Store listing and the demo video.
 4. Hosting: watch the usage table and the Vercel usage page as real use starts.
 5. **Open question (Foxy, 10 Dec): put the recap on the web too?** Not decided. To weigh: the hackathon track asks for a native Android app, so a web page can only come on top of it (a landing page, or a page a shared link opens).
-6. **Open question (Foxy, 10 Dec): what should "Copy link" copy when a screenshot opens the share sheet?** Today it copies https://purrfolioapp.com (see "Waiting on Foxy", the link for "Copy link"). It hangs on question 5: with a web page the link could open that page.
+6. **Open question (Foxy, 10 Dec): what should "Copy link" copy when a screenshot opens the share sheet?** Today it copies https://recap.purrfolioapp.com from build 4 (see "Waiting on Foxy", the link for "Copy link"). It hangs on question 5: with a web page the link could open that page.
 7. **To do (Foxy, 10 Dec): a recap for any public address, and a sample address in the README, so every judge can see a recap.** Today a recap needs a sign in with a wallet first; after that any public address can be added (up to 10) and the signed in wallet can be left out. To settle before it is built: (a) every new address costs about 18 Coingecko calls, so the hard stop for credits (security list, item 2) comes first or with it; (b) the rule "no wallet addresses in the repo" must be lifted for the one sample address, and Foxy picks that address; (c) whether a judge still signs in with any wallet and then types the address, or the app opens without a sign in.
 
 ## Security to do before the dApp Store (audit of 10 Dec, nothing fixed yet)
