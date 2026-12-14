@@ -4,7 +4,7 @@
 
 import { createClient, type SupabaseClient } from '@supabase/supabase-js'
 import type { AdmitLimits, Job, JobPart, JobStore, Usage } from './job-store.ts'
-import type { PromiseStore, SealedPromise } from './seal.ts'
+import type { LiveSeal, PromiseStore, SealedPromise, SealTake } from './seal.ts'
 import type { Store } from './store.ts'
 
 class StorageError extends Error {}
@@ -100,12 +100,14 @@ class SupabaseJobStore implements JobStore {
   }
 
   // The database decides under a lock, with its own clock and its own counts.
-  async admit(owner: string, marks: string[], limits: AdmitLimits) {
+  // Admission and the new job in one step, under the owner's lock (recap_admit_job).
+  async admit(job: Job, marks: string[], limits: AdmitLimits) {
     const answer = await ask<unknown>(
       'recap admit',
-      this.db.rpc('recap_admit', {
-        who: owner,
+      this.db.rpc('recap_admit_job', {
+        job: toRow(job),
         marks,
+        kept_keys: limits.keptKeys ?? [],
         max_marks: limits.maxMarks,
         max_day_jobs: limits.maxDayJobs,
         max_day_calls: limits.maxDayCalls,
@@ -283,13 +285,21 @@ class SupabasePromiseStore implements PromiseStore {
     return row ? { wallet: row.wallet, year: row.year, goal: row.goal, signature: row.signature, createdAt: Date.parse(row.created_at) } : null
   }
 
-  // The database counts under a lock, so two requests at once cannot both take the last place.
-  async reserve(wallet: string, tries: number) {
-    return (await ask<unknown>('seal reserve', this.db.rpc('seal_reserve', { who: wallet, tries }))) === true
+  // The database decides under a lock, so two requests at once cannot both take the last try,
+  // and a wallet never has two live transactions.
+  async take(wallet: string, tries: number, holdMs: number): Promise<SealTake> {
+    const answer = (await ask<unknown>('seal take', this.db.rpc('seal_take', { who: wallet, tries, hold_seconds: holdMs / 1000 }))) as Record<string, unknown> | null
+    const live = answer?.live as Record<string, unknown> | undefined
+    if (live && typeof live.signature === 'string' && typeof live.blockhash === 'string' && typeof live.goal === 'string') {
+      return { live: { signature: live.signature, blockhash: live.blockhash, goal: live.goal, lastValidBlockHeight: Number(live.lastValidBlockHeight), at: Number(live.at) } }
+    }
+    if (answer?.ok === true) return { ok: true }
+    if (answer?.limit === true) return { limit: true }
+    return { busy: true }
   }
 
-  async release(wallet: string) {
-    await ask('seal release', this.db.rpc('seal_release', { who: wallet }))
+  async put(wallet: string, live: LiveSeal | null, giveBack: boolean) {
+    await ask('seal put', this.db.rpc('seal_put', { who: wallet, new_live: live, give_back: giveBack }))
   }
 }
 

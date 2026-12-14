@@ -40,7 +40,7 @@ if (hosted && (!supabaseUrl || !supabaseKey)) throw new Error('SUPABASE_URL and 
 const supabase = supabaseUrl && supabaseKey ? connectSupabase(supabaseUrl, supabaseKey) : null
 
 const store = supabase?.store ?? new MemoryStore()
-const jobStore = supabase?.jobs ?? new MemoryJobStore()
+const jobStore = supabase?.jobs ?? new MemoryJobStore(Date.now, store)
 // Telegram alerts: numbers only, at most one of a kind an hour. Off without both variables.
 const alerts = new Alerts({
   token: process.env.TELEGRAM_BOT_TOKEN,

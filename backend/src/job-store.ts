@@ -5,6 +5,7 @@
 import type { Decision } from './decisions.ts'
 import type { Story } from './story.ts'
 import type { AlertCounts } from './alerts.ts'
+import type { Store } from './store.ts'
 
 // waiting: asked for when the day's Coingecko calls were used up. It starts after 00:00 UTC of its
 // run day (runDay), in the order the waiting recaps were asked for (RecapJobs.drain).
@@ -71,6 +72,10 @@ export interface AdmitLimits {
   maxDayJobs: number
   maxDayCalls: number
   maxMonthCalls: number
+  // The shared cache keys of the recap's wallets. When every one of them is kept (the wallets
+  // were read this year), the recap costs almost no calls: the day's and the month's stops do
+  // not hold it (security check, 14 Dec).
+  keptKeys?: string[]
 }
 
 // The UTC day of a time, as 2026-12-14.
@@ -78,11 +83,13 @@ export const utcDay = (time: number) => new Date(time).toISOString().slice(0, 10
 const nextDay = (day: string) => utcDay(Date.parse(`${day}T00:00:00Z`) + 24 * 60 * 60 * 1000)
 
 export interface JobStore {
-  // Asked before a new job is made. `marks` stand for the wallets the owner added (never the
-  // addresses themselves). When the answer is ok or wait, the marks are remembered for the owner.
-  // 'wallets' only when the request brings a new mark and the owner's marks would pass maxMarks.
-  // A recap counts for the owner's day it runs on: today, or tomorrow when it waits.
-  admit(owner: string, marks: string[], limits: AdmitLimits): Promise<Admission | Refusal>
+  // Asked for a new job, and it is stored in the same step when the answer is ok or wait (as
+  // waiting, with its run day, for wait): two requests at once cannot both take the owner's last
+  // place of the day (security check, 14 Dec). `marks` stand for the wallets the owner added
+  // (never the addresses themselves); when the answer is ok or wait they are remembered for the
+  // owner. 'wallets' only when the request brings a new mark and the owner's marks would pass
+  // maxMarks. A recap counts for the owner's day it runs on: today, or tomorrow when it waits.
+  admit(job: Job, marks: string[], limits: AdmitLimits): Promise<Admission | Refusal>
   create(job: Job): Promise<void>
   get(id: string): Promise<Job | null>
   // The newest job of this owner for this key that did not fail and is not older than `since`.
@@ -140,9 +147,12 @@ export class MemoryJobStore implements JobStore {
   // Calls per signed in wallet and UTC day, as `owner|2026-12-14`, and when they last grew.
   private spentOf = new Map<string, number>()
   private spentAt = new Map<string, number>()
+  // The shared cache, to know whether a recap's wallets are kept. Without it none is.
+  private cache: Store | undefined
 
-  constructor(now: () => number = Date.now) {
+  constructor(now: () => number = Date.now, cache?: Store) {
     this.now = now
+    this.cache = cache
   }
 
   private day() {
@@ -161,9 +171,13 @@ export class MemoryJobStore implements JobStore {
     return total
   }
 
-  async admit(owner: string, marks: string[], limits: AdmitLimits) {
-    if (this.month().calls >= limits.maxMonthCalls) return 'busy' as const
-    const runDay = (this.usage.get(this.day())?.calls ?? 0) >= limits.maxDayCalls ? nextDay(this.day()) : this.day()
+  async admit(job: Job, marks: string[], limits: AdmitLimits) {
+    const owner = job.owner
+    const keys = [...new Set(limits.keptKeys ?? [])]
+    // A cache that cannot be read keeps no wallet.
+    const kept = keys.length > 0 && this.cache !== undefined && (await this.cache.getMany(keys).catch(() => new Map())).size === keys.length
+    if (!kept && this.month().calls >= limits.maxMonthCalls) return 'busy' as const
+    const runDay = !kept && (this.usage.get(this.day())?.calls ?? 0) >= limits.maxDayCalls ? nextDay(this.day()) : this.day()
     let dayJobs = 0
     // A job that failed after only a few calls (Coingecko was down) does not take a place.
     for (const job of this.jobs.values()) if (job.owner === owner && (job.runDay ?? utcDay(job.createdAt)) === runDay && (job.status !== 'failed' || job.calls >= 200)) dayJobs++
@@ -174,7 +188,9 @@ export class MemoryJobStore implements JobStore {
     if (after > limits.maxMarks && after > known.size) return 'wallets' as const
     for (const mark of marks) known.add(mark)
     this.marksOf.set(owner, known)
-    return runDay === this.day() ? ('ok' as const) : ('wait' as const)
+    const waits = runDay !== this.day()
+    this.jobs.set(job.id, waits ? { ...job, status: 'waiting', runDay } : { ...job })
+    return waits ? ('wait' as const) : ('ok' as const)
   }
 
   async create(job: Job) {

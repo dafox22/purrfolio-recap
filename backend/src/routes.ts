@@ -79,14 +79,15 @@ export function createApp(options: AppOptions) {
   app.use('*', bodyLimit({ maxSize: MAX_BODY_BYTES, onError: (c) => c.json({ error: 'request too large' }, 413) }))
   const session = (c: Context) => auth.readSession(c.req.header('authorization')?.replace(/^Bearer /, ''))
   const json = async (c: Context) => (await c.req.json().catch(() => null)) as Record<string, unknown> | null
-  // How many different wallets this signed in wallet may add: ten with a Seeker Genesis Token,
-  // one without. A session that does not say is asked now; a node that fails counts as no token
-  // this time and is asked again the next time.
-  const addedWallets = async (c: Context, signedIn: string) => {
-    if (!options.seeker) return OWNER_MAX_ADDED_WALLETS
+  // What a signed in wallet may start: with a Seeker Genesis Token ten added wallets and the
+  // full calls of the day, without one added wallet and a share of the calls (recap-jobs.ts,
+  // NO_SEEKER_SHARE). A session that does not say is asked now; a node that fails counts as no
+  // token this time and is asked again the next time.
+  const recapLimits = async (c: Context, signedIn: string) => {
+    if (!options.seeker) return { addedWallets: OWNER_MAX_ADDED_WALLETS, seeker: true }
     let seeker = auth.readSessionInfo(c.req.header('authorization')?.replace(/^Bearer /, ''))?.seeker ?? null
     if (seeker === null) seeker = await options.seeker(signedIn).catch(() => false)
-    return seeker ? OWNER_MAX_ADDED_WALLETS : OWNER_MAX_ADDED_WALLETS_NO_SEEKER
+    return { addedWallets: seeker ? OWNER_MAX_ADDED_WALLETS : OWNER_MAX_ADDED_WALLETS_NO_SEEKER, seeker }
   }
 
   app.get('/health', (c) => c.json({ ok: true }))
@@ -130,7 +131,7 @@ export function createApp(options: AppOptions) {
     if (!check.ok) return c.json({ error: check.error }, check.status)
     const timeZone = canonicalTimeZone(body?.timeZone) ?? 'UTC'
     try {
-      const job = await jobs.start(signedIn, check.wallets, timeZone, { addedWallets: await addedWallets(c, signedIn) })
+      const job = await jobs.start(signedIn, check.wallets, timeZone, await recapLimits(c, signedIn))
       // The day's calls are used up: the recap waits for 00:00 UTC. Apps up to v3 know only the
       // refusal and show their "come back tomorrow" line for "busy"; apps from v4 read the job.
       if (job.status === 'waiting') return c.json({ error: 'no new recap right now', reason: 'busy', ...publicJob(job, null, await jobs.waiting(job)) }, 429)
@@ -192,6 +193,8 @@ export function createApp(options: AppOptions) {
       if (result.reason === 'no_recap') return c.json({ error: 'no finished recap of this wallet' }, 403)
       if (result.reason === 'sealed') return c.json({ error: 'this wallet has sealed its goal' }, 409)
       if (result.reason === 'limit') return c.json({ error: 'no tries left for this wallet' }, 429)
+      // The transaction handed out a moment ago can still land. The app says "try again".
+      if (result.reason === 'busy') return c.json({ error: 'the last transaction of this wallet can still land, try again in a minute', reason: 'busy' }, 423)
       // `reason` tells the app that our fee payer is empty, so it can say so to the user.
       if (result.reason === 'empty') return c.json({ error: 'sealing is paused', reason: 'empty' }, 503)
       return c.json({ error: 'sealing is off' }, 503)

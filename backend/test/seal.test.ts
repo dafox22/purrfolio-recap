@@ -29,7 +29,7 @@ function fakeRpc(state: { balance?: number; height?: number; landed?: Map<string
     if (state.down) return new Response('busy', { status: 503 })
     const result = () => {
       if (method === 'getBalance') return { value: state.balance ?? 50_000_000 }
-      if (method === 'getLatestBlockhash') return { value: { blockhash: BLOCKHASH, lastValidBlockHeight: 1000 } }
+      if (method === 'getLatestBlockhash') return { value: { blockhash: BLOCKHASH, lastValidBlockHeight: (state.height ?? 900) + 100 } }
       if (method === 'getBlockHeight') return state.height ?? 900
       const signature = (params[0] as string[])[0]
       const landed = state.landed?.has(signature)
@@ -47,7 +47,7 @@ function setup(options: { rpc?: Parameters<typeof fakeRpc>[0]; tries?: number } 
   const payer = newKey()
   const wallet = newKey()
   const fake = fakeRpc(options.rpc)
-  const promises = new MemoryPromiseStore()
+  const promises = new MemoryPromiseStore(() => clock)
   const lines: string[] = []
   const seals = new Seals({
     feePayer: new FeePayer(base58Encode(payer.seed)),
@@ -60,7 +60,13 @@ function setup(options: { rpc?: Parameters<typeof fakeRpc>[0]; tries?: number } 
     log: (line) => lines.push(line),
     tries: options.tries,
   })
-  return { seals, promises, payer, wallet, lines, ...fake, tick: (ms: number) => (clock += ms) }
+  const tick = (ms: number) => (clock += ms)
+  // The transaction handed out last can never land any more: a minute passed and its blockhash expired.
+  const expire = () => {
+    tick(61_000)
+    fake.state.height = (fake.state.height ?? 900) + 1000
+  }
+  return { seals, promises, payer, wallet, lines, ...fake, tick, expire }
 }
 
 // Reads a transaction the way a wallet would: the signatures, then the message.
@@ -135,9 +141,11 @@ test('a goal that breaks the rules is refused before anything is asked or counte
 })
 
 test('a wallet gets a few tries, for good, and wallets do not share a limit', async () => {
-  const { seals, wallet, tick } = setup({ tries: 2 })
+  const { seals, wallet, tick, expire } = setup({ tries: 2 })
   assert.ok((await seals.prepare(wallet.address, 'Try DeFi', RECAP)).ok)
+  expire()
   assert.ok((await seals.prepare(wallet.address, 'Try DeFi', RECAP)).ok)
+  expire()
   assert.deepEqual(await seals.prepare(wallet.address, 'Try DeFi', RECAP), { ok: false, reason: 'limit' })
   tick(3 * 24 * 60 * 60 * 1000)
   assert.deepEqual(await seals.prepare(wallet.address, 'Try DeFi', RECAP), { ok: false, reason: 'limit' }, 'another day brings no new tries')
@@ -155,11 +163,13 @@ test('a wallet without a finished recap of its own cannot seal, and nothing is a
 })
 
 test('the tries are counted before the Solana node is asked', async () => {
-  const { seals, wallet, calls } = setup({ tries: 1 })
+  const { seals, wallet, calls, expire } = setup({ tries: 1 })
   assert.ok((await seals.prepare(wallet.address, 'Try DeFi', RECAP)).ok)
-  const asked = calls.length
+  expire()
+  calls.length = 0
   assert.deepEqual(await seals.prepare(wallet.address, 'Try DeFi', RECAP), { ok: false, reason: 'limit' })
-  assert.equal(calls.length, asked)
+  // Only how the transaction handed out before ended, no balance and no blockhash.
+  assert.deepEqual(calls, ['getSignatureStatuses', 'getBlockHeight'])
 })
 
 test('an empty fee payer pauses sealing, says so, and uses up no try', async () => {
@@ -188,7 +198,7 @@ test('a silent Solana node turns sealing off and uses up no try', async () => {
 })
 
 test('the promise is stored only when Solana confirmed the transaction of the ticket', async () => {
-  const { seals, promises, wallet, state } = setup()
+  const { seals, promises, wallet, state, tick } = setup()
   const prepared = await seals.prepare(wallet.address, 'Fewer memecoins', RECAP)
   assert.ok(prepared.ok)
   const signature = base58Encode(readTransaction(prepared.transaction).first)
@@ -196,18 +206,20 @@ test('the promise is stored only when Solana confirmed the transaction of the ti
   assert.deepEqual(await seals.confirm(wallet.address, prepared.ticket), { status: 'pending' })
   assert.equal(await promises.get(wallet.address, 2026), null)
 
+  tick(1500)
   state.landed = new Map([[signature, null]])
   assert.deepEqual(await seals.confirm(wallet.address, prepared.ticket), { status: 'sealed', signature })
   const stored = await seals.read(wallet.address)
-  assert.deepEqual(stored, { wallet: wallet.address, year: 2026, goal: 'Fewer memecoins', signature, createdAt: NOW })
+  assert.deepEqual(stored, { wallet: wallet.address, year: 2026, goal: 'Fewer memecoins', signature, createdAt: NOW + 1500 })
 })
 
 test('a transaction that never landed expires, one that landed with an error failed', async () => {
-  const { seals, promises, wallet, state } = setup()
+  const { seals, promises, wallet, state, expire, tick } = setup()
   const prepared = await seals.prepare(wallet.address, 'Try DeFi', RECAP)
   assert.ok(prepared.ok)
-  state.height = 1001
+  expire()
   assert.deepEqual(await seals.confirm(wallet.address, prepared.ticket), { status: 'expired' })
+  tick(1500)
   state.landed = new Map([[base58Encode(readTransaction(prepared.transaction).first), { InstructionError: [0, 'Custom'] }]])
   assert.deepEqual(await seals.confirm(wallet.address, prepared.ticket), { status: 'failed' })
   assert.equal(await promises.get(wallet.address, 2026), null)
@@ -234,12 +246,15 @@ test('a ticket that was changed, belongs to another wallet or is old is refused'
 })
 
 test('a wallet seals once: no second transaction is prepared, and the first seal stays', async () => {
-  const { seals, wallet, state, calls } = setup()
-  // Two transactions handed out before either landed.
+  const { seals, wallet, state, calls, expire, tick } = setup()
+  // Two transactions handed out, the second after the first had expired. Should both have
+  // landed all the same, the first stays.
   const first = await seals.prepare(wallet.address, 'Try DeFi', RECAP)
+  expire()
   const second = await seals.prepare(wallet.address, 'Stake $SOL', RECAP)
   assert.ok(first.ok && second.ok)
   const firstSignature = base58Encode(readTransaction(first.transaction).first)
+  tick(1500)
   state.landed = new Map([
     [firstSignature, null],
     [base58Encode(readTransaction(second.transaction).first), null],
@@ -252,6 +267,76 @@ test('a wallet seals once: no second transaction is prepared, and the first seal
   calls.length = 0
   assert.deepEqual(await seals.prepare(wallet.address, 'Fewer memecoins', RECAP), { ok: false, reason: 'sealed' })
   assert.deepEqual(calls, [], 'nothing is asked of the node for a wallet that has sealed')
+})
+
+test('one live transaction per wallet: the same one again, no second one while it can land', async () => {
+  const { seals, wallet, state, calls, tick } = setup({ tries: 2 })
+  const first = await seals.prepare(wallet.address, 'Try DeFi', RECAP)
+  assert.ok(first.ok)
+  const signature = base58Encode(readTransaction(first.transaction).first)
+
+  // The wallet was closed and the user taps again: the very same transaction, no try used, and
+  // only one question to the node (the block height is not asked within a minute).
+  calls.length = 0
+  tick(5000)
+  const again = await seals.prepare(wallet.address, 'Try DeFi', RECAP)
+  assert.ok(again.ok)
+  assert.equal(again.transaction, first.transaction)
+  assert.deepEqual(calls, ['getSignatureStatuses'])
+  // Its ticket confirms the same transaction.
+  tick(1500)
+  state.landed = new Map([[signature, null]])
+  assert.deepEqual(await seals.confirm(wallet.address, again.ticket), { status: 'sealed', signature })
+
+  // Another wallet: a new goal waits while the first transaction can still land.
+  const other = setup({ tries: 2 })
+  assert.ok((await other.seals.prepare(other.wallet.address, 'Try DeFi', RECAP)).ok)
+  assert.deepEqual(await other.seals.prepare(other.wallet.address, 'Stake $SOL', RECAP), { ok: false, reason: 'busy' })
+  other.expire()
+  const second = await other.seals.prepare(other.wallet.address, 'Stake $SOL', RECAP)
+  assert.ok(second.ok, 'once it expired, a new one is built')
+  other.expire()
+  assert.deepEqual(await other.seals.prepare(other.wallet.address, 'Stake $SOL', RECAP), { ok: false, reason: 'limit' }, 'it used the second try')
+})
+
+test('a transaction that landed while the app did not know is found at the next tap', async () => {
+  const { seals, wallet, state, tick } = setup()
+  const first = await seals.prepare(wallet.address, 'Try DeFi', RECAP)
+  assert.ok(first.ok)
+  tick(30_000)
+  state.landed = new Map([[base58Encode(readTransaction(first.transaction).first), null]])
+  assert.deepEqual(await seals.prepare(wallet.address, 'Stake $SOL', RECAP), { ok: false, reason: 'sealed' })
+  assert.equal((await seals.read(wallet.address))!.goal, 'Try DeFi')
+})
+
+test('two taps at the same moment build one transaction', async () => {
+  const { seals, wallet } = setup()
+  const [a, b] = await Promise.all([seals.prepare(wallet.address, 'Try DeFi', RECAP), seals.prepare(wallet.address, 'Try DeFi', RECAP)])
+  assert.equal([a, b].filter((result) => result.ok).length, 1)
+  assert.deepEqual([a, b].find((result) => !result.ok), { ok: false, reason: 'busy' })
+})
+
+test('confirm asks the block height only once a blockhash can have expired, and keeps an answer a second', async () => {
+  const { seals, wallet, calls, tick } = setup()
+  const prepared = await seals.prepare(wallet.address, 'Try DeFi', RECAP)
+  assert.ok(prepared.ok)
+  calls.length = 0
+  // Many polls in the same second: one question to the node.
+  for (let i = 0; i < 20; i++) assert.deepEqual(await seals.confirm(wallet.address, prepared.ticket), { status: 'pending' })
+  assert.deepEqual(calls, ['getSignatureStatuses'])
+  // The app asks every 1.5 s: a new question each time, still no block height.
+  calls.length = 0
+  for (let i = 0; i < 10; i++) {
+    tick(1500)
+    await seals.confirm(wallet.address, prepared.ticket)
+  }
+  assert.ok(calls.every((method) => method === 'getSignatureStatuses'))
+  assert.equal(calls.length, 10)
+  // After a minute the block height is asked too.
+  calls.length = 0
+  tick(50_000)
+  assert.deepEqual(await seals.confirm(wallet.address, prepared.ticket), { status: 'pending' })
+  assert.deepEqual(calls, ['getSignatureStatuses', 'getBlockHeight'])
 })
 
 // Signs a throwaway wallet in through the routes and returns its session token.
@@ -271,7 +356,7 @@ async function signInThroughRoutes(app: ReturnType<typeof createApp>) {
 }
 
 test('the seal routes need a session, seal only for the signed in wallet and say when sealing is off', async () => {
-  const { seals, state } = setup()
+  const { seals, state, tick } = setup()
   const auth = new Auth({ secret: 'test-secret' })
   const app = createApp({ auth, seals })
   const call = (path: string, token?: string, body?: unknown) =>
@@ -295,8 +380,14 @@ test('the seal routes need a session, seal only for the signed in wallet and say
   assert.equal(base58Encode(message.subarray(4 + 32, 4 + 64)), me.address)
   assert.ok(Buffer.from(message).toString('latin1').endsWith('Purrfolio Recap 2026 | goal: Try DeFi'))
 
+  // Another goal while that transaction can still land: wait (apps show "try again").
+  const busy = await call('/seal/prepare', me.token, { goal: 'Stake $SOL', recap: RECAP })
+  assert.equal(busy.status, 423)
+  assert.equal(((await busy.json()) as { reason?: string }).reason, 'busy')
+
   // Someone else who got hold of the ticket cannot use it.
   const other = await signInThroughRoutes(app)
+  tick(1500)
   state.landed = new Map([[base58Encode(first), null]])
   assert.equal((await call('/seal/confirm', other.token, { ticket })).status, 400)
   assert.deepEqual(await (await call('/seal', other.token)).json(), { enabled: true, promise: null })

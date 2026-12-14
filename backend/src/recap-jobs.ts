@@ -68,6 +68,12 @@ export const OWNER_MAX_DAY_CALLS = 1_000
 // (Foxy, 13 Dec). Marks it added before keep working; only a new one past the number is refused.
 export const OWNER_MAX_ADDED_WALLETS = 10
 export const OWNER_MAX_ADDED_WALLETS_NO_SEEKER = 1
+// A signed in wallet without a Seeker Genesis Token starts a new recap only while the day's and
+// the month's calls are under this share of the stops (security check, 14 Dec): new wallets cost
+// nothing to make, a Seeker does, so a script with many new wallets can never use up the calls
+// of the Seeker owners. Past it the recap waits for the next day, as at the full stop. A recap
+// whose wallets were all read before is never held (AdmitLimits.keptKeys).
+export const NO_SEEKER_SHARE = 0.6
 
 // A new recap that was not started. The reason goes to the phone, which has a line for each.
 export class RecapRefused extends Error {
@@ -187,7 +193,8 @@ export class RecapJobs {
   // The same wallet set gets the same job to the end of the recap year, so opening the recap
   // again costs no calls. (The database keeps the newest finished recap of a set that long; the
   // other jobs go after two days and are then made again from the kept wallets.)
-  async start(owner: string, wallets: string[], timeZone: string, limits: { addedWallets?: number } = {}): Promise<Job> {
+  // `seeker`: whether the signed in wallet holds a Seeker Genesis Token; unknown counts as yes.
+  async start(owner: string, wallets: string[], timeZone: string, limits: { addedWallets?: number; seeker?: boolean } = {}): Promise<Job> {
     this.alert((alerts) => alerts.check())
     const key = `${[...wallets].sort().join(',')}|${timeZone}`
     const known = await this.store.findFresh(owner, key, this.now() < yearEnd ? 0 : this.now() - JOB_TTL_MS)
@@ -206,32 +213,34 @@ export class RecapJobs {
       throw new RecapRefused('daily')
     }
     const marks = wallets.filter((wallet) => wallet !== owner).map((wallet) => createHmac('sha256', this.markSecret).update(wallet).digest('hex').slice(0, 32))
-    const answer = await this.store.admit(owner, marks, {
-      maxMarks: limits.addedWallets ?? OWNER_MAX_ADDED_WALLETS,
-      maxDayJobs: OWNER_MAX_DAY_JOBS,
-      maxDayCalls: DAY_MAX_CALLS,
-      maxMonthCalls: MONTH_MAX_CALLS,
-    })
-    if (answer !== 'ok' && answer !== 'wait') {
-      this.log(`recap refused: ${answer}`)
-      throw new RecapRefused(answer)
-    }
+    const share = limits.seeker === false ? NO_SEEKER_SHARE : 1
     const job: Job = {
       id: randomBytes(12).toString('hex'),
       owner,
       key,
       wallets,
       timeZone,
-      status: answer === 'wait' ? 'waiting' : 'queued',
+      status: 'queued',
       createdAt: this.now(),
       touchedAt: 0,
       claims: 0,
       done: 0,
       calls: 0,
       rows: 0,
-      ...(answer === 'wait' ? { runDay: utcDay(this.now() + DAY_MS) } : {}),
     }
-    await this.store.create(job)
+    // The job is stored by the admission itself when it is let in (JobStore.admit).
+    const answer = await this.store.admit(job, marks, {
+      maxMarks: limits.addedWallets ?? OWNER_MAX_ADDED_WALLETS,
+      maxDayJobs: OWNER_MAX_DAY_JOBS,
+      maxDayCalls: Math.floor(DAY_MAX_CALLS * share),
+      maxMonthCalls: Math.floor(MONTH_MAX_CALLS * share),
+      keptKeys: this.cache ? wallets.map(walletKey) : [],
+    })
+    if (answer !== 'ok' && answer !== 'wait') {
+      this.log(`recap refused: ${answer}`)
+      throw new RecapRefused(answer)
+    }
+    if (answer === 'wait') Object.assign(job, { status: 'waiting', runDay: utcDay(this.now() + DAY_MS) })
     if (answer === 'wait') {
       this.log('recap waits for the next day')
       this.alert((alerts) => alerts.queueStarted())
