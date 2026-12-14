@@ -1,7 +1,7 @@
 import { useLocalSearchParams, useRouter } from 'expo-router'
 import { useQueryClient } from '@tanstack/react-query'
 import { useEffect, useState } from 'react'
-import { PermissionsAndroid, Platform, Pressable, StyleSheet, Text, View } from 'react-native'
+import { Pressable, StyleSheet, Text, View } from 'react-native'
 import Animated, { useAnimatedStyle, useReducedMotion, withDelay, withTiming } from 'react-native-reanimated'
 import { MittensSniff } from '@/components/recap/mittens-sniff'
 import { Fade } from '@/components/recap/motion'
@@ -9,6 +9,7 @@ import { QueuePill } from '@/components/recap/queue-pill'
 import { Attribution, RecapScreen } from '@/components/recap/screen'
 import { colors, fonts } from '@/constants/theme'
 import { QUICK_FADE_MS, setScene } from '@/features/music/music'
+import { notifyWhenReady, type NotifyResult } from '@/features/recap/push'
 import { loadSavedStory, setResumeStep } from '@/features/recap/saved-story'
 import { useRecapJob, type Refused as RefusedReason } from '@/features/recap/use-recap-job'
 import { setStoryJob, STORY_KEY } from '@/features/recap/use-story'
@@ -37,7 +38,6 @@ const READY_LINE = "Sniffed through everything. It's ready."
 const READY_SHOWN_MS = 1500
 const LEAVE_MS = 520
 const leaveFrames = { from: { opacity: 1, transform: [{ translateY: 0 }, { scale: 1 }] }, to: { opacity: 0, transform: [{ translateY: -48 }, { scale: 1.08 }] } }
-const NOTIFICATIONS = 'android.permission.POST_NOTIFICATIONS'
 // The loading screen stays at least this long before the ready line, also when the recap is
 // already there (Foxy, 10 Dec: 5.75 s; before it was one loop of the 16 frames, 4.8 s).
 const MIN_SHOWN_MS = 5750
@@ -46,11 +46,15 @@ const MIN_SHOWN_MS = 5750
 const SAVED_SHOWN_MS = 1200
 const SAVED_WAIT_MS = 4000
 const SAVED_READY_MS = 700
-// Push is cut for now (Foxy, 9 Dec). Set to true when the server can send one: the slow state then
-// offers "Turn on notifications" again. Its text must then promise the notification again too.
-// The app does not declare the notification permission while push is cut (app.json blocks it):
-// take it out of "blockedPermissions" and put it into "permissions" there when push comes back.
-const PUSH_ENABLED = false
+// "Notify me" (build 9, Foxy, 14 Dec): on the slow and the waiting screen, only when the server
+// says it can send "Your Recap is ready" (job.pushJob). The permission is asked after a tap only.
+// idle: the button. busy: asking. Then the answer of notifyWhenReady (features/recap/push.ts).
+type NotifyState = 'idle' | 'busy' | NotifyResult
+const NOTIFY_WORDS: Record<NotifyResult, string> = {
+  on: 'Mittens will tell you when it is ready.',
+  denied: 'Notifications are off for this app.',
+  failed: 'That did not work. Your Recap will wait for you.',
+}
 // The pill with the place in line comes when the recap is not ready after this long.
 const PILL_AFTER_S = 5
 // The room of the hint under the dots. The pill and the hint are laid over it, so nothing
@@ -91,6 +95,22 @@ export default function Loading() {
   const { preview, ahead: previewAhead, position: previewPosition, startsIn: previewStartsIn } = useLocalSearchParams<{ preview?: string; ahead?: string; position?: string; startsIn?: string }>()
   const previewing = __DEV__ && Boolean(preview)
   const job = useRecapJob(session.token, session.wallets, session.ready && session.signedIn && !previewing && session.wallets.length > 0, session.address)
+  const [notifyState, setNotifyState] = useState<NotifyState>('idle')
+  const pushJob = job.pushJob
+  const sessionToken = session.token
+  const notify =
+    pushJob && sessionToken
+      ? {
+          state: notifyState,
+          ask: () => {
+            if (notifyState !== 'idle') return
+            setNotifyState('busy')
+            notifyWhenReady(sessionToken, pushJob).then(setNotifyState)
+          },
+        }
+      : notifyState === 'idle' || notifyState === 'busy'
+        ? null
+        : { state: notifyState, ask: () => {} }
   const queryClient = useQueryClient()
 
   // A story kept from an earlier open of the same wallets. It is shown while the server is asked;
@@ -209,9 +229,9 @@ export default function Loading() {
         {refused ? (
           <RefusedNote reason={refused} onBack={() => router.replace('/')} />
         ) : nextDay ? (
-          <NextDay resetAt={nextDay.resetAt} position={nextDay.position} />
+          <NextDay resetAt={nextDay.resetAt} position={nextDay.position} notify={notify} />
         ) : slow && !ready ? (
-          <Slow pill={pill} offline={!previewing && job.offline} />
+          <Slow pill={pill} offline={!previewing && job.offline} notify={job.offline ? null : notify} />
         ) : (
           <Normal retrying={job.retrying} offline={!previewing && job.offline} done={ready} pill={pill} />
         )}
@@ -308,7 +328,7 @@ function RefusedNote({ reason, onBack }: { reason: RefusedReason; onBack: () => 
 }
 
 // The recap waits for 00:00 UTC: the count down to it, and its place among the waiting ones.
-function NextDay({ resetAt, position }: { resetAt: number; position: number | null }) {
+function NextDay({ resetAt, position, notify }: { resetAt: number; position: number | null; notify: Notify }) {
   const [now, setNow] = useState(() => Date.now())
   useEffect(() => {
     const timer = setInterval(() => setNow(Date.now()), 250)
@@ -332,20 +352,39 @@ function NextDay({ resetAt, position }: { resetAt: number; position: number | nu
       <Fade delay={300}>
         <Text style={styles.slowText}>{WAITING.text}</Text>
       </Fade>
+      <NotifyMe notify={notify} />
     </>
   )
 }
 
-function Slow({ pill, offline }: { pill: Pill; offline: boolean }) {
-  const [granted, setGranted] = useState(true)
-  useEffect(() => {
-    if (!PUSH_ENABLED || Platform.OS !== 'android' || Platform.Version < 33) return
-    PermissionsAndroid.check(NOTIFICATIONS).then(setGranted).catch(() => {})
-  }, [])
-  async function ask() {
-    const answer = await PermissionsAndroid.request(NOTIFICATIONS).catch(() => null)
-    if (answer === PermissionsAndroid.RESULTS.GRANTED) setGranted(true)
+type Notify = { state: NotifyState; ask: () => void } | null
+
+// The quiet button, then one line with the answer.
+function NotifyMe({ notify }: { notify: Notify }) {
+  if (!notify) return null
+  if (notify.state === 'idle' || notify.state === 'busy') {
+    return (
+      <Fade delay={500}>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityState={{ busy: notify.state === 'busy' }}
+          disabled={notify.state === 'busy'}
+          onPress={notify.ask}
+          style={({ pressed }) => [styles.notify, (pressed || notify.state === 'busy') && { opacity: 0.6 }]}
+        >
+          <Text style={styles.notifyText}>Notify me</Text>
+        </Pressable>
+      </Fade>
+    )
   }
+  return (
+    <Fade>
+      <Text style={styles.notifyDone}>{NOTIFY_WORDS[notify.state]}</Text>
+    </Fade>
+  )
+}
+
+function Slow({ pill, offline, notify }: { pill: Pill; offline: boolean; notify: Notify }) {
   return (
     <>
       <Fade>
@@ -365,13 +404,7 @@ function Slow({ pill, offline }: { pill: Pill; offline: boolean }) {
           <QueuePill ahead={pill.ahead} waited={pill.waited} gone={pill.gone} slideIn={false} />
         </View>
       ) : null}
-      {!PUSH_ENABLED || granted ? null : (
-        <Fade delay={500}>
-          <Pressable accessibilityRole="button" onPress={ask} style={({ pressed }) => [styles.notify, pressed && { opacity: 0.6 }]}>
-            <Text style={styles.notifyText}>Turn on notifications</Text>
-          </Pressable>
-        </Fade>
-      )}
+      <NotifyMe notify={notify} />
     </>
   )
 }
@@ -404,4 +437,5 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   notifyText: { fontFamily: fonts.bold, fontSize: 14, color: colors.milk },
+  notifyDone: { marginTop: 24, maxWidth: 290, textAlign: 'center', fontFamily: fonts.medium, fontSize: 14, lineHeight: 20, color: colors.milk },
 })

@@ -27,7 +27,7 @@
         "android.permission.READ_MEDIA_AUDIO",
         "android.permission.READ_MEDIA_VISUAL_USER_SELECTED",
         "android.permission.ACCESS_MEDIA_LOCATION",
-        "android.permission.POST_NOTIFICATIONS",
+        "android.permission.RECEIVE_BOOT_COMPLETED",
         "android.permission.FOREGROUND_SERVICE",
         "android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK",
         "android.permission.VIBRATE",
@@ -35,9 +35,9 @@
       ],
       "predictiveBackGestureEnabled": false,
       "package": "app.purrfolio.recap",
-      "versionCode": 8,
+      "versionCode": 9,
       "allowBackup": false,
-      "permissions": []
+      "permissions": ["android.permission.POST_NOTIFICATIONS"]
     },
     "web": {
       "output": "static",
@@ -53,6 +53,14 @@
       ],
       "expo-font",
       "expo-router",
+      [
+        "expo-notifications",
+        {
+          "icon": "./assets/images/android-icon-monochrome.png",
+          "color": "#FFC857",
+          "defaultChannel": "recap"
+        }
+      ],
       [
         "expo-splash-screen",
         {

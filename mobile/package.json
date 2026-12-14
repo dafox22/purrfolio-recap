@@ -54,6 +54,7 @@
     "expo-linking": "~58.0.14",
     "expo-localization": "~58.0.5",
     "expo-media-library": "~58.0.15",
+    "expo-notifications": "~58.1.11",
     "expo-router": "~58.0.27",
     "expo-screen-capture": "~58.0.6",
     "expo-sharing": "~58.0.24",

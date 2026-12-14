@@ -150,6 +150,8 @@ export interface JobState {
   readAt?: number
   // With status ready.
   story?: Story
+  // For a job that is not finished: the server can send "Your Recap is ready" (build 9).
+  push?: boolean
 }
 
 export function toBase64(bytes: Uint8Array): string {
@@ -189,5 +191,8 @@ export const api = {
   // `recap`: the id of the finished recap the goal belongs to. Only its owner can seal.
   sealPrepare: (token: string, goal: string, recap: string | null) => request<{ transaction: string; ticket: string }>('/seal/prepare', { method: 'POST', token, body: { goal, recap } }),
   sealConfirm: (token: string, ticket: string) => request<{ status: SealStatus; signature?: string }>('/seal/confirm', { method: 'POST', token, body: { ticket } }),
+  // "Notify me" (build 9): the push token of this phone for its own job that is not done yet.
+  // `push`: kept, done (the job ended already) or off.
+  registerPush: (token: string, jobId: string, pushToken: string) => request<{ push: 'kept' | 'done' | 'off' }>(`/recap/${jobId}/push`, { method: 'POST', token, body: { token: pushToken } }),
   solYear: (token: string) => request<{ year: number; points: number[]; highMonth: number; lowMonth: number }>('/market/sol', { token }),
 }

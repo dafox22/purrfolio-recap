@@ -48,11 +48,14 @@ export interface RecapJobView {
   // Set while the recap waits for the next day (the day's recaps were used up): when it starts
   // (ms, 00:00 UTC) and its place among the waiting ones (1 first, null when not known).
   waiting: { resetAt: number; position: number | null } | null
+  // The job a phone may ask to be told about: set while it is not done and the server says it can
+  // send "Your Recap is ready" (build 9). Null otherwise.
+  pushJob: string | null
 }
 
 // owner: the signed in wallet. A finished story is kept on the phone for it (saved-story.ts).
 export function useRecapJob(token: string | null, wallets: string[], enabled: boolean, owner: string | null = null): RecapJobView {
-  const [view, setView] = useState<RecapJobView>({ slow: false, retrying: false, offline: false, outcome: null, ahead: null, botWallet: null, readAt: null, signedOut: false, refused: null, waiting: null })
+  const [view, setView] = useState<RecapJobView>({ slow: false, retrying: false, offline: false, outcome: null, ahead: null, botWallet: null, readAt: null, signedOut: false, refused: null, waiting: null, pushJob: null })
   // The wallet list as one string, so the effect below restarts only when the set really changes.
   const walletsKey = wallets.join(',')
   const queryClient = useQueryClient()
@@ -100,7 +103,7 @@ export function useRecapJob(token: string | null, wallets: string[], enabled: bo
         const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone ?? 'UTC'
         const job = jobId ? await api.recap(token, jobId) : await api.startRecap(token, walletsKey.split(','), timeZone)
         if (!alive) return
-        patch({ offline: false })
+        patch({ offline: false, pushJob: pushJobOf(job) })
         const waiting = waitingOf(job)
         if (waiting) {
           wait(waiting)
@@ -139,6 +142,7 @@ export function useRecapJob(token: string | null, wallets: string[], enabled: bo
         // Past the day's stop the server does not refuse: the recap waits for the next day.
         const waiting = error instanceof ApiError && error.status === 429 ? waitingOf(error.data) : null
         if (waiting) {
+          patch({ pushJob: error instanceof ApiError ? pushJobOf(error.data) : null })
           wait(waiting)
           return
         }
@@ -164,4 +168,10 @@ export function useRecapJob(token: string | null, wallets: string[], enabled: bo
   }, [enabled, owner, queryClient, token, walletsKey])
 
   return view
+}
+
+// The job id when the answer says the server can tell the phone about it (build 9).
+function pushJobOf(data: unknown): string | null {
+  const job = data as { jobId?: unknown; push?: unknown } | null
+  return job && job.push === true && typeof job.jobId === 'string' ? job.jobId : null
 }
