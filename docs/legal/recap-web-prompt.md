@@ -1,35 +1,41 @@
-# Prompt for the AI that edits purrfolioapp.com: three pages for Purrfolio Recap
+# The Recap website: the text of its three pages
 
-Paste everything below the line into the AI that is connected to the website. It holds the task and the full text of both legal pages. Until the pages are live, this file is the only copy of the two texts. Written 10 December 2026 from the app as it is in this repo. Not legal advice.
+This file is the repo's copy of the text on recap.purrfolioapp.com: the terms of use, the privacy page and the app's page. The website lives in another repo and is edited by the AI that is connected to it. When the app or the server changes what a page says, change the text here first, then give that AI the changed sentences. Compared word for word with the live pages on 14 December 2026. Not legal advice.
+
+## The pages
+
+1. `https://recap.purrfolioapp.com/terms.html` with the text under "PAGE 1" below.
+2. `https://recap.purrfolioapp.com/privacy.html` with the text under "PAGE 2" below.
+3. `https://recap.purrfolioapp.com/` with the content under "PAGE 3" below. This address is the "App Website" in the dApp Store.
+
+The first addresses on purrfolioapp.com (`/recap`, `/recap-terms.html`, `/recap-privacy.html`) redirect to these three. The Purrfolio `terms.html` and `privacy.html` carry one line under their version line: "Looking for Purrfolio Recap? It is a separate app with its own terms and privacy page.", linked to pages 1 and 2.
+
+## Waiting for the website
+
+Two sentences of the privacy page below are ahead of the live page (Claude, 14 Dec, found by checking the pages against the code). The live page is still version 2026-12-13 without them. Take this section out when they are live.
+
+- Section 4, the first sentence, new part: "whether the wallet you signed in with was left out of your Recap for trading like a bot". The app keeps this next to the sign-in (`mainSkipped` in `mobile/features/session/session-provider.tsx`).
+- Section 10, the last paragraph, new sentence: "If your wallet cannot add another one, we will agree on another way with you." Since 13 Dec a wallet can add one other wallet, or ten with a Seeker Genesis Token, so not everyone can add the address we send.
+- The version line of the privacy page is the day of this change. If the website gets the change on another day, put that day here too.
+
+## Rules for a change
+
+- The two legal pages are built like the Purrfolio `terms.html` and `privacy.html`: same layout, fonts, colours, heading style and footer.
+- The legal text goes in word for word. Do not shorten it, reword it, translate it or add to it. If something looks wrong, stop and ask Foxy instead of fixing it yourself.
+- Where the text says `[NAME]`, the page has the publisher's name exactly as it stands in section 2 of the Purrfolio `terms.html`. The text below leaves it out on purpose, because it lives in a public repository.
+- Cross references are links: "the privacy page" and "the terms of use" link to the Recap pages, never to the Purrfolio ones.
+- A change of the text gets a new version line with the day of the change.
+- No trackers, analytics, cookie banners, sign-up forms or anything that collects data on these three pages.
 
 ---
 
-## The task
-
-Purrfolio Recap is a second, separate Android app from the maker of Purrfolio. It goes into the Solana dApp Store, and the store asks for a website that shows the app, its terms and its privacy policy. Add three pages to purrfolioapp.com. Change nothing else on the site, except the two small notes in step 4.
-
-1. `https://purrfolioapp.com/recap-terms.html` with the text under "PAGE 1" below.
-2. `https://purrfolioapp.com/recap-privacy.html` with the text under "PAGE 2" below.
-3. `https://purrfolioapp.com/recap` with the content under "PAGE 3" below. This address goes into the "App Website" field of the dApp Store.
-4. On the existing `terms.html` and `privacy.html`, add one line right under the version line, outside the numbered sections: "Looking for Purrfolio Recap? It is a separate app with its own [terms](/recap-terms.html) and [privacy page](/recap-privacy.html)." Do not change the version, the date or any other word of those two pages.
-
-Rules:
-
-- Build the two legal pages exactly like the existing `terms.html` and `privacy.html`: same layout, fonts, colours, heading style and footer. Copy one of them as the starting point.
-- Put the legal text in word for word. Do not shorten it, reword it, translate it or add to it. If something looks wrong, stop and ask Foxy instead of fixing it yourself.
-- Where the text says `[NAME]`, put the publisher's name exactly as it stands in section 2 of the existing `terms.html`. The text below leaves it out on purpose, because it lives in a public repository.
-- Turn the cross references into links: "the privacy page" and "the terms of use" link to the two new Recap pages, never to the Purrfolio ones.
-- When the three pages are live, open each one and check: it loads over HTTPS, the two legal pages link to each other, `/recap` links to both, and no `[NAME]` or other square bracket is left. Then give Foxy the three addresses.
-
----
-
-## PAGE 1: recap-terms.html
+## PAGE 1: terms.html
 
 Title of the page: Purrfolio Recap terms of use
 
 # Purrfolio Recap terms of use
 
-Version 2026-12-10. Last changed 10 December 2026.
+Version 2026-12-14. Last changed 14 December 2026.
 
 ## 1. The short version
 
@@ -53,11 +59,12 @@ The privacy page explains how your data is used.
 - You must be allowed to use crypto apps where you live. You are responsible for following your local laws, including tax rules.
 - You must not use Recap if you live in or are in a country or region under a full embargo of the European Union or the United States, or if you are on a sanctions list of either.
 - You may add other wallet addresses to your Recap only if they are yours or you have the owner's permission.
+- One wallet can start five new recaps a day, and its recaps can use at most 1,000 calls to Coingecko a day. A wallet that holds a Seeker Genesis Token can add ten different wallets in total; any other wallet can add one.
 - Recap is offered through the Solana dApp Store, in English.
 
 ## 5. Your wallet, and what Recap asks you to sign
 
-You sign in by signing a short message with your Solana wallet. The message says it is for Purrfolio Recap at purrfolioapp.com. It costs nothing and sends no transaction.
+You sign in by signing a short message with your Solana wallet. The message says it is for Purrfolio Recap at recap.purrfolioapp.com. It costs nothing and sends no transaction.
 
 Recap asks your wallet for a transaction in one case only: when you tap "Seal it onchain" at the end of your story (section 6). That transaction only writes a short note. No $SOL and no token moves, and nothing is approved. You can always choose "Just set my goal" instead, and nothing is signed.
 
@@ -76,7 +83,7 @@ If you seal your goal onchain, the goal and your wallet address are written to t
 - The goal is yours and a promise to yourself. It is not a contract, a bet or an order to buy or sell, and nobody owes anybody anything because of it.
 - A goal in your own words must keep to the rules in section 10. The app only lets through letters and a few marks, six words at most.
 - We pay the network fee for you. This is a courtesy. We may limit it or switch sealing off at any time, for example when the wallet that pays the fee is empty.
-- We keep a note of your sealed goal so that a later Recap can show it to you again. We do not promise that it will.
+- We keep a note of your sealed goal so that a later Recap, or the Purrfolio app, which is run by the same person, can show it to you again. We do not promise that it will.
 
 ## 7. Not financial advice
 
@@ -84,7 +91,7 @@ Recap looks back at what your wallets did. The cat, its lines, your type, your D
 
 ## 8. Numbers and labels can be wrong
 
-Everything in your story is worked out by a program from public blockchain data and market data of Coingecko. That data can be late, missing or wrong. Trades can be missing or counted wrongly, and some tokens have no price, name or picture.
+Everything in your story is worked out by a program from public blockchain data and market data of Coingecko. That data can be late, missing or wrong. Trades can be missing or counted wrongly, and some tokens have no price, name or picture. Recap reads each wallet once in 2026. Trades made after that day are not in your story, and numbers such as the holders of a token are from the day they were first read.
 
 Labels such as "Still trading", "Gone", "You were early", your type and your DNA come from simple rules over that data. They are not a statement by us about any token, project or person. A wallet that trades like a bot gets no story, and a wallet with very little history gets a "Not much data" screen. The program decides this by counting trades.
 
@@ -161,13 +168,13 @@ These terms follow Czech law. If you are a consumer in the EU, you also keep the
 
 ---
 
-## PAGE 2: recap-privacy.html
+## PAGE 2: privacy.html
 
 Title of the page: Purrfolio Recap privacy
 
 # Purrfolio Recap privacy
 
-Version 2026-12-10. Last changed 10 December 2026.
+Version 2026-12-14. Last changed 14 December 2026.
 
 ## 1. The short version
 
@@ -185,11 +192,15 @@ Purrfolio Recap is run by [NAME], a private person in the Czech Republic, who is
 
 ## 3. What the Recap server keeps
 
-**Your recap.** When you open your Recap, the app sends the server the wallet you signed in with, the wallet addresses you added and your phone's time zone. The server reads the trades of those wallets for the year and works out your story. It keeps one record of this: the wallet you signed in with, the wallet addresses, the time zone, how far the work is, a few counts (trades, days with a trade, rows read), the wallet that was refused for trading like a bot, if there is one, and the finished story (the tokens, dates, counts and labels the app shows you). The raw list of your trades is not kept. While a recap is being worked out, the server keeps the trades in a shortened form and removes them when the recap is done.
+**Your recap.** When you open your Recap, the app sends the server the wallet you signed in with, the wallet addresses you added and your phone's time zone. The server reads the trades of those wallets for the year and works out your story. It keeps one record of this: the wallet you signed in with, the wallet addresses, the time zone, how far the work is, a few counts (trades, days with a trade, rows read), the wallet that was refused for trading like a bot, if there is one, and the finished story (the tokens, dates, counts and labels the app shows you). The raw list of your trades is not kept. The server keeps the trades of each wallet in a shortened form (for each trade: the time, the tokens, the amounts and the size in dollars), stored under the wallet's address. It reads a wallet from Coingecko once and then uses this copy for every Recap that includes that wallet, also one that someone else makes with it. When a wallet is refused for trading like a bot, the server keeps that finding under the wallet's address, so the wallet is not read again.
 
 **Wallet addresses are public** and do not say who owns them. You may add only wallets that are yours or whose owner agreed. If someone made a recap with a wallet of yours and you want it gone, email us.
 
-**Your sealed goal.** If you seal your goal onchain, the server keeps your wallet address, the year, the goal, the signature of the transaction and the time. A sealed goal is public on Solana and cannot be deleted. We also keep the goal, your wallet address, the transaction signature and the time on our server, so next year's Purrfolio can find your promise. Next to it the server keeps a counter of how many times your wallet was handed a seal to sign (ten at most).
+**Your sealed goal.** If you seal your goal onchain, the server keeps your wallet address, the year, the goal, the signature of the transaction and the time. A sealed goal is public on Solana and cannot be deleted. We also keep the goal, your wallet address, the transaction signature and the time on our server, so next year's Recap, or the Purrfolio app, which is run by the same person, can find your promise. Next to it the server keeps a counter of how many times your wallet was handed a seal to sign (ten at most).
+
+**Limits.** To keep within the limits of our data provider, one wallet can start five new recaps a day, and its recaps can use at most 1,000 calls to Coingecko a day. A wallet that holds a Seeker Genesis Token can add ten different wallets in total; any other wallet can add one. For this the server keeps, next to the wallet you signed in with, one mark for each wallet you added (a keyed code made by the server; it shows how many different wallets you added, not which ones) and, for each day, how many calls to Coingecko the recaps of your wallet took. When all users together reach the day's limit, a new recap waits in line and starts by itself the next day. While it waits, the server keeps the same record as for any recap.
+
+**Seeker Genesis Token.** When you sign in, the server asks our Solana node provider (Helius) whether your wallet holds a Seeker Genesis Token. The answer (yes or no) is written into your sign-in token on your phone. The server does not keep it.
 
 **A goal you only set** ("Just set my goal") never leaves your phone.
 
@@ -203,7 +214,7 @@ Recap has no account, no name, no profile, no friends list and no contact detail
 
 ## 4. What stays on your phone
 
-The app keeps on your phone: your sign-in token and when it ends (30 days after you signed in), the address of the wallet you signed in with, its .skr name if your wallet gave one, the wallet addresses you added, and the goal you picked. They sit in the app's own storage. If backup is switched on in Android, Android may include them in your phone's backup.
+The app keeps on your phone: your sign-in token and when it ends (30 days after you signed in), whether your wallet holds a Seeker Genesis Token, the address of the wallet you signed in with, its .skr name if your wallet gave one, the wallet addresses you added, whether the wallet you signed in with was left out of your Recap for trading like a bot, and the goal you picked. They sit in the app's own storage. The app does not let Android include them in your phone's backup.
 
 The .skr name is only used to greet you. It is not sent to the server.
 
@@ -216,7 +227,7 @@ Sign out removes your sign-in. The wallet addresses you added and your goal stay
 ## 5. Why Recap uses it
 
 - **To give you the Recap you asked for** (GDPR article 6(1)(b), the contract): signing in, reading the trades of your wallets, your story, your goal and, if you ask for it, sealing it and keeping the note of it.
-- **To keep Recap safe and working** (article 6(1)(f), legitimate interest): the sign-in code, the counter of seals, the rule that refuses wallets that trade like bots, server logs and the daily counts, to stop abuse and to keep within the limits of our providers.
+- **To keep Recap safe and working** (article 6(1)(f), legitimate interest): the sign-in code, the counter of seals, the rule that refuses wallets that trade like bots, the daily count of Coingecko calls per wallet, the check for a Seeker Genesis Token, the finding that a wallet trades like a bot, the line for the next day, server logs and the daily counts, to stop abuse and to keep within the limits of our providers.
 
 Recap does not use your data for ads or to build a profile of you for anyone else. Your type and your DNA are worked out for your own story only. Recap makes no automated decisions about you that have legal or similar effects. A program does decide whether a wallet gets a story (section 8 of the terms); if you think it got your wallet wrong, email us.
 
@@ -239,10 +250,11 @@ Wallet addresses, balances and transactions are public on the Solana blockchain 
 - **Supabase Pte. Ltd.** (Singapore) holds the database, which is stored in London, United Kingdom. Its staff in Singapore and at Supabase, Inc. in the United States can reach it when support needs it.
 - **Coingecko** (Gecko Labs Pte. Ltd., Singapore) is where all wallet and market data comes from. To read your trades, the Recap server sends Coingecko the wallet addresses of your Recap and the addresses of the tokens in them. Coingecko can see which addresses are asked for together. It does not get your IP address, time zone or goal from our server.
 - **Token pictures** are loaded by your phone straight from the picture servers that Coingecko names for each token. Those servers see your IP address and which pictures you load, as with any picture on the web.
-- **Solana.** For a seal, the Recap server asks a public Solana node whether the transaction arrived. Your wallet app sends the transaction itself. "View transaction" opens the public Solana Explorer in your browser.
+- **Solana.** For a seal, and to check for a Seeker Genesis Token when you sign in, the Recap server asks Helius (Helius Blockchain Technologies Inc., United States), our Solana node provider, about your wallet. Your wallet app sends the transaction itself. "View transaction" opens the public Solana Explorer in your browser.
 - **Your wallet app** (Seed Vault on the Seeker, or another Solana wallet) shows you what you sign. It has its own privacy rules.
 - **Email.** If you write to us, your message is handled by our email provider, Google (Gmail), under Google's own privacy rules. We keep it as long as it is needed to answer you and deal with the matter.
 - **X and Telegram.** The app can hand a share picture to X, Telegram or another app on your phone when you ask it to. From there it is handled under that service's rules.
+- **Alerts.** The person who runs Recap gets short alerts about the load of the server on Telegram. They carry counts only, never a wallet address.
 - **The Solana dApp Store** is run by Solana Mobile Inc. (United States). It collects its own data about installs and use of the store under its own privacy policy. The Recap server sends Solana Mobile nothing about you. Its developer agreement lets it ask us for data about how Recap is used. It has not asked. If it does, this page will say so before anything about you is shared.
 
 Recap uses these providers only to run the app. Through them data can reach the United Kingdom, the United States and Singapore:
@@ -251,12 +263,18 @@ Recap uses these providers only to run the app. Through them data can reach the 
 - For Vercel this rests on the EU-US Data Privacy Framework, under which Vercel Inc. is certified.
 - Supabase handles data for Recap under its data processing agreement, which contains the EU Standard Contractual Clauses.
 - With Coingecko we have neither in place. Coingecko gets only public wallet addresses and token addresses, sent by the Recap server, and handles them under its own API terms and privacy policy.
+- With Helius we have neither in place. Helius gets only public wallet addresses and transaction signatures, sent by the Recap server, and handles them under its own terms and privacy policy.
 
 Email us if you want a copy of these safeguards.
 
 ## 8. How long it stays
 
 - **Your recap.** The newest finished recap of each set of wallets is kept until 31 December 2026 and removed in the first days of January 2027. A recap made after that is removed within 3 days. Older copies of the same recap, and recaps that failed, did not finish or had no story, are removed within 3 days.
+- **The shortened trades of a wallet** are kept until 31 December 2026 and removed in the first days of January 2027. Trades read after that are removed within 2 days.
+- **A finding that a wallet trades like a bot** is kept until 31 December 2026 and removed in the first days of January 2027. A finding made after that is removed within 3 days.
+- **The daily count of Coingecko calls per wallet** is removed within 3 days.
+- **A recap that waits in line for the next day** is kept while it waits, at most 40 days, and after that like any other recap.
+- **The marks of the wallets you added** are kept until 31 December 2026 and removed in the first days of January 2027. A mark made after that is removed within 3 days.
 - **Your sealed goal** on Solana stays for good. The note of it on our server, and the counter next to it, are kept until 31 December 2027 and removed in the first days of January 2028, or earlier if you ask.
 - **Sign-in codes** work for 5 minutes and are removed within a day.
 - **Your sign-in** on the phone ends after 30 days. Then the app asks for a new signature.
@@ -279,9 +297,9 @@ Under the GDPR you also have the right to:
 - object to uses based on legitimate interest (see section 5);
 - complain to the Czech data protection authority (Úřad pro ochranu osobních údajů, uoou.gov.cz) or the authority in your own EU country.
 
-To use these rights, email purrfolioapp@gmail.com and tell us the wallet address. It is always free and we answer within one month. We can delete your recap and the note of your sealed goal from our server. We cannot delete a sealed goal from Solana, and nobody can.
+To use these rights, email purrfolioapp@gmail.com and tell us the wallet address. It is always free and we answer within one month. We can delete your recap, the kept trades of your wallets and the note of your sealed goal from our server. We cannot delete a sealed goal from Solana, and nobody can.
 
-To check that a wallet is yours, we may ask you to add a wallet address we send you to your list in the app and open your Recap once. We will never ask for your recovery phrase, private key or a transaction.
+To check that a wallet is yours, we may ask you to add a wallet address we send you to your list in the app and open your Recap once. If your wallet cannot add another one, we will agree on another way with you. We will never ask for your recovery phrase, private key or a transaction.
 
 ## 11. Children
 
@@ -297,20 +315,18 @@ When what Recap keeps or who handles it changes, this page changes first. The ve
 
 ---
 
-## PAGE 3: /recap (the app's website)
+## PAGE 3: / (the app's website)
 
-A simple page in the style of the home page of purrfolioapp.com. Foxy gives you the app icon and three to five screenshots; ask him for them before you start and do not make pictures up.
+A simple page in the style of the home page of purrfolioapp.com, with no script and no form.
 
 Content, in this order:
 
-1. The app icon and the name: **Purrfolio Recap**.
+1. At the top: the app icon and the name **Purrfolio Recap**, and the links "Privacy" and "Terms".
 2. One line: "Your year on Solana, told like a story."
 3. A short paragraph: "Sign in with your wallet on a Solana Seeker and Mittens the cat walks you through your 2026: your first trade, your busiest days, the tokens you kept, your 2026 DNA, the type of trader you were and a card to share. At the end you pick one goal for 2027 and can seal it on Solana."
 4. Three short points: "Free. Nothing to buy." / "Reads public data only. Never touches your money." / "No advice. The cat never tells anyone to buy or sell."
-5. The screenshots as a small gallery.
-6. Where to get it: "Get Purrfolio Recap in the Solana dApp Store on your Seeker." Make it a button that opens `solanadappstore://details?id=app.purrfolio.recap`. This link only works on a phone with the dApp Store, so keep the sentence readable as plain text too. Until Foxy says the app is listed, show the sentence "Coming to the Solana dApp Store." and no button.
-7. Links, clearly visible: **Terms of use** (`/recap-terms.html`) and **Privacy** (`/recap-privacy.html`).
+5. Four screenshots, the ones of the store listing: your card, every day, the DNA, the seal. None shows a wallet address, a name or an amount of money.
+6. Where to get it. Until Foxy says the app is listed: the sentence "Coming to the Solana dApp Store." and no button. After that: "Get Purrfolio Recap in the Solana dApp Store on your Seeker.", as a button that opens `solanadappstore://details?id=app.purrfolio.recap`. This link only works on a phone with the dApp Store, so the sentence stays readable as plain text too.
+7. Links, clearly visible: **Terms of use** (`/terms.html`) and **Privacy** (`/privacy.html`).
 8. A line: "Powered by Coingecko", linked to `https://www.coingecko.com/en/api`. Under it, small: "Purrfolio Recap is not made, sponsored or endorsed by Coingecko or Solana Mobile."
-9. A link back to Purrfolio: "Made by the maker of Purrfolio", linked to the home page, and the contact purrfolioapp@gmail.com.
-
-Do not add trackers, analytics, cookie banners, sign-up forms or anything that collects data on these three pages.
+9. A link back to Purrfolio: "Made by the maker of Purrfolio", linked to `https://purrfolioapp.com/`, and the contact purrfolioapp@gmail.com.
