@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { dnaVoice, earlyTexts, loafLine } from '@/features/recap/story-texts'
+import { diamondLine, dnaVoice, earlyTexts, holdChartTexts, holdVoice, loafLine } from '@/features/recap/story-texts'
 
 describe('the words of "You were early"', () => {
   it('A, really early: the old words', () => {
@@ -55,5 +55,30 @@ describe('the line under a Loaf card', () => {
 
   it('without the days it claims nothing', () => {
     expect(loafLine(undefined)).toBe('no single habit ruled your year')
+  })
+})
+
+describe('the words of the longest hold', () => {
+  it('a long hold with no sale seen does not say the token is still held', () => {
+    const chart = holdChartTexts({ symbol: 'AAA', held: true }, 'Feb 1', 'Dec 14')
+    expect(holdVoice(true)).toBe('your longest hold')
+    expect(chart.end).toEqual(['Still', 'holding?'])
+    expect(chart.label).toBe('The twelve months of 2026. Gold from Feb 1, the day you bought $AAA, to today: no full sale was seen.')
+    expect(`${holdVoice(true)} ${chart.end.join(' ')} ${chart.label}`).not.toMatch(/let go|still held|you still hold/i)
+  })
+
+  it('a hold that was sold, or a short one, reads as before', () => {
+    const chart = holdChartTexts({ symbol: 'AAA', held: false }, 'Feb 1', 'Mar 10')
+    expect(holdVoice(false)).toBe('the longest you held on was')
+    expect(chart.end).toEqual(['Sold', 'Mar 10'])
+    expect(chart.label).toBe('The twelve months of 2026. Gold from Feb 1, the day you bought $AAA, to Mar 10, the day you sold it.')
+  })
+})
+
+describe('the line under a Diamond Paw card', () => {
+  it('names the token and the days, and never says "never let go"', () => {
+    expect(diamondLine({ symbol: 'AAA', days: 316 })).toBe('you held $AAA for 316 days')
+    expect(diamondLine({ symbol: null, days: 346 })).toBe('you held one token for 346 days')
+    expect(diamondLine({ symbol: 'AAA', days: 316 })).not.toMatch(/let go/)
   })
 })

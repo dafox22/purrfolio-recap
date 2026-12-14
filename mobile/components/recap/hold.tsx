@@ -7,6 +7,7 @@ import { Rise, Voice } from '@/components/recap/motion'
 import { useScale } from '@/components/recap/screen'
 import { BigText, Disc, DiscLabel, SerifLine, useCountUp, WarmLine } from '@/components/recap/story-bits'
 import { colors, DESIGN_WIDTH, fonts } from '@/constants/theme'
+import { holdChartTexts, holdVoice } from '@/features/recap/story-texts'
 import type { Story } from '@/utils/api'
 
 // Story screen 4 (boards F02_Held and V02_HeldShort): the longest hold, drawn on the twelve months
@@ -70,7 +71,7 @@ const dateOf = (index: number) => {
 
 // The twelve months as blocks. The gold covers exactly the days of the hold: it sweeps once from
 // the day of the buy to the last day. A gold tick marks the buy, a second mark the end: milk and
-// softly pulsing for a token that is still held, gold for one that was sold.
+// softly pulsing for a token with no sale seen, gold for one that was sold.
 // The trades of the year are all the recap has, so a buy before 2026 is never seen: the gold
 // never starts "before the year" here.
 function MonthChart({ hold, width }: { hold: HoldData; width: number }) {
@@ -101,12 +102,13 @@ function MonthChart({ hold, width }: { hold: HoldData; width: number }) {
   const endLeft = below ? beside(end - END_MARK, endWidth) : endAbove
   const lettersTop = TOP + BLOCK_HEIGHT + LETTERS_TOP
   const height = lettersTop + LETTERS_HEIGHT + (below ? LABEL_GAP + LABEL_HEIGHT : 0)
-  const endWords = hold.held ? ['Still held', 'today'] : ['Sold', dateOf(to)]
+  const texts = holdChartTexts(hold, dateOf(from), dateOf(to))
+  const endWords = texts.end
   return (
     <View
       accessible
       accessibilityRole="image"
-      accessibilityLabel={`The twelve months of 2026. Gold from ${dateOf(from)}, the day you bought $${hold.symbol}, to ${hold.held ? 'today: you still hold it' : `${dateOf(to)}, the day you sold it`}.`}
+      accessibilityLabel={texts.label}
       style={{ width, height }}
     >
       {/* A soft gold light behind the held months. */}
@@ -205,12 +207,12 @@ export function Hold({ hold }: { hold: HoldData }) {
   const width = CONTENT_WIDTH * scale
   const shown = useCountUp(hold.days)
   const long = hold.days >= LONG_HOLD_DAYS
-  // "Since" reads as still held, so the disc is only there for a token that was not sold.
+  // "Since" reads as still going, so the disc is only there for a token with no sale seen.
   const disc = hold.held && long
   const words = `${hold.days === 1 ? 'day' : 'days'} holding $${hold.symbol}`
   return (
     <>
-      <Voice text={disc ? 'the one you did not let go' : 'the longest you held on was'} size={disc ? 31 : 29} delay={100} style={{ marginTop: 34 }} />
+      <Voice text={holdVoice(disc)} size={disc ? 31 : 29} delay={100} style={{ marginTop: 34 }} />
       <View style={{ height: 184 * scale, marginTop: 8 }}>
         <Rise delay={250} style={{ marginLeft: -10 }}>
           <BigText text={String(shown)} fitText={String(hold.days)} label={`${hold.days} ${words}`} size={216 * scale} width={width + 10} />

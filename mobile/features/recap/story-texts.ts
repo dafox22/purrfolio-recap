@@ -44,3 +44,28 @@ export function loafLine(activeDays: number | null | undefined): string {
   if (activeDays <= 200) return 'no single habit ruled your year'
   return 'always around, never one habit'
 }
+
+type HoldData = NonNullable<Story['hold']>
+
+// Screen 4, the longest hold. The recap only sees the trades of the year of 5 dollars or more: a
+// sale in small pieces, a transfer or a bag from last year is not seen (metrics check, N2 and
+// N5). So the screen does not say the token is still held: `held` only means that no sale of all
+// of it was seen.
+
+// The gold line on top. `disc`: a long hold with no sale seen, the one with the "since" disc.
+export const holdVoice = (disc: boolean): string => (disc ? 'your longest hold' : 'the longest you held on was')
+
+// The month chart. `from` and `to` are the first and the last day in words, like "Jan 1".
+// - end: the two lines of the label at the end of the gold, small capitals and the value.
+// - label: what a screen reader says for the chart.
+export function holdChartTexts(hold: Pick<HoldData, 'symbol' | 'held'>, from: string, to: string): { end: [string, string]; label: string } {
+  return {
+    end: hold.held ? ['Still', 'holding?'] : ['Sold', to],
+    label: `The twelve months of 2026. Gold from ${from}, the day you bought $${hold.symbol}, to ${hold.held ? 'today: no full sale was seen' : `${to}, the day you sold it`}.`,
+  }
+}
+
+// The line under a Diamond Paw card. It no longer ends in "and never let go", for the same reason.
+export function diamondLine(why: { symbol?: string | null; days?: number }): string {
+  return `you held ${why.symbol ? `$${why.symbol}` : 'one token'} for ${why.days} days`
+}
