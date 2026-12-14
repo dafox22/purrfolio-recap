@@ -16,7 +16,7 @@ import { SOL_MINTS } from './tokens.ts'
 
 // Raised whenever the story gains or changes a field, so a stored recap of an older shape is
 // computed again instead of being shown with holes.
-export const STORY_VERSION = 16
+export const STORY_VERSION = 17
 
 export interface FirstTrade {
   // The ticker without the "$". The app adds it.
@@ -477,10 +477,19 @@ function holdSpans(input: StoryInput): Span[] {
 const longest = (spans: Span[]): Span | null => spans.reduce<Span | null>((best, span) => (!best || span.end - span.start > best.end - best.start ? span : best), null)
 const daysOf = (span: Span) => Math.floor((span.end - span.start) / (DAY_MS / 1000))
 
+// The spans of tokens that have a ticker: only those can be named on screen 4 and on the card.
+const named = (input: StoryInput, spans: Span[]) => spans.filter((span) => cleanSymbol(input.symbolOf(span.token)))
+
+// The hold screen 4 shows, or null when it is skipped.
+function shownHold(input: StoryInput, spans: Span[]): Span | null {
+  const found = longest(named(input, spans))
+  return found && daysOf(found) >= MIN_HOLD_DAYS ? found : null
+}
+
 // Screen 4: the longest hold of a token that has a ticker.
 function longestHold(input: StoryInput, spans: Span[]): Hold | null {
-  const found = longest(spans.filter((span) => cleanSymbol(input.symbolOf(span.token))))
-  if (!found || daysOf(found) < MIN_HOLD_DAYS) return null
+  const found = shownHold(input, spans)
+  if (!found) return null
   const yearEnd = Date.UTC(input.year + 1, 0, 1) / 1000
   const lastDay = Math.round((Date.UTC(input.year + 1, 0, 1) - Date.UTC(input.year, 0, 1)) / DAY_MS) - 1
   // On the phone's calendar the first trades of the year can still be the old year, and the
@@ -628,11 +637,18 @@ function card(input: StoryInput, parts: { ranked: Ranked[]; spans: Span[]; dna: 
   if (trades === 0) return null
 
   // A token is named only when enough wallets hold it. Without holder numbers every ticker passes.
+  // The card never hides a token the story already named on its own screen, and never names
+  // another one in its place (metrics check, N8: screen 3 said $AAA and the card "Most traded:
+  // $BBB", screen 4 named the token and the card said "one token").
   const nameable = (token: string) => !input.holdersOf || (input.holdersOf(token).today ?? 0) >= NAMEABLE_HOLDERS
+  const shownTop = topTokens(parts.ranked) ? parts.ranked[0].token : null
+  const shownHoldToken = shownHold(input, parts.spans)?.token ?? null
 
   // 1 Diamond Paw: a real hold. No wrapped majors, the token still trades, and the wallets did
-  // something with it on the way, so a forgotten bag does not count.
-  const real = longest(parts.spans.filter((span) => input.aliveOf(span.token) && span.moves > 0 && input.groupOf?.(span.token) !== 'majors'))
+  // something with it on the way, so a forgotten bag does not count. Only tokens with a ticker,
+  // like screen 4: so the Diamond hold is never longer than the hold screen 4 and the card's
+  // "Longest hold" show (N8: "held one token for 346 days" next to "Longest hold: 20 days").
+  const real = longest(named(input, parts.spans).filter((span) => input.aliveOf(span.token) && span.moves > 0 && input.groupOf?.(span.token) !== 'majors'))
   // 6 Zoomies: a hold that is still open and younger than two days says nothing yet.
   const judged = parts.spans.filter((span) => !span.held || span.end - span.start >= SHORT_HOLD_SECONDS)
   const short = judged.filter((span) => span.end - span.start < SHORT_HOLD_SECONDS).length
@@ -661,7 +677,7 @@ function card(input: StoryInput, parts: { ranked: Ranked[]; spans: Span[]; dna: 
 
   const why: Card['why'] = {}
   if (type === 'diamond' && real) {
-    why.symbol = nameable(real.token) ? cleanSymbol(input.symbolOf(real.token)) : null
+    why.symbol = nameable(real.token) || real.token === shownHoldToken ? cleanSymbol(input.symbolOf(real.token)) : null
     why.days = daysOf(real)
     why.held = real.held
   } else if (type === 'scout' && parts.early) {
@@ -681,7 +697,8 @@ function card(input: StoryInput, parts: { ranked: Ranked[]; spans: Span[]; dna: 
     type,
     why,
     tokens: tradedTokens(input, 'any').length,
-    mostTraded: parts.ranked.find((entry) => nameable(entry.token))?.symbol ?? null,
+    // The winner of screen 3, or nothing: never a token further down the list.
+    mostTraded: parts.ranked[0] && (parts.ranked[0].token === shownTop || nameable(parts.ranked[0].token)) ? parts.ranked[0].symbol : null,
     busiestMonth,
   }
 }

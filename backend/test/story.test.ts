@@ -276,10 +276,46 @@ test('Diamond Paw: a long hold of a living token the wallet kept working with', 
   assert.deepEqual(card.why, { symbol: 'JUP', days: 338, held: true })
   // A forgotten bag (one buy, nothing since) is not a real hold.
   assert.equal(story(held.slice(0, 1)).card!.type, 'loaf')
-  // Under 1,000 holders the token is not named.
+  // Under 1,000 holders the token is still named when screen 4 already names it.
   const quiet = buildStory({ ...base(held), holdersOf: () => ({ today: 300, chart: [] }) }).card!
-  assert.deepEqual(quiet.why, { symbol: null, days: 338, held: true })
+  assert.deepEqual(quiet.why, { symbol: 'JUP', days: 338, held: true })
+  // Only one token traded, so there is no screen 3, and under 1,000 holders it is not named.
   assert.equal(quiet.mostTraded, null)
+  // A longer forgotten bag of $WIF is screen 4; the Diamond hold is $JUP and is not named there.
+  const bag = [amounts('buy', at(0, 2), [[WSOL, 1]], [['wif', 100]]), ...held]
+  const other = buildStory({ ...base(bag), holdersOf: () => ({ today: 300, chart: [] }) })
+  assert.equal(other.hold!.symbol, 'WIF')
+  assert.equal(other.card!.type, 'diamond')
+  assert.deepEqual(other.card!.why, { symbol: null, days: 338, held: true })
+})
+
+test('the card agrees with the story: the most traded token and the Diamond hold (metrics check, N8)', () => {
+  const buy = (token: string, month: number, day: number) => decision('buy', at(month, day), [[WSOL, 50]], [[token, 50]])
+  for (const token of ['jup', 'wif', 'bonk']) dead.add(token)
+  // $JUP wins screen 3 with 200 holders, $WIF has 5,000.
+  const trades = [buy('jup', 0, 1), buy('jup', 0, 2), buy('jup', 0, 3), buy('jup', 0, 4), buy('wif', 1, 1), buy('wif', 1, 2), buy('wif', 1, 3), buy('bonk', 2, 1)]
+  const holders = (token: string) => ({ today: token === 'jup' ? 200 : 5000, chart: [] })
+  const shown = buildStory({ ...base(trades), holdersOf: holders })
+  assert.equal(shown.top!.tokens[0].symbol, 'JUP')
+  assert.equal(shown.card!.mostTraded, 'JUP')
+  // Without screen 3 (two tokens only) $JUP is not named, and $WIF does not take its place.
+  const few = buildStory({ ...base(trades.slice(0, 7)), holdersOf: holders })
+  assert.equal(few.top, null)
+  assert.equal(few.card!.mostTraded, null)
+  dead.clear()
+
+  // A token without a ticker held 346 days with a buy on the way, and $JUP held 20 days.
+  const holds = [
+    amounts('buy', at(0, 1), [[WSOL, 1]], [['nameless', 100]]),
+    amounts('buy', at(1, 1), [[WSOL, 1]], [['nameless', 50]]),
+    amounts('buy', at(5, 1), [[WSOL, 1]], [['jup', 100]]),
+    amounts('buy', at(5, 5), [[WSOL, 1]], [['jup', 50]]),
+    amounts('sell', at(5, 21), [['jup', 150]], [[WSOL, 2]]),
+  ]
+  const result = story(holds)
+  assert.equal(result.hold!.days, 20)
+  // The nameless hold cannot make a Diamond Paw that screen 4 never showed.
+  assert.notEqual(result.card!.type, 'diamond')
 })
 
 test('Night Shift Cat and Zoomies: late trades, and holds under two days', () => {
