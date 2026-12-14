@@ -110,7 +110,7 @@ export function createApp(options: AppOptions) {
       return c.json({ error: result.reason }, 401)
     }
     console.log('sign in ok')
-    return c.json({ address: result.address, token: result.token, expiresAt: result.expiresAt })
+    return c.json({ address: result.address, token: result.token, expiresAt: result.expiresAt, seeker: result.seeker })
   })
 
   app.post('/wallets/check', async (c) => {

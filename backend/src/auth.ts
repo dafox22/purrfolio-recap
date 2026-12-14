@@ -31,7 +31,9 @@ export interface SignInFields {
   chainId: string | null
 }
 
-export type VerifyResult = { ok: true; address: string; token: string; expiresAt: number } | { ok: false; reason: string }
+// seeker: whether the wallet holds a Seeker Genesis Token, null when the node could not say. The
+// app shows how many wallets it may add with it (14 Dec); the server still decides on its own.
+export type VerifyResult = { ok: true; address: string; token: string; expiresAt: number; seeker: boolean | null } | { ok: false; reason: string }
 
 // A session: the signed in wallet, and whether it held a Seeker Genesis Token at sign in. null:
 // not known (a token from before 13 Dec, or the RPC node did not answer at sign in).
@@ -149,7 +151,7 @@ export class Auth {
         console.log('seeker genesis token not checked: rpc failed')
       }
     }
-    return { ok: true, address: input.address, token: this.sign(input.address, expiresAt, seeker), expiresAt }
+    return { ok: true, address: input.address, token: this.sign(input.address, expiresAt, seeker), expiresAt, seeker }
   }
 
   // A nonce works once. Asked only after the signature was found good, so only a real sign in

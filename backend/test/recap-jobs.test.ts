@@ -4,7 +4,7 @@ import type { Auth } from '../src/auth.ts'
 import { CallCapError, Coingecko } from '../src/coingecko.ts'
 import { MemoryJobStore } from '../src/job-store.ts'
 import { Market } from '../src/market.ts'
-import { canonicalTimeZone, DAY_MAX_CALLS, JOB_MAX_CALLS, MAX_PARTIAL_TRIES, MONTH_MAX_CALLS, nextPollMs, NO_SEEKER_SHARE, OWNER_MAX_DAY_CALLS, RecapJobs, RecapRefused } from '../src/recap-jobs.ts'
+import { canonicalTimeZone, DAY_MAX_CALLS, EXAMPLE_WALLET, JOB_MAX_CALLS, MAX_PARTIAL_TRIES, MONTH_MAX_CALLS, nextPollMs, NO_SEEKER_SHARE, OWNER_MAX_DAY_CALLS, RecapJobs, RecapRefused } from '../src/recap-jobs.ts'
 import { createApp, MAX_DRAIN_HOPS, publicJob } from '../src/routes.ts'
 import { MemoryStore } from '../src/store.ts'
 import { TokenInfos } from '../src/token-info.ts'
@@ -863,6 +863,15 @@ test('one wallet adds ten different wallets for good, the signed in wallet is no
   await assert.rejects(jobs.start(WALLET, [added[10]], 'UTC'), refusal('wallets'), 'days later too, and without the signed in wallet in the set')
   await jobs.start(WALLET, [WALLET, added[3], added[7]], 'UTC')
   await jobs.start(OTHER, [OTHER, added[10]], 'UTC')
+  await jobs.idle()
+})
+
+test('the example wallet is not an added wallet: one wallet without a Seeker token still adds its own (UI check T2)', async () => {
+  const { jobs } = setup(fakeCoingecko([]))
+  const one = { addedWallets: 1, seeker: false }
+  await jobs.start(WALLET, [WALLET, EXAMPLE_WALLET], 'UTC', one)
+  await jobs.start(WALLET, [WALLET, EXAMPLE_WALLET, 'mine'], 'UTC', one)
+  await assert.rejects(jobs.start(WALLET, [WALLET, EXAMPLE_WALLET, 'mine', 'second'], 'UTC', one), refusal('wallets'), 'a second own wallet is still one too many')
   await jobs.idle()
 })
 

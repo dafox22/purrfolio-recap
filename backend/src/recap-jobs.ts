@@ -68,6 +68,11 @@ export const OWNER_MAX_DAY_CALLS = 1_000
 // (Foxy, 13 Dec). Marks it added before keep working; only a new one past the number is refused.
 export const OWNER_MAX_ADDED_WALLETS = 10
 export const OWNER_MAX_ADDED_WALLETS_NO_SEEKER = 1
+// The example wallet the app offers on "Not much data" (mobile/constants/app-config.ts,
+// exampleWallet). It is not counted as an added wallet (UI check T2, 14 Dec): without a Seeker
+// Genesis Token it took the one place for good, and a judge could not add a wallet of their own.
+// It is one public wallet, read once and kept, so it adds no calls.
+export const EXAMPLE_WALLET = 'AdcvkciZKEn3KtmVhohqfT5njJ9p3PFTubz1VXpJ8XfB'
 // A signed in wallet without a Seeker Genesis Token starts a new recap only while the day's and
 // the month's calls are under this share of the stops (security check, 14 Dec): new wallets cost
 // nothing to make, a Seeker does, so a script with many new wallets can never use up the calls
@@ -212,7 +217,7 @@ export class RecapJobs {
       this.log('recap refused: daily calls')
       throw new RecapRefused('daily')
     }
-    const marks = wallets.filter((wallet) => wallet !== owner).map((wallet) => createHmac('sha256', this.markSecret).update(wallet).digest('hex').slice(0, 32))
+    const marks = wallets.filter((wallet) => wallet !== owner && wallet !== EXAMPLE_WALLET).map((wallet) => createHmac('sha256', this.markSecret).update(wallet).digest('hex').slice(0, 32))
     const share = limits.seeker === false ? NO_SEEKER_SHARE : 1
     const job: Job = {
       id: randomBytes(12).toString('hex'),

@@ -379,7 +379,8 @@ test('SKR never gets "You were early" or a Scout card: nearly every Seeker owner
   // It is the mint address that counts: another token with the same ticker and the same chart is early.
   symbols.copy = 'SKR'
   const copy = buildStory({ ...base(boughtInJanuary('copy')), holdersOf: holdersOnly('copy', 46_249, skrChart) })
-  assert.deepEqual([copy.early!.kind, copy.early!.symbol, copy.early!.from, copy.early!.times], ['early', 'SKR', 230, 202])
+  // 46,000 / 230 from the rounded numbers on the screen, not 202 from the exact counts.
+  assert.deepEqual([copy.early!.kind, copy.early!.symbol, copy.early!.from, copy.early!.to, copy.early!.times], ['early', 'SKR', 230, 46_000, 200])
   assert.equal(copy.card!.type, 'scout')
 })
 

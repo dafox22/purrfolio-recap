@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import type { DnaResult } from '../src/dna.ts'
 import { buildDna, type DnaTrade } from '../src/story-dna.ts'
-import { buildEarly, roundHolders, type EarlyCandidate } from '../src/story-early.ts'
+import { buildEarly, roundHolders, shownTimes, type EarlyCandidate } from '../src/story-early.ts'
 import type { HolderPoint } from '../src/token-info.ts'
 
 // `count` trades of one token in one month.
@@ -176,4 +176,16 @@ test('you were early: the better situation wins before the bigger growth', () =>
   assert.equal(buildEarly([wave, candidate({})], NOW)!.symbol, 'BONK')
   // Without an early buy the wave goes before the token the wallets already had.
   assert.equal(buildEarly([had, wave], NOW)!.symbol, 'JUP')
+})
+
+test('the growth on the disc comes from the two rounded numbers next to it (UI check L8)', () => {
+  // 1,312 holders at the buy and 225,000 today: the exact growth says 171x, the screen shows
+  // "from 1,300 holders to 230,000", so the disc says 176x.
+  assert.equal(roundHolders(1312), 1300)
+  assert.equal(roundHolders(225_000), 230_000)
+  assert.equal(shownTimes(1300, 230_000), 176)
+  assert.equal(shownTimes(0, 5000), 0)
+  for (const early of [buildEarly([candidate({})], NOW)!, buildEarly([candidate({ symbol: 'WIF', chart: chartOf([900, 1000, 1100, 5000, 30_000]) })], NOW)!]) {
+    assert.equal(early.times, Math.floor(early.to / early.from))
+  }
 })

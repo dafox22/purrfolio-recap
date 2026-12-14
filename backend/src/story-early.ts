@@ -18,7 +18,8 @@ export interface Early {
   symbol: string
   // Month of the first buy on the phone's calendar.
   month: number
-  // How many times more holders there are today, rounded down.
+  // How many times more holders there are today, rounded down, from the two rounded numbers the
+  // screen shows (UI check L8, 14 Dec): 1,300 to 230,000 says 176x, not the 171x of the exact counts.
   times: number
   // Holders at the reading closest to the buy and today, rounded: the chart has one point a week.
   from: number
@@ -71,6 +72,12 @@ export function roundHolders(count: number): number {
   return Math.round(count / unit) * unit
 }
 
+// The growth the screen names, from the rounded numbers it shows next to it. The kind of the buy
+// is still decided on the exact counts.
+export function shownTimes(from: number, to: number): number {
+  return from > 0 ? Math.floor(to / from) : 0
+}
+
 export function buildEarly(candidates: EarlyCandidate[], now: number): Early | null {
   let best: { candidate: EarlyCandidate; atBuy: number; today: number; growth: number; index: number; kind: EarlyKind } | null = null
   for (const candidate of candidates) {
@@ -106,13 +113,15 @@ export function buildEarly(candidates: EarlyCandidate[], now: number): Early | n
   // The point of the buy always stays on the line.
   const joined = best.index - start
   const kept = points.filter((_, i) => i % step === 0 || i === points.length - 1 || i === joined)
+  const from = roundHolders(best.atBuy)
+  const to = roundHolders(best.today)
   return {
     kind: best.kind,
     symbol: best.candidate.symbol,
     month: best.candidate.month,
-    times: Math.floor(best.growth),
-    from: roundHolders(best.atBuy),
-    to: roundHolders(best.today),
+    times: shownTimes(from, to),
+    from,
+    to,
     line: kept.map((point) => point[1]),
     dates: kept.map((point) => point[0]),
     you: span > 0 ? (points[joined][0] - points[0][0]) / span : 0,

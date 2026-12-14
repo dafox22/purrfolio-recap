@@ -120,7 +120,7 @@ async function signIn(auth: Auth, wallet = testWallet()) {
   )
   const result = await auth.verifySignIn({ address: wallet.address, signedMessage: message, signature: sign(null, message, wallet.privateKey) })
   assert.ok(result.ok)
-  return { wallet, token: result.token }
+  return { wallet, token: result.token, seeker: result.seeker }
 }
 
 test('the sign in token says whether the wallet held an SGT; a failing node still signs in, saying nothing', async () => {
@@ -134,6 +134,10 @@ test('the sign in token says whether the wallet held an SGT; a failing node stil
   const unknown = await signIn(down)
   assert.equal(down.readSessionInfo(unknown.token)?.seeker, null)
   assert.equal(unknown.token.split('.').length, 3)
+  // The answer to the app says the same, so it can show how many wallets it may add.
+  assert.equal((await signIn(yes)).seeker, true)
+  assert.equal((await signIn(no)).seeker, false)
+  assert.equal((await signIn(down)).seeker, null)
 })
 
 test('the flag cannot be changed, added or taken away; a token from before still works', async () => {
