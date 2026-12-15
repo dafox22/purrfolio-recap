@@ -51,8 +51,9 @@ export default function Opener() {
     }
     setBusy(true)
     try {
+      // A good sign in stays on the opener (build 14): it turns into the signed in state, "Open my
+      // Recap" and "Add more wallets", and the recap loads only when "Open my Recap" is tapped.
       await session.signIn()
-      leave(() => router.push('/loading'))
     } catch (error) {
       setProblem(signInProblem(error))
     } finally {

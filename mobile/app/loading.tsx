@@ -15,9 +15,9 @@ import { useRecapJob, type Refused as RefusedReason } from '@/features/recap/use
 import { setStoryJob, STORY_KEY } from '@/features/recap/use-story'
 import { useSession } from '@/features/session/session-provider'
 
-// Loading after sign in (board F02_Load) and its slow state (board V02_LoadSlow). When the recap
-// is ready Mittens sits down and says so, then the screen fades and lifts away and the intro comes
-// (Foxy, 10 Dec).
+// Loading after "Open my Recap" on the opener (board F02_Load) and its slow state (board
+// V02_LoadSlow). When the recap is ready Mittens sits down and says so, then the screen fades and
+// lifts away and the intro comes (Foxy, 10 Dec).
 // A recap that is not ready after 5 s gets a pill under the progress dots: the place in line and
 // the time waited so far (Foxy, 10 Dec). The pill stays on the slow state and keeps counting.
 
