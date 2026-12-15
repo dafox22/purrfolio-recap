@@ -4,7 +4,7 @@ Your year on Solana, told like a story. Sign in with your wallet on a Solana See
 
 Purrfolio Recap is a new app, built from scratch during the hackathon window (from 1 December 2026) for the Superteam Long Tail track "Seeker Mobile Apps with Coingecko Data". It is separate from the existing Purrfolio app.
 
-**Download the APK:** [purrfolio-recap.apk](https://github.com/dafox22/purrfolio-recap/releases/download/v1.0.2/purrfolio-recap.apk), build 12 ([release v1.0.2](https://github.com/dafox22/purrfolio-recap/releases/tag/v1.0.2)). It runs on Android phones (arm64) and on standard Android emulators (x86_64). The app is the same as build 11: build 12 only adds x86_64.
+**Download the APK:** [purrfolio-recap.apk](https://github.com/dafox22/purrfolio-recap/releases/download/v1.0.3/purrfolio-recap.apk), build 13 ([release v1.0.3](https://github.com/dafox22/purrfolio-recap/releases/tag/v1.0.3)). It runs on Android phones (arm64) and on standard Android emulators (x86_64).
 
 The arm64-only build 11 is still there: [purrfolio-recap.apk](https://github.com/dafox22/purrfolio-recap/releases/download/v1.0.1/purrfolio-recap.apk) ([release v1.0.1](https://github.com/dafox22/purrfolio-recap/releases/tag/v1.0.1)), for a Seeker, other phones or an emulator on an Apple Silicon Mac.
 
@@ -20,7 +20,7 @@ Screens from a Solana Seeker, with the recap of the example wallet below.
 
 ## Try it in 60 seconds
 
-1. Install the [APK](https://github.com/dafox22/purrfolio-recap/releases/download/v1.0.2/purrfolio-recap.apk) and tap **See an example Recap**. It needs no wallet and no sign in, and shows the full story of `AdcvkciZKEn3KtmVhohqfT5njJ9p3PFTubz1VXpJ8XfB`.
+1. Install the [APK](https://github.com/dafox22/purrfolio-recap/releases/download/v1.0.3/purrfolio-recap.apk) and tap **See an example Recap**. It needs no wallet and no sign in, and shows the full story of `AdcvkciZKEn3KtmVhohqfT5njJ9p3PFTubz1VXpJ8XfB`.
 2. For your own recap, sign in with any wallet: the Seeker's own wallet, or the Fake Wallet on an emulator. The first time takes around 15 seconds. A wallet with thousands of trades can take a minute or more, and then **Notify me** tells you when it is ready.
 3. A wallet with no trades in 2026 gets "Not much data". **Try a real example wallet** adds the example wallet to yours, so you can also see the goal and the seal.
 
