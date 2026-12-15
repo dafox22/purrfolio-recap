@@ -2,7 +2,7 @@
 
 Measured 13 Dec 2026, Coingecko Pro (Analyst plan: 500 calls a minute, 500,000 a month).
 
-Purrfolio Recap turns a Solana wallet's 2026 into a short story: trades, best and worst calls, crypto DNA, "you were early", the market mood. All of it comes from the Coingecko API, read on our server. The phone never calls Coingecko and never sees the key.
+Purrfolio Recap turns a Solana wallet's 2026 into a short story: trades, days, longest hold, crypto DNA, "you were early", the market mood. All of it comes from the Coingecko API, read on our server. The phone never calls Coingecko and never sees the key.
 
 ## Endpoints and why
 
@@ -28,8 +28,9 @@ Purrfolio Recap turns a Solana wallet's 2026 into a short story: trades, best an
 ## Credit stops
 
 - One recap: at most 1,000 calls. The heaviest of 5,000 simulated recaps took 123.
-- One signed in wallet: at most 1,000 calls per UTC day over all its new recaps. Past it a new recap is refused for that day; recaps it already has are still shown.
+- One signed in wallet: at most 5 new recaps and at most 1,000 calls per UTC day over all its new recaps. Past it a new recap is refused for that day; recaps it already has are still shown.
 - Added wallets: a signed in wallet that holds a Seeker Genesis Token may add up to 10 other wallets, any other wallet 1. The server checks the token on Solana at sign in and keeps the answer only in the signed session token.
+- A wallet without a Seeker Genesis Token starts a new recap only while the day's and the month's calls are under 60 % of the stops below. Past that its recap waits for the next day, so the rest is kept for Seeker owners. A recap whose wallets were all read before is never held back by this.
 - One UTC day: 125,000 calls. A recap asked for after that is not refused: it waits in line and starts by itself at 00:00 UTC, first asked first.
 - One month: 470,000 calls, below the plan's 500,000. Past it no new recap starts; every stored recap is still shown.
 - Every call counts, also the shared ones and the daily lists.

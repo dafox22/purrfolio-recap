@@ -1,5 +1,5 @@
 // DNA groups: maps one token to exactly one group from its Coingecko categories.
-// Rules: docs/build-notes.md section 11 ("DNA groups"), with the order Foxy set on 9 Dec 2026:
+// Rules: docs/research/dna-categories.md, with the order Foxy set on 9 Dec 2026:
 // Cat coins, Memecoins, DePIN, AI agents, RWA, Gaming, Infrastructure, DeFi, Majors.
 // The first group in that order that matches wins.
 //
