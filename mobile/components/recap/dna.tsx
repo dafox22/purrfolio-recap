@@ -190,7 +190,7 @@ export function Dna({ dna }: { dna: DnaData }) {
           </Disc>
         </View>
       </View>
-      <SerifLine text={dna.mixed ? 'no clear favorite' : words.serif} size={44 * scale} style={{ marginTop: 22, maxWidth: 220 * scale }} />
+      <SerifLine text={dna.mixed ? 'no clear favorite' : words.serif} size={44 * scale} fit={220 * scale} style={{ marginTop: 22, maxWidth: 220 * scale }} />
       <WarmLine text={dna.mixed ? 'Why pick just one?' : words.warm} style={{ maxWidth: 222 * scale }} />
       {/* A tap anywhere outside the chart lets the picked block go. */}
       {picked ? <Pressable accessible={false} onPress={() => setPicked(null)} style={StyleSheet.absoluteFill} /> : null}

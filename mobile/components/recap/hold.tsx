@@ -226,7 +226,7 @@ export function Hold({ hold }: { hold: HoldData }) {
           </View>
         ) : null}
       </View>
-      <SerifLine text={words} size={44 * scale} style={{ marginTop: 30, maxWidth: disc ? 200 * scale : undefined }} />
+      <SerifLine text={words} size={44 * scale} fit={disc ? 200 * scale : width} style={{ marginTop: 30, maxWidth: disc ? 200 * scale : undefined }} />
       <WarmLine text={long ? 'Patience looks good on you.' : 'Swing mode on?'} />
       <View style={{ marginTop: 'auto' }}>
         <MonthChart hold={hold} width={width} />

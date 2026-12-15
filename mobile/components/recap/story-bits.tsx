@@ -5,6 +5,7 @@ import { inMyVoice, useSnapshot, useStill } from '@/components/recap/snapshot'
 import { Fade } from '@/components/recap/motion'
 import Svg, { Circle, Defs, RadialGradient, Stop } from 'react-native-svg'
 import { colors, easeOut, fonts } from '@/constants/theme'
+import { fitSize, wordsOf } from '@/features/recap/fit-words'
 
 // Small pieces the story screens share.
 
@@ -173,12 +174,29 @@ export function SoftLight({ size, stops, id }: { size: number; stops: { at: numb
 }
 
 // The milk serif words next to the giant number, like "days" or "of your active days".
-export function SerifLine({ text, size, delay = 500, style }: { text: string; size: number; delay?: number; style?: StyleProp<ViewStyle> }) {
+// With fit (the width of the line) a word too wide for it makes the font smaller, so a word
+// never breaks in the middle (final check M3 and L6, build 11).
+export function SerifLine({ text, size, fit, delay = 500, style }: { text: string; size: number; fit?: number; delay?: number; style?: StyleProp<ViewStyle> }) {
   // On the share image these words go on in the user's own voice, like the gold line above them.
   const snapshot = useSnapshot()
+  const shown = snapshot ? inMyVoice(text) : text
+  // The width of the widest word at the full size, measured on rows that never wrap.
+  const [widest, setWidest] = useState<number | null>(null)
+  const fontSize = fit === undefined ? size : fitSize(size, fit, widest)
+  const font = { fontFamily: fonts.serif, color: colors.milk }
   return (
     <Fade delay={delay} style={style}>
-      <Text style={{ fontFamily: fonts.serif, fontSize: size, lineHeight: size * 1.05, color: colors.milk }}>{snapshot ? inMyVoice(text) : text}</Text>
+      {fit !== undefined ? (
+        <Text
+          accessible={false}
+          importantForAccessibility="no-hide-descendants"
+          style={[font, styles.measure, { fontSize: size, lineHeight: size * 1.05 }]}
+          onTextLayout={(event) => setWidest(Math.max(0, ...event.nativeEvent.lines.map((line) => line.width)))}
+        >
+          {wordsOf(shown).join('\n')}
+        </Text>
+      ) : null}
+      <Text style={[font, { fontSize, lineHeight: fontSize * 1.05, opacity: fit !== undefined && widest === null ? 0 : 1 }]}>{shown}</Text>
     </Fade>
   )
 }
