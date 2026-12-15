@@ -4,7 +4,7 @@ Your year on Solana, told like a story. Sign in with your wallet on a Solana See
 
 Purrfolio Recap is a new app, built from scratch during the hackathon window (from 1 December 2026) for the Superteam Long Tail track "Seeker Mobile Apps with Coingecko Data". It is separate from the existing Purrfolio app.
 
-**Download the APK:** [purrfolio-recap.apk](https://github.com/dafox22/purrfolio-recap/releases/download/v1.0.3/purrfolio-recap.apk), build 13 ([release v1.0.3](https://github.com/dafox22/purrfolio-recap/releases/tag/v1.0.3)). It runs on Android phones (arm64) and on standard Android emulators (x86_64).
+**Download the APK:** [purrfolio-recap.apk](https://github.com/dafox22/purrfolio-recap/releases/download/v1.0.4/purrfolio-recap.apk), build 14 ([release v1.0.4](https://github.com/dafox22/purrfolio-recap/releases/tag/v1.0.4)). It runs on Android phones (arm64) and on standard Android emulators (x86_64).
 
 **On a Solana Seeker:** live in the Solana dApp Store as **2026 Recap by Purrfolio**. The store can have an older build than the APK above.
 
@@ -22,8 +22,8 @@ Screens from a Solana Seeker, with the recap of the example wallet below.
 
 ## Try it in 60 seconds
 
-1. Install the [APK](https://github.com/dafox22/purrfolio-recap/releases/download/v1.0.3/purrfolio-recap.apk) and tap **See an example Recap**. It needs no wallet and no sign in, and shows the full story of `AdcvkciZKEn3KtmVhohqfT5njJ9p3PFTubz1VXpJ8XfB`.
-2. For your own recap, sign in with any wallet: the Seeker's own wallet, or the Fake Wallet on an emulator. The first time takes around 15 seconds. A wallet with thousands of trades can take a minute or more, and then **Notify me** tells you when it is ready.
+1. Install the [APK](https://github.com/dafox22/purrfolio-recap/releases/download/v1.0.4/purrfolio-recap.apk) and tap **See an example Recap**. It needs no wallet and no sign in, and shows the full story of `AdcvkciZKEn3KtmVhohqfT5njJ9p3PFTubz1VXpJ8XfB`.
+2. For your own recap, sign in with any wallet: the Seeker's own wallet, or the Fake Wallet on an emulator. Then tap **Open my Recap**. The first time takes around 15 seconds. A wallet with thousands of trades can take a minute or more, and then **Notify me** tells you when it is ready.
 3. A wallet with no trades in 2026 gets "Not much data". **Try a real example wallet** adds the example wallet to yours, so you can also see the goal and the seal.
 
 The example wallet is a real Solana wallet we picked at random from recent traders, one that traded from January to December. No name is attached to it and its trades are real onchain data. It is not a recommendation. After signing in, a wallet that holds a Seeker Genesis Token can paste other public Solana addresses under "Add more wallets", up to 10 wallets in one recap. Any other wallet gets the recap of the wallet it signed in with. The example wallet does not count.
