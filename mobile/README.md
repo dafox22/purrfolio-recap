@@ -38,8 +38,10 @@ The app talks to the hosted backend. The [main README](../README.md#run-it-yours
 
 ```bash
 npx expo prebuild -p android
-(cd android && ./gradlew :app:assembleRelease -PreactNativeArchitectures=arm64-v8a)
+(cd android && ./gradlew :app:assembleRelease -PreactNativeArchitectures=arm64-v8a,x86_64)
 ```
+
+The APK carries arm64-v8a for phones and x86_64 for standard Android emulators (build 12 on). Builds up to 11 were arm64-v8a only.
 
 [`scripts/sign-release.sh`](scripts/sign-release.sh) then signs it with our release key, which is not in this repo.
 

@@ -4,7 +4,11 @@ Your year on Solana, told like a story. Sign in with your wallet on a Solana See
 
 Purrfolio Recap is a new app, built from scratch during the hackathon window (from 1 December 2026) for the Superteam Long Tail track "Seeker Mobile Apps with Coingecko Data". It is separate from the existing Purrfolio app.
 
-**Download the APK:** [purrfolio-recap.apk](https://github.com/dafox22/purrfolio-recap/releases/download/v1.0.1/purrfolio-recap.apk), build 11 ([release v1.0.1](https://github.com/dafox22/purrfolio-recap/releases/tag/v1.0.1))
+**Download the APK:** [purrfolio-recap.apk](https://github.com/dafox22/purrfolio-recap/releases/download/v1.0.2/purrfolio-recap.apk), build 12 ([release v1.0.2](https://github.com/dafox22/purrfolio-recap/releases/tag/v1.0.2)). It runs on Android phones (arm64) and on standard Android emulators (x86_64). The app is the same as build 11: build 12 only adds x86_64.
+
+The arm64-only build 11 is still there: [purrfolio-recap.apk](https://github.com/dafox22/purrfolio-recap/releases/download/v1.0.1/purrfolio-recap.apk) ([release v1.0.1](https://github.com/dafox22/purrfolio-recap/releases/tag/v1.0.1)), for a Seeker, other phones or an emulator on an Apple Silicon Mac.
+
+**Where we tested it:** on a Solana Seeker and on an Android emulator on a Mac (Apple Silicon, arm64). We had no Windows PC, so we could not try it on a Windows emulator (x86_64).
 
 **Demo video:** TODO (link)
 
@@ -16,7 +20,7 @@ Screens from a Solana Seeker, with the recap of the example wallet below.
 
 ## Try it in 60 seconds
 
-1. Install the [APK](https://github.com/dafox22/purrfolio-recap/releases/download/v1.0.1/purrfolio-recap.apk) and sign in with any wallet: the Seeker's own wallet, or the Fake Wallet on an emulator.
+1. Install the [APK](https://github.com/dafox22/purrfolio-recap/releases/download/v1.0.2/purrfolio-recap.apk) and sign in with any wallet: the Seeker's own wallet, or the Fake Wallet on an emulator.
 2. A wallet with no trades in 2026 gets "Not much data". Tap **Try a real example wallet**.
 3. The app adds `AdcvkciZKEn3KtmVhohqfT5njJ9p3PFTubz1VXpJ8XfB` and builds its recap. The first time takes around 15 seconds. A wallet with thousands of trades can take a minute or more, and then **Notify me** tells you when it is ready.
 

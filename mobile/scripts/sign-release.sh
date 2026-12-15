@@ -3,7 +3,7 @@
 # The key and its password live outside the repo (default: ~/purrfolio-keys). Never copy them here.
 # The same key signs every version: without it no update can ever be published.
 #
-# Run from `mobile` after `(cd android && ./gradlew :app:assembleRelease -PreactNativeArchitectures=arm64-v8a)`.
+# Run from `mobile` after `(cd android && ./gradlew :app:assembleRelease -PreactNativeArchitectures=arm64-v8a,x86_64)`.
 set -e
 
 KEYS="${RECAP_KEYS:-$HOME/purrfolio-keys}"

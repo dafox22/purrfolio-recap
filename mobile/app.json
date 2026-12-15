@@ -2,7 +2,7 @@
   "expo": {
     "name": "Recap",
     "slug": "purrfolio-recap",
-    "version": "1.0.0",
+    "version": "1.0.2",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
     "scheme": "purrfolio-recap",
@@ -52,7 +52,7 @@
       ],
       "predictiveBackGestureEnabled": false,
       "package": "app.purrfolio.recap",
-      "versionCode": 11,
+      "versionCode": 12,
       "allowBackup": false,
       "permissions": ["android.permission.POST_NOTIFICATIONS"]
     },
