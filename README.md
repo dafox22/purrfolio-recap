@@ -6,6 +6,8 @@ Purrfolio Recap is a new app, built from scratch during the hackathon window (fr
 
 **Download the APK:** [purrfolio-recap.apk](https://github.com/dafox22/purrfolio-recap/releases/download/v1.0.3/purrfolio-recap.apk), build 13 ([release v1.0.3](https://github.com/dafox22/purrfolio-recap/releases/tag/v1.0.3)). It runs on Android phones (arm64) and on standard Android emulators (x86_64).
 
+**On a Solana Seeker:** Purrfolio Recap is also in the Solana dApp Store. Search for "Purrfolio Recap" there, or open `solanadappstore://details?id=app.purrfolio.recap` on the phone (a link of the store, it does not open in a web browser). The store can have an older build than the APK above.
+
 The arm64-only build 11 is still there: [purrfolio-recap.apk](https://github.com/dafox22/purrfolio-recap/releases/download/v1.0.1/purrfolio-recap.apk) ([release v1.0.1](https://github.com/dafox22/purrfolio-recap/releases/tag/v1.0.1)), for a Seeker, other phones or an emulator on an Apple Silicon Mac.
 
 **Where we tested it:** on a Solana Seeker and on an Android emulator on a Mac (Apple Silicon, arm64). We had no Windows PC, so we could not try it on a Windows emulator (x86_64).
