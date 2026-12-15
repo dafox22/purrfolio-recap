@@ -10,7 +10,8 @@ import {
 export class AppConfig {
   // Recap's own host. purrfolioapp.com belongs to the Purrfolio app (its assetlinks.json names only
   // that app), and the dApp Store refused Recap twice because the wallet showed it (14 Dec).
-  // recap.purrfolioapp.com has an assetlinks.json for this package and signing key.
+  // recap.purrfolioapp.com has an assetlinks.json for this package and signing key. With it Recap
+  // passed and is live in the dApp Store as "2026 Recap by Purrfolio".
   static host = 'recap.purrfolioapp.com'
   static website = `https://${AppConfig.host}`
   // What the wallet shows in its connect and sign in sheet. The Seeker wallet does not show the

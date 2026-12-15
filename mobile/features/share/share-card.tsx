@@ -123,7 +123,6 @@ export function ShareCard({ spec, story, goal, unit, id }: ShareCardProps) {
           ) : null}
           <View style={{ marginTop: 'auto', gap: 5 * unit }}>
             <Text numberOfLines={1} adjustsFontSizeToFit style={{ fontFamily: fonts.bold, fontSize: 8.5 * unit, color: colors.milk }}>
-              {/* Not "on the dApp Store": the Recap is not there yet (14 Dec). */}
               Get yours at recap.purrfolioapp.com
             </Text>
             <Text style={[label, { color: colors.muted, fontSize: 8 * unit }]}>{AppConfig.attribution.text}</Text>

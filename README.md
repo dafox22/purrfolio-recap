@@ -6,6 +6,8 @@ Purrfolio Recap is a new app, built from scratch during the hackathon window (fr
 
 **Download the APK:** [purrfolio-recap.apk](https://github.com/dafox22/purrfolio-recap/releases/download/v1.0.4/purrfolio-recap.apk), build 14 ([release v1.0.4](https://github.com/dafox22/purrfolio-recap/releases/tag/v1.0.4)). It runs on Android phones (arm64) and on standard Android emulators (x86_64).
 
+**Live demo:** the backend is hosted and running, so the APK works as it is, with no setup. Install it and tap **See an example Recap**: the full story of a real wallet, with no wallet and no sign in ([Try it in 60 seconds](#try-it-in-60-seconds)).
+
 **On a Solana Seeker:** live in the Solana dApp Store as **2026 Recap by Purrfolio**. The store can have an older build than the APK above.
 
 The arm64-only build 11 is still there: [purrfolio-recap.apk](https://github.com/dafox22/purrfolio-recap/releases/download/v1.0.1/purrfolio-recap.apk) ([release v1.0.1](https://github.com/dafox22/purrfolio-recap/releases/tag/v1.0.1)), for a Seeker, other phones or an emulator on an Apple Silicon Mac.
@@ -102,11 +104,26 @@ npm test
 npm run dev
 ```
 
+Environment variables (`backend/.env.example` describes each one):
+
+| Variable | Local run |
+|---|---|
+| `COINGECKO_API_KEY` | **Required.** Replace the placeholder with your own key. |
+| `SESSION_SECRET` | Optional. Empty: a random one, and sessions end when the backend restarts. |
+| `PORT` | Optional. Default `8787`. |
+| `SUPABASE_URL`, `SUPABASE_SECRET_KEY` | Optional. Empty: jobs and the cache live in memory. |
+| `SOLANA_MAINNET_RPC_URL` | Optional. The Seeker Genesis Token check and the seal. Empty: the public mainnet node. |
+| `SEAL_FEE_PAYER_KEY` | Optional. Empty: "Seal it onchain" is off. |
+| `FCM_SERVICE_ACCOUNT`, `TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID`, `CRON_SECRET`, `KEEP_BOT_VERDICTS` | Optional, for the hosted backend: push for "Notify me", team alerts, the daily scheduled call, keeping bot verdicts to the end of the year. |
+
+Use only your own keys, and keep `.env.local` out of git.
+
 App (a development build; Expo Go does not work with Mobile Wallet Adapter):
 
 ```bash
 cd mobile
 npm install
+npm test   # the app's unit tests
 npx expo run:android
 ```
 
