@@ -1,6 +1,6 @@
 import { useRouter } from 'expo-router'
 import { useEffect, useState } from 'react'
-import { KeyboardAvoidingView, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native'
+import { ActivityIndicator, KeyboardAvoidingView, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native'
 import { CloseIcon, PrimaryButton } from '@/components/recap/buttons'
 import { Fade, Voice } from '@/components/recap/motion'
 import { RecapScreen } from '@/components/recap/screen'
@@ -10,6 +10,7 @@ import { MAX_WALLETS, shortAddress, useSession } from '@/features/session/sessio
 
 // The wallet list behind "Add more wallets". There is no board for it: built in the opener's style.
 // Extra wallets are pasted addresses. Only the wallet you sign in with needs a signature.
+// Only for a signed in user (Foxy, 15 Dec): how many wallets there may be depends on that wallet.
 
 const SIGN_OUT_CONFIRM_MS = 4000
 
@@ -17,9 +18,11 @@ const MESSAGES = {
   invalid: 'That does not look like a Solana wallet address.',
   repeated: 'That wallet is already on the list.',
   full: 'Ten wallets is the limit.',
-  // Without a Seeker Genesis Token (UI check T2, 14 Dec; the words of build 8, Foxy).
+  // Without a Seeker Genesis Token there is only the wallet you signed in with (Foxy, 15 Dec; the
+  // words of build 8).
   one: 'Unlock up to 10 wallets with a Seeker Genesis Token.',
 }
+const CHECKING = 'Checking your Seeker Genesis Token…'
 
 export default function Wallets() {
   const router = useRouter()
@@ -34,10 +37,16 @@ export default function Wallets() {
     const timer = setTimeout(() => setLeaving(false), SIGN_OUT_CONFIRM_MS)
     return () => clearTimeout(timer)
   }, [leaving])
-  const full = session.walletCount >= session.maxWallets
+  // After a sign out there is no list: back to the opener.
+  useEffect(() => {
+    if (session.ready && !session.signedIn) router.dismissTo('/')
+  }, [router, session.ready, session.signedIn])
+  // Solana has not said yet whether more wallets may be added: the field waits for the answer.
+  const checking = session.checkingSeeker
+  const full = !checking && session.walletCount >= session.maxWallets
   const fullText = session.maxWallets < MAX_WALLETS ? MESSAGES.one : MESSAGES.full
   // After an address that could not be added the button is "Done" again, so nobody is stuck.
-  const typing = !full && text.trim().length > 0 && message === null
+  const typing = !full && !checking && text.trim().length > 0 && message === null
 
   function add() {
     const result = session.addWallet(text)
@@ -61,7 +70,7 @@ export default function Wallets() {
         <Fade delay={200} style={styles.titleRow}>
           <Text style={styles.title}>Count them together.</Text>
           <Text style={styles.count}>
-            {session.walletCount} of {session.maxWallets}
+            {checking ? session.walletCount : `${session.walletCount} of ${session.maxWallets}`}
           </Text>
         </Fade>
 
@@ -110,7 +119,12 @@ export default function Wallets() {
             </View>
           ))}
 
-          {full ? null : (
+          {checking ? (
+            <View accessibilityLiveRegion="polite" style={[styles.row, styles.inputRow]}>
+              <ActivityIndicator color={colors.gold} />
+              <Text style={[styles.rowNote, { flex: 1, marginTop: 0 }]}>{CHECKING}</Text>
+            </View>
+          ) : full ? null : (
             <View style={[styles.row, styles.inputRow]}>
               <TextInput
                 value={text}

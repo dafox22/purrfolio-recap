@@ -4,7 +4,7 @@ import { PrimaryButton } from '@/components/recap/buttons'
 import { GateScreen } from '@/components/recap/gate-screen'
 import { AppConfig } from '@/constants/app-config'
 import { gateText } from '@/features/recap/story-texts'
-import { useSession } from '@/features/session/session-provider'
+import { MAX_WALLETS, useSession } from '@/features/session/session-provider'
 
 // "Not much data" (board F02_Empty): under 10 trades or under 5 active days in 2026,
 // counted over all wallets together. No recap, and never fake or demo data.
@@ -33,7 +33,7 @@ export default function NoData() {
       voice="a quiet year so far"
       title="Not much data for"
       titleGold={session.walletCount > 1 ? 'these wallets.' : 'this wallet.'}
-      text={gateText(readAt ? Number(readAt) : null, !hasExample)}
+      text={gateText(readAt ? Number(readAt) : null, !hasExample, session.maxWallets >= MAX_WALLETS)}
       actions={hasExample ? undefined : <PrimaryButton label="Try a real example wallet" onPress={tryExample} />}
       footnote={hasExample ? undefined : 'A random real wallet. Not advice.'}
     />

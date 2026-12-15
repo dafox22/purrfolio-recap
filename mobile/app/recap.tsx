@@ -9,7 +9,7 @@ import { Attribution, RecapScreen, useLeave, useScale } from '@/components/recap
 import { SolLine } from '@/components/recap/sol-line'
 import { colors, fonts } from '@/constants/theme'
 import { peekResumeStep } from '@/features/recap/saved-story'
-import { useStory } from '@/features/recap/use-story'
+import { SOL_KEY, useStory } from '@/features/recap/use-story'
 import { shortAddress, useSession } from '@/features/session/session-provider'
 import { api } from '@/utils/api'
 
@@ -24,26 +24,30 @@ export default function Recap() {
   const { leaving, leave } = useLeave()
 
   useEffect(() => {
-    if (session.ready && !session.signedIn) router.replace('/')
-  }, [router, session.ready, session.signedIn])
+    if (session.ready && !session.signedIn && !session.example) router.replace('/')
+  }, [router, session.example, session.ready, session.signedIn])
 
   // Real Coingecko data or nothing: when the line cannot be loaded, its place stays empty.
+  // The example Recap brings the line with it (use-recap-job.ts).
   const sol = useQuery({
-    queryKey: ['sol-year'],
+    queryKey: SOL_KEY,
     queryFn: () => api.solYear(token!),
     enabled: Boolean(token),
     staleTime: 60 * 60 * 1000,
     retry: 2,
   })
 
-  if (!session.address) return <RecapScreen />
+  const greeted = session.example ? session.wallets[0] : session.address
+  if (!greeted) return <RecapScreen />
   return (
     <RecapScreen leaving={leaving}>
       <Fade delay={50} style={{ marginTop: 24 }}>
         {/* The name the wallet sent, like "alice.skr". No name: the short address. */}
-        <Text style={styles.greeting}>gm, {session.name ?? shortAddress(session.address)}</Text>
+        <Text style={styles.greeting}>gm, {(session.example ? null : session.name) ?? shortAddress(greeted)}</Text>
         {/* The recap counts the example wallet's trades too (UI check L6, 14 Dec). */}
-        {session.hasExample ? <Text style={styles.example}>With the example wallet: not only your own trades.</Text> : null}
+        {session.hasExample ? (
+          <Text style={styles.example}>{session.example ? 'An example: a random real wallet. Not advice.' : 'With the example wallet: not only your own trades.'}</Text>
+        ) : null}
       </Fade>
       <Voice text="2026 was a rollercoaster" delay={250} style={{ marginTop: 10 }} />
       <Rise delay={400} style={{ marginTop: 12, marginLeft: -4 }}>

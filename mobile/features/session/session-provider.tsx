@@ -3,24 +3,39 @@ import { isAddress } from '@solana/kit'
 import { createContext, PropsWithChildren, useCallback, useContext, useEffect, useMemo, useState } from 'react'
 import { useSeekerWallet } from '@/components/seeker-wallet-provider'
 import { AppConfig } from '@/constants/app-config'
+import { seekerRetryMs } from '@/features/session/seeker-check'
 import { forgetSavedStory } from '@/features/recap/saved-story'
-import { api } from '@/utils/api'
+import { api, ApiError } from '@/utils/api'
 
 // Who is signed in and which wallets go into the recap.
 // The signed in wallet proved itself with a signature that our server checked.
 // Extra wallets are pasted addresses: public data, no signature.
 
 export const MAX_WALLETS = 10
-// Without a Seeker Genesis Token the server lets a wallet add one wallet (backend
-// OWNER_MAX_ADDED_WALLETS_NO_SEEKER), and the example wallet is not counted (UI check T2, 14 Dec).
-const NO_SEEKER_ADDED = 1
+// Without a Seeker Genesis Token the server lets a wallet add none (backend
+// OWNER_MAX_ADDED_WALLETS_NO_SEEKER; Foxy, 15 Dec, one before), and the example wallet is not
+// counted (UI check T2, 14 Dec).
+const NO_SEEKER_ADDED = 0
 
-// How many wallets the list may hold, the signed in one included. seeker: what the server said
-// at sign in, null when it did not say (older server, a node that failed): the list then allows
-// ten and the server decides.
+// How many wallets the list may hold, the signed in one included. seeker: what the server said,
+// null while it is not known (the node did not answer at sign in). Nothing is added in that time:
+// the app shows that it is checking (checkingSeeker below).
 export function walletLimit(seeker: boolean | null, extraWallets: string[]): number {
   if (seeker !== false) return MAX_WALLETS
   return 1 + NO_SEEKER_ADDED + (extraWallets.includes(AppConfig.exampleWallet) ? 1 : 0)
+}
+
+// The pasted wallets that stay on the list when the server says whether there is a Seeker Genesis
+// Token. Without one the server would refuse the recap with them, so only the example wallet stays.
+export function walletsToKeep(seeker: boolean | null, extraWallets: string[]): string[] {
+  return seeker === false ? extraWallets.filter((item) => item === AppConfig.exampleWallet) : extraWallets
+}
+
+// May this wallet go on the list? The example wallet takes no place of its own.
+export function hasRoom(seeker: boolean | null, extraWallets: string[], address: string): boolean {
+  const next = [...extraWallets, address]
+  if (address === AppConfig.exampleWallet) return 1 + next.length <= MAX_WALLETS
+  return seeker !== null && 1 + next.length <= walletLimit(seeker, next)
 }
 const STORAGE_KEY = 'recap-session-v1'
 
@@ -32,7 +47,7 @@ interface Stored {
   extraWallets: string[]
   // True when the signed in wallet is left out of the recap (it trades like a bot).
   mainSkipped: boolean
-  // Whether the signed in wallet holds a Seeker Genesis Token, as the server said at sign in.
+  // Whether the signed in wallet holds a Seeker Genesis Token, as the server said. Null: not known yet.
   seeker: boolean | null
 }
 
@@ -54,10 +69,19 @@ interface SessionValue {
   walletCount: number
   // How many wallets the list may hold (walletLimit).
   maxWallets: number
-  // The example wallet is on the list: the recap is not only the user's own trades.
+  // The server has not said yet whether the signed in wallet holds a Seeker Genesis Token. The
+  // app keeps asking, and no wallet can be added until it knows (Foxy, 15 Dec).
+  checkingSeeker: boolean
+  // The example wallet is in the recap: it is not only the user's own trades, or not theirs at all.
   hasExample: boolean
+  // "See an example Recap" (build 13): the recap of the example wallet, looked at without a sign
+  // in. Never true for a signed in user, and gone when the app is closed.
+  example: boolean
+  openExample: () => void
   signIn: () => Promise<void>
-  signOut: () => Promise<void>
+  // expired: the server did not take the session any more. The pasted wallets then stay for the
+  // next sign in; a sign out by the user takes them off the phone too.
+  signOut: (options?: { expired?: boolean }) => Promise<void>
   addWallet: (text: string) => AddResult
   removeWallet: (address: string) => void
   // Takes a wallet out of the recap. Works for the signed in wallet too: it stays signed in.
@@ -78,6 +102,7 @@ export function SessionProvider({ children }: PropsWithChildren) {
   const wallet = useSeekerWallet()
   const [stored, setStored] = useState<Stored>(EMPTY)
   const [ready, setReady] = useState(false)
+  const [exampleOpen, setExampleOpen] = useState(false)
 
   useEffect(() => {
     AsyncStorage.getItem(STORAGE_KEY)
@@ -96,8 +121,40 @@ export function SessionProvider({ children }: PropsWithChildren) {
     AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(next)).catch(() => {})
   }, [])
 
+  // The server could not say at sign in whether there is a Seeker Genesis Token: ask until it can.
+  const asking = ready && stored.address && stored.seeker === null ? stored.token : null
+  useEffect(() => {
+    if (!asking) return
+    let alive = true
+    let timer: ReturnType<typeof setTimeout> | undefined
+    let tries = 0
+    const ask = async () => {
+      const seeker = await api.seeker(asking).then((answer) => answer.seeker, (error: unknown) => (error instanceof ApiError && error.status === 401 ? 'signed out' : null))
+      // A session the server does not take any more is ended by the loading screen.
+      if (!alive || seeker === 'signed out') return
+      if (typeof seeker !== 'boolean') {
+        timer = setTimeout(ask, seekerRetryMs(tries++))
+        return
+      }
+      setStored((current) => {
+        // Signed out or in again meanwhile: the answer is about another session.
+        if (current.token !== asking) return current
+        const next = { ...current, seeker, extraWallets: walletsToKeep(seeker, current.extraWallets) }
+        AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(next)).catch(() => {})
+        return next
+      })
+    }
+    ask()
+    return () => {
+      alive = false
+      clearTimeout(timer)
+    }
+  }, [asking])
+
   const value = useMemo<SessionValue>(() => {
     const signedIn = Boolean(stored.token && stored.address)
+    const example = exampleOpen && !signedIn
+    const walletCount = (stored.mainSkipped ? 0 : 1) + stored.extraWallets.length
     return {
       ready,
       signedIn,
@@ -106,11 +163,15 @@ export function SessionProvider({ children }: PropsWithChildren) {
       name: stored.name,
       extraWallets: stored.extraWallets,
       mainSkipped: stored.mainSkipped,
-      wallets: stored.address && !stored.mainSkipped ? [stored.address, ...stored.extraWallets] : stored.extraWallets,
+      wallets: example ? [AppConfig.exampleWallet] : stored.address && !stored.mainSkipped ? [stored.address, ...stored.extraWallets] : stored.extraWallets,
       // The wallet you sign in with counts as one, also before you signed in.
-      walletCount: (stored.mainSkipped ? 0 : 1) + stored.extraWallets.length,
-      maxWallets: walletLimit(stored.seeker, stored.extraWallets),
-      hasExample: stored.extraWallets.includes(AppConfig.exampleWallet),
+      walletCount,
+      // A wallet added before 15 Dec stays and still works on the server: "2 of 2", never "2 of 1".
+      maxWallets: Math.max(walletCount, walletLimit(stored.seeker, stored.extraWallets)),
+      checkingSeeker: signedIn && stored.seeker === null,
+      hasExample: example || stored.extraWallets.includes(AppConfig.exampleWallet),
+      example,
+      openExample: () => setExampleOpen(true),
       async signIn() {
         const challenge = await api.challenge()
         // Opens the wallet. The user approves there; we never see a key or a seed phrase.
@@ -123,28 +184,29 @@ export function SessionProvider({ children }: PropsWithChildren) {
         })
         const verified = await api.verify(result)
         const label = (await currentLabel(result.address)) ?? null
+        const seeker = typeof verified.seeker === 'boolean' ? verified.seeker : null
+        setExampleOpen(false)
         save({
           token: verified.token,
           expiresAt: verified.expiresAt,
           address: verified.address,
           name: label,
-          extraWallets: stored.extraWallets.filter((item) => item !== verified.address),
+          extraWallets: walletsToKeep(seeker, stored.extraWallets.filter((item) => item !== verified.address)),
           mainSkipped: false,
-          seeker: typeof verified.seeker === 'boolean' ? verified.seeker : null,
+          seeker,
         })
       },
-      async signOut() {
+      async signOut(options) {
         await wallet.disconnect().catch(() => {})
         await forgetSavedStory()
-        save({ ...EMPTY, extraWallets: stored.extraWallets })
+        save({ ...EMPTY, extraWallets: options?.expired ? stored.extraWallets : [] })
       },
       addWallet(text) {
         const address = text.trim()
         if (!isAddress(address)) return 'invalid'
         if (address === stored.address || stored.extraWallets.includes(address)) return 'repeated'
-        const next = [...stored.extraWallets, address]
-        if (1 + next.length > walletLimit(stored.seeker, next)) return 'full'
-        save({ ...stored, extraWallets: next })
+        if (!hasRoom(stored.seeker, stored.extraWallets, address)) return 'full'
+        save({ ...stored, extraWallets: [...stored.extraWallets, address] })
         return 'added'
       },
       removeWallet(address) {
@@ -155,7 +217,7 @@ export function SessionProvider({ children }: PropsWithChildren) {
         else save({ ...stored, extraWallets: stored.extraWallets.filter((item) => item !== address) })
       },
     }
-  }, [ready, save, stored, wallet])
+  }, [exampleOpen, ready, save, stored, wallet])
 
   return <SessionContext.Provider value={value}>{children}</SessionContext.Provider>
 }

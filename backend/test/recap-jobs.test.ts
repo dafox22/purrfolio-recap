@@ -925,6 +925,55 @@ test('the example wallet is not an added wallet: one wallet without a Seeker tok
   await jobs.idle()
 })
 
+test('a wallet added under the old rule keeps working when none may be added any more (15 Dec)', async () => {
+  const { jobs } = setup(fakeCoingecko([]))
+  await jobs.start(WALLET, [WALLET, 'before'], 'UTC', { addedWallets: 1, seeker: false })
+  const none = { addedWallets: 0, seeker: false }
+  await jobs.start(WALLET, [WALLET, 'before'], 'Europe/Prague', none)
+  await assert.rejects(jobs.start(WALLET, [WALLET, 'new'], 'UTC', none), refusal('wallets'))
+  await jobs.idle()
+})
+
+test('GET /example: the recap of the example wallet without a sign in, one job for everyone', async () => {
+  const fake = fakeCoingecko(twelve.map((trade) => ({ ...trade, wallet: EXAMPLE_WALLET })))
+  const { jobs } = setup(fake)
+  const market = { solYear: async () => ({ year: 2026, points: [1, 2], highMonth: 0, lowMonth: 1 }) } as unknown as Market
+  const app = createApp({ auth: { readSession: () => null } as unknown as Auth, jobs, market })
+  const first = await app.request('/example')
+  assert.equal(first.status, 200)
+  assert.equal(first.headers.get('cache-control'), null, 'an answer that is not final is not kept by the host')
+  const { jobId } = await first.json()
+  await jobs.idle()
+  const calls = fake.state.requests
+  const response = await app.request('/example')
+  const ready = await response.json()
+  assert.equal(ready.status, 'ready')
+  assert.equal(ready.jobId, jobId)
+  assert.ok(ready.story)
+  assert.deepEqual(ready.sol.points, [1, 2])
+  assert.match(response.headers.get('cache-control') ?? '', /s-maxage=300/)
+  assert.equal(fake.state.requests, calls, 'asking again costs no call')
+  // The job itself stays closed without a session.
+  assert.equal((await app.request(`/recap/${jobId}`)).status, 401)
+})
+
+test('GET /example: a stop is "busy", and the $SOL line that fails does not take the story with it', async () => {
+  const stopped = setup(fakeCoingecko([]))
+  await stopped.store.addUsage({ ...ZERO, calls: MONTH_MAX_CALLS })
+  const auth = { readSession: () => null } as unknown as Auth
+  const refused = await createApp({ auth, jobs: stopped.jobs }).request('/example')
+  assert.equal(refused.status, 429)
+  assert.equal((await refused.json()).reason, 'busy')
+  const { jobs } = setup(fakeCoingecko(twelve.map((trade) => ({ ...trade, wallet: EXAMPLE_WALLET }))))
+  const market = { solYear: async () => Promise.reject(new Error('down')) } as unknown as Market
+  const app = createApp({ auth, jobs, market })
+  await app.request('/example')
+  await jobs.idle()
+  const ready = await (await app.request('/example')).json()
+  assert.equal(ready.status, 'ready')
+  assert.equal('sol' in ready, false)
+})
+
 test('a refused recap leaves no mark: the wallets it named are not counted', async () => {
   const { jobs, store } = setup(fakeCoingecko([]))
   await store.addUsage({ ...ZERO, calls: MONTH_MAX_CALLS })

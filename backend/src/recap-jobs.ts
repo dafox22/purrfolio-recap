@@ -69,13 +69,13 @@ export const OWNER_MAX_DAY_JOBS = 5
 // One signed in wallet: Coingecko calls per UTC day over all its recaps, the remakes of a partial
 // story included (Foxy, 13 Dec). Past it a new recap is refused as 'daily'; stored ones show.
 export const OWNER_MAX_DAY_CALLS = 1_000
-// Different wallets one signed in wallet may add: ten with a Seeker Genesis Token, one without
-// (Foxy, 13 Dec). Marks it added before keep working; only a new one past the number is refused.
+// Different wallets one signed in wallet may add: ten with a Seeker Genesis Token, none without
+// (Foxy, 15 Dec; one before). Marks it added before keep working; only a new one is refused.
 export const OWNER_MAX_ADDED_WALLETS = 10
-export const OWNER_MAX_ADDED_WALLETS_NO_SEEKER = 1
+export const OWNER_MAX_ADDED_WALLETS_NO_SEEKER = 0
 // The example wallet the app offers on "Not much data" (mobile/constants/app-config.ts,
-// exampleWallet). It is not counted as an added wallet (UI check T2, 14 Dec): without a Seeker
-// Genesis Token it took the one place for good, and a judge could not add a wallet of their own.
+// exampleWallet). It is not counted as an added wallet (UI check T2, 14 Dec), so a wallet without
+// a Seeker Genesis Token can still look at it. Its own recap is open to everyone (example below).
 // It is one public wallet, read once and kept, so it adds no calls.
 export const EXAMPLE_WALLET = 'AdcvkciZKEn3KtmVhohqfT5njJ9p3PFTubz1VXpJ8XfB'
 // A signed in wallet without a Seeker Genesis Token starts a new recap only while the day's and
@@ -298,6 +298,14 @@ export class RecapJobs {
       this.alert((alerts) => alerts.queueStarted())
     } else this.spawn(job.id)
     return job
+  }
+
+  // The recap of the example wallet, the same one for everyone who asks, signed in or not (GET
+  // /example). The example wallet is its own owner here, so the stops of one owner hold for all
+  // of them together: at most OWNER_MAX_DAY_JOBS new jobs and OWNER_MAX_DAY_CALLS calls a day,
+  // whoever asks and however often. One time zone, so there is one job.
+  example(): Promise<Job> {
+    return this.start(EXAMPLE_WALLET, [EXAMPLE_WALLET], 'UTC')
   }
 
   // What the phone is told about a waiting recap: when the day's calls come back (00:00 UTC of

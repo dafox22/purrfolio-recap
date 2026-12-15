@@ -1,6 +1,7 @@
 // Talks to our own backend. The app never calls Coingecko itself and holds no API key.
 
 import { AppConfig } from '@/constants/app-config'
+import { inFront, justCameBack } from '@/utils/app-front'
 
 // The hosted backend. To work against a backend on the Mac instead, put
 // EXPO_PUBLIC_BACKEND_URL=http://localhost:8787 into mobile/.env.local and run
@@ -21,7 +22,34 @@ export class ApiError extends Error {
   }
 }
 
-async function request<T>(path: string, options: { method?: string; token?: string; body?: unknown } = {}): Promise<T> {
+interface RequestOptions {
+  method?: string
+  token?: string
+  body?: unknown
+}
+
+// How long to wait before a request is sent again right after the app came back from the wallet.
+const BACK_RETRY_MS = [500, 1_500]
+// A closed network fails at once. What took longer may have reached the server: not sent twice.
+const FAILED_AT_ONCE_MS = 2_000
+
+// Android 17 has no network for an app behind the wallet, nor in the first moment after it
+// (utils/app-front.ts): without this the sign in said "No connection" there.
+async function request<T>(path: string, options: RequestOptions = {}): Promise<T> {
+  for (let tries = 0; ; tries++) {
+    await inFront()
+    const began = Date.now()
+    try {
+      return await send<T>(path, options)
+    } catch (error) {
+      const closed = error instanceof ApiError && error.status === 0 && Date.now() - began < FAILED_AT_ONCE_MS && justCameBack()
+      if (!closed || tries >= BACK_RETRY_MS.length) throw error
+      await new Promise((resolve) => setTimeout(resolve, BACK_RETRY_MS[tries]))
+    }
+  }
+}
+
+async function send<T>(path: string, options: RequestOptions): Promise<T> {
   const controller = new AbortController()
   const timer = setTimeout(() => controller.abort(), 15_000)
   try {
@@ -154,6 +182,14 @@ export interface JobState {
   push?: boolean
 }
 
+// The $SOL line of the year on the intro.
+export interface SolYear {
+  year: number
+  points: number[]
+  highMonth: number
+  lowMonth: number
+}
+
 export function toBase64(bytes: Uint8Array): string {
   let text = ''
   for (const byte of bytes) text += String.fromCharCode(byte)
@@ -183,6 +219,12 @@ export const api = {
         signature: toBase64(input.signature),
       },
     }),
+  // Whether the signed in wallet holds a Seeker Genesis Token (servers from 15 Dec 2026). Null:
+  // Solana has not answered the server yet, ask again.
+  seeker: (token: string) => request<{ seeker: boolean | null }>('/seeker', { token }),
+  // The recap of the example wallet, without a sign in. Asked again until it is ready. With the
+  // story comes the $SOL line of the intro, when the server has it.
+  example: () => request<JobState & { sol?: SolYear }>('/example'),
   startRecap: (token: string, wallets: string[], timeZone: string) =>
     request<JobState>('/recap', { method: 'POST', token, body: { wallets, timeZone } }),
   recap: (token: string, jobId: string) => request<JobState>(`/recap/${jobId}`, { token }),
@@ -194,5 +236,5 @@ export const api = {
   // "Notify me" (build 9): the push token of this phone for its own job that is not done yet.
   // `push`: kept, done (the job ended already) or off.
   registerPush: (token: string, jobId: string, pushToken: string) => request<{ push: 'kept' | 'done' | 'off' }>(`/recap/${jobId}/push`, { method: 'POST', token, body: { token: pushToken } }),
-  solYear: (token: string) => request<{ year: number; points: number[]; highMonth: number; lowMonth: number }>('/market/sol', { token }),
+  solYear: (token: string) => request<SolYear>('/market/sol', { token }),
 }

@@ -102,4 +102,10 @@ describe('the text of "Not much data"', () => {
   it('with the example wallet already on the list it is not offered again', () => {
     expect(gateText(read, false)).toBe('A recap needs 10 trades of $5+ on 5 days in 2026. Counted until Dec 14.\n\nAdd another wallet you used this year.')
   })
+
+  it('without a Seeker Genesis Token it does not ask for another wallet (15 Dec)', () => {
+    for (const example of [true, false]) expect(gateText(read, example, false)).not.toMatch(/Add another wallet/)
+    expect(gateText(read, true, false)).toMatch(/Try a real one, or sign in with a wallet you used this year\.$/)
+    expect(gateText(read, false, false)).toMatch(/\n\nSign in with a wallet you used this year\.$/)
+  })
 })

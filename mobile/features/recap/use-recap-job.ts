@@ -1,9 +1,9 @@
 import { useQueryClient } from '@tanstack/react-query'
 import { useEffect, useState } from 'react'
-import { setStoryJob, STORY_KEY } from '@/features/recap/use-story'
+import { setStoryJob, SOL_KEY, STORY_KEY } from '@/features/recap/use-story'
 import { pollAfter, waitingOf } from '@/features/recap/poll'
 import { saveStory } from '@/features/recap/saved-story'
-import { api, ApiError, type JobStatus } from '@/utils/api'
+import { api, ApiError, type JobState, type JobStatus, type SolYear } from '@/utils/api'
 
 // Follows the recap job on the server (build notes, section 16).
 // - a failed request shows the error hint and is tried again after 2 s, 5 s and 15 s
@@ -31,6 +31,9 @@ export interface RecapJobView {
   retrying: boolean
   // The last request got no answer at all: the phone is offline, not the server busy (UI check T1, 14 Dec).
   offline: boolean
+  // The server waits for Solana to say whether the wallet holds a Seeker Genesis Token (Foxy, 15
+  // Dec). The recap is asked for again, like after any failed request.
+  checkingSeeker: boolean
   outcome: Outcome | null
   // How many recaps are in line before this one, from the last answer of the server. 0: it is
   // this one's turn. Null: not known (no answer yet, the last request failed, or a server that
@@ -54,14 +57,16 @@ export interface RecapJobView {
 }
 
 // owner: the signed in wallet. A finished story is kept on the phone for it (saved-story.ts).
-export function useRecapJob(token: string | null, wallets: string[], enabled: boolean, owner: string | null = null): RecapJobView {
-  const [view, setView] = useState<RecapJobView>({ slow: false, retrying: false, offline: false, outcome: null, ahead: null, botWallet: null, readAt: null, signedOut: false, refused: null, waiting: null, pushJob: null })
+// example: the recap of the example wallet without a sign in (api.example). It needs no token,
+// and nothing of it is kept on the phone.
+export function useRecapJob(token: string | null, wallets: string[], enabled: boolean, owner: string | null = null, example = false): RecapJobView {
+  const [view, setView] = useState<RecapJobView>({ slow: false, retrying: false, offline: false, checkingSeeker: false, outcome: null, ahead: null, botWallet: null, readAt: null, signedOut: false, refused: null, waiting: null, pushJob: null })
   // The wallet list as one string, so the effect below restarts only when the set really changes.
   const walletsKey = wallets.join(',')
   const queryClient = useQueryClient()
 
   useEffect(() => {
-    if (!enabled || !token) return
+    if (!enabled || (!token && !example)) return
     let alive = true
     let timer: ReturnType<typeof setTimeout> | undefined
     let jobId: string | null = null
@@ -97,13 +102,18 @@ export function useRecapJob(token: string | null, wallets: string[], enabled: bo
       later(15_000)
     }
 
+    async function ask(): Promise<JobState & { sol?: SolYear }> {
+      if (example || !token) return api.example()
+      if (jobId) return api.recap(token, jobId)
+      return api.startRecap(token, walletsKey.split(','), Intl.DateTimeFormat().resolvedOptions().timeZone ?? 'UTC')
+    }
+
     async function step() {
-      if (!alive || !token) return
+      if (!alive) return
       try {
-        const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone ?? 'UTC'
-        const job = jobId ? await api.recap(token, jobId) : await api.startRecap(token, walletsKey.split(','), timeZone)
+        const job = await ask()
         if (!alive) return
-        patch({ offline: false, pushJob: pushJobOf(job) })
+        patch({ offline: false, checkingSeeker: false, pushJob: pushJobOf(job) })
         const waiting = waitingOf(job)
         if (waiting) {
           wait(waiting)
@@ -125,7 +135,9 @@ export function useRecapJob(token: string | null, wallets: string[], enabled: bo
         if (job.status === 'ready' || job.status === 'not_enough_data' || job.status === 'bot') {
           // The story screens read their data from here.
           queryClient.setQueryData(STORY_KEY, job.status === 'ready' ? (job.story ?? null) : null)
-          setStoryJob(job.status === 'ready' ? job.jobId : null)
+          // The id is for sealing a goal and for going on after a restart: not for the example.
+          setStoryJob(job.status === 'ready' && !example ? job.jobId : null)
+          if (job.sol) queryClient.setQueryData(SOL_KEY, job.sol)
           if (job.status === 'ready' && job.story && owner) saveStory(owner, walletsKey.split(','), job.jobId, job.story)
           patch({ retrying: false, outcome: job.status, botWallet: job.botWallet ?? null, readAt: typeof job.readAt === 'number' ? job.readAt : null })
           return
@@ -152,7 +164,7 @@ export function useRecapJob(token: string | null, wallets: string[], enabled: bo
           return
         }
         // No answer at all (status 0 from utils/api.ts): the screen talks about the connection.
-        patch({ offline: error instanceof ApiError && error.status === 0 })
+        patch({ offline: error instanceof ApiError && error.status === 0, checkingSeeker: error instanceof ApiError && error.reason === 'seeker' })
         // The server forgot the job (restart): ask for it again.
         if (error instanceof ApiError && error.status === 404) jobId = null
         failed()
@@ -165,7 +177,7 @@ export function useRecapJob(token: string | null, wallets: string[], enabled: bo
       clearTimeout(timer)
       clearTimeout(slowTimer)
     }
-  }, [enabled, owner, queryClient, token, walletsKey])
+  }, [enabled, example, owner, queryClient, token, walletsKey])
 
   return view
 }

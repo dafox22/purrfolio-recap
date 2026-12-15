@@ -20,11 +20,11 @@ Screens from a Solana Seeker, with the recap of the example wallet below.
 
 ## Try it in 60 seconds
 
-1. Install the [APK](https://github.com/dafox22/purrfolio-recap/releases/download/v1.0.2/purrfolio-recap.apk) and sign in with any wallet: the Seeker's own wallet, or the Fake Wallet on an emulator.
-2. A wallet with no trades in 2026 gets "Not much data". Tap **Try a real example wallet**.
-3. The app adds `AdcvkciZKEn3KtmVhohqfT5njJ9p3PFTubz1VXpJ8XfB` and builds its recap. The first time takes around 15 seconds. A wallet with thousands of trades can take a minute or more, and then **Notify me** tells you when it is ready.
+1. Install the [APK](https://github.com/dafox22/purrfolio-recap/releases/download/v1.0.2/purrfolio-recap.apk) and tap **See an example Recap**. It needs no wallet and no sign in, and shows the full story of `AdcvkciZKEn3KtmVhohqfT5njJ9p3PFTubz1VXpJ8XfB`.
+2. For your own recap, sign in with any wallet: the Seeker's own wallet, or the Fake Wallet on an emulator. The first time takes around 15 seconds. A wallet with thousands of trades can take a minute or more, and then **Notify me** tells you when it is ready.
+3. A wallet with no trades in 2026 gets "Not much data". **Try a real example wallet** adds the example wallet to yours, so you can also see the goal and the seal.
 
-The example wallet is a real Solana wallet we picked at random from recent traders, one that traded from January to December. No name is attached to it and its trades are real onchain data. It is not a recommendation. You can also paste any public Solana address under "Add more wallets". A wallet that holds a Seeker Genesis Token can add up to 10 addresses, any other wallet one. The example wallet does not count.
+The example wallet is a real Solana wallet we picked at random from recent traders, one that traded from January to December. No name is attached to it and its trades are real onchain data. It is not a recommendation. After signing in, a wallet that holds a Seeker Genesis Token can paste other public Solana addresses under "Add more wallets", up to 10 wallets in one recap. Any other wallet gets the recap of the wallet it signed in with. The example wallet does not count.
 
 ## What we built during the hackathon
 
@@ -72,7 +72,7 @@ Endpoints, calls per recap and how we save them: [docs/coingecko-api-usage.md](d
 
 - **Seeker Connect and Mobile Wallet Adapter.** The app connects to the wallet with Solana Mobile's `@solana-mobile/seeker-connect-react-native`. On a Seeker that opens the sheet of the built-in wallet, over Mobile Wallet Adapter. The app never sees a private key.
 - **Sign in.** The wallet signs a Sign In With Solana message and the backend checks the signature. Nothing goes onchain.
-- **Seeker Genesis Token.** At sign in the backend looks on Solana for a Seeker Genesis Token in the wallet. Seeker owners can put up to 10 more wallets into one recap, others one. On a busy day, part of the Coingecko calls is kept for Seeker owners.
+- **Seeker Genesis Token.** At sign in the backend looks on Solana for a Seeker Genesis Token in the wallet. Seeker owners can put up to 10 wallets into one recap, others only the wallet they sign in with. When Solana does not answer, the app says it is checking and asks again. On a busy day, part of the Coingecko calls is kept for Seeker owners.
 - **Seal it onchain.** At the end of the story the user picks one goal for 2027 and can seal it on Solana. The seal is one transaction with one Memo instruction. Its text is `Purrfolio Recap 2026 | goal: <goal>` and the signed in wallet signs it, so anyone can see which wallet made the promise. No $SOL and no token moves, and nothing is approved.
 - **The fee is paid by our backend.** The backend builds the transaction with its own fee payer wallet and a fresh blockhash, signs it as fee payer and hands it to the app. The app passes it to the wallet with `signAndSendTransactions`. The wallet adds the user's signature and sends it. The user pays nothing.
 - **What the backend signs.** Only a transaction it built itself: memo only, our text, the signed in wallet as the only other signer. The goal passes a strict filter first (letters and a few marks, six words at most, no digits, no links). Only a wallet with a finished recap can seal, and each wallet can seal one goal. The fee payer key lives only in the backend's environment variables, and the backend can spend nothing from that wallet but the fee of a seal.

@@ -158,10 +158,10 @@ export default function StoryRoute() {
 
   useEffect(() => {
     if (!session.ready) return
-    if (!session.signedIn) router.replace('/')
+    if (!session.signedIn && !session.example) router.replace('/')
     // The story lives in memory only. Without it (the app was restarted here) go back to the intro.
     else if (!story) router.replace('/recap')
-  }, [router, session.ready, session.signedIn, story])
+  }, [router, session.example, session.ready, session.signedIn, story])
 
   const parts = useMemo(() => (story ? partsOf(story) : []), [story])
   const count = parts.length
@@ -263,7 +263,7 @@ export default function StoryRoute() {
         source={!NO_SOURCE.includes(current.key)}
         note={NOTES[current.key]}
       />
-      {share ? <ShareSheet spec={share} story={story} goal={goalText(goal)} onClose={() => setShare(null)} /> : null}
+      {share ? <ShareSheet spec={share} story={story} goal={session.example ? null : goalText(goal)} onClose={() => setShare(null)} /> : null}
     </>
   )
 }

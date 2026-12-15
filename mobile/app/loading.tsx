@@ -65,6 +65,8 @@ const HINTS = {
   retrying: 'Something went wrong on our side.\nTrying again…',
   // No answer at all: the phone is offline (UI check T1, 14 Dec).
   offline: 'No connection right now.\nTrying again…',
+  // Solana has not said yet whether the wallet holds a Seeker Genesis Token (Foxy, 15 Dec).
+  seeker: 'Checking your Seeker Genesis Token.\nOne moment…',
   line: 'Lots of people are opening their Recap right now.',
   turn: 'Almost there. Thanks for waiting.',
 }
@@ -83,7 +85,7 @@ const WAITING = {
 const REFUSED: Record<RefusedReason, { title: string; text: string }> = {
   busy: { title: 'Mittens needs a nap.', text: 'Too many Recaps were opened today. Please come back tomorrow.' },
   daily: { title: 'That is enough for today.', text: 'This wallet made its Recaps for today. Please come back tomorrow.' },
-  wallets: { title: 'That is too many wallets.', text: 'Unlock up to 10 wallets with a Seeker Genesis Token. Without one you can add one wallet. Remove the new ones and try again.' },
+  wallets: { title: 'That is too many wallets.', text: 'Unlock up to 10 wallets with a Seeker Genesis Token. Without one your Recap is for the wallet you signed in with. Remove the others and try again.' },
 }
 
 export default function Loading() {
@@ -94,7 +96,9 @@ export default function Loading() {
   // /loading?preview=waiting&position=12&startsIn=3725 shows a recap that waits for the next day.
   const { preview, ahead: previewAhead, position: previewPosition, startsIn: previewStartsIn } = useLocalSearchParams<{ preview?: string; ahead?: string; position?: string; startsIn?: string }>()
   const previewing = __DEV__ && Boolean(preview)
-  const job = useRecapJob(session.token, session.wallets, session.ready && session.signedIn && !previewing && session.wallets.length > 0, session.address)
+  // Signed in, or looking at the example Recap without a sign in (build 13).
+  const open = session.signedIn || session.example
+  const job = useRecapJob(session.token, session.wallets, session.ready && open && !previewing && session.wallets.length > 0, session.address, session.example)
   const [notifyState, setNotifyState] = useState<NotifyState>('idle')
   const pushJob = job.pushJob
   const sessionToken = session.token
@@ -163,8 +167,8 @@ export default function Loading() {
 
   useEffect(() => {
     if (previewing || !session.ready) return
-    if (!session.signedIn || job.signedOut) {
-      if (job.signedOut) session.signOut()
+    if (!open || job.signedOut) {
+      if (job.signedOut) session.signOut({ expired: true })
       // Back to the opener that is under this screen, not a second one on top of it.
       router.dismissTo('/')
       return
@@ -179,10 +183,10 @@ export default function Loading() {
     // The gate says up to which day the trades were counted.
     if (job.outcome === 'not_enough_data') router.replace({ pathname: '/no-data', params: job.readAt ? { readAt: String(job.readAt) } : {} })
     else if (job.outcome === 'bot') router.replace({ pathname: '/bot', params: job.botWallet ? { wallet: job.botWallet } : {} })
-  }, [job.botWallet, job.outcome, job.readAt, job.signedOut, loopDone, previewing, router, session])
+  }, [job.botWallet, job.outcome, job.readAt, job.signedOut, loopDone, open, previewing, router, session])
 
   // The recap is ready: the ready line stays for a moment, then the screen lifts away.
-  const ready = loopDone && (previewing ? preview === 'ready' : session.ready && session.signedIn && !job.signedOut && (job.outcome === 'ready' || fromSaved))
+  const ready = loopDone && (previewing ? preview === 'ready' : session.ready && open && !job.signedOut && (job.outcome === 'ready' || fromSaved))
   const [leaving, setLeaving] = useState(false)
   // The song of the recap starts with the ready line (Foxy, 10 Dec), not only on the intro.
   useEffect(() => {
@@ -231,9 +235,9 @@ export default function Loading() {
         ) : nextDay ? (
           <NextDay resetAt={nextDay.resetAt} position={nextDay.position} notify={notify} />
         ) : slow && !ready ? (
-          <Slow pill={pill} offline={!previewing && job.offline} notify={job.offline ? null : notify} />
+          <Slow pill={pill} offline={!previewing && job.offline} checking={!previewing && job.checkingSeeker} notify={job.offline ? null : notify} />
         ) : (
-          <Normal retrying={job.retrying} offline={!previewing && job.offline} done={ready} pill={pill} />
+          <Normal retrying={job.retrying} offline={!previewing && job.offline} checking={!previewing && job.checkingSeeker} done={ready} pill={pill} />
         )}
       </Animated.View>
       <Attribution />
@@ -243,7 +247,7 @@ export default function Loading() {
 
 type Pill = { ahead: number | null; waited: number; gone: boolean } | null
 
-function Normal({ retrying, offline, done, pill }: { retrying: boolean; offline: boolean; done: boolean; pill: Pill }) {
+function Normal({ retrying, offline, checking, done, pill }: { retrying: boolean; offline: boolean; checking: boolean; done: boolean; pill: Pill }) {
   const still = useReducedMotion()
   const [index, setIndex] = useState(0)
   // The hint goes when the ready line comes.
@@ -256,7 +260,7 @@ function Normal({ retrying, offline, done, pill }: { retrying: boolean; offline:
   // With the pill the hint speaks about the line. A place that is not known says nothing about
   // other people: the first hint stays.
   const lined = pill !== null && !pill.gone && pill.ahead !== null
-  const hint = retrying ? (offline ? HINTS.offline : HINTS.retrying) : !lined ? HINTS.first : pill.ahead === 0 ? HINTS.turn : HINTS.line
+  const hint = checking ? HINTS.seeker : retrying ? (offline ? HINTS.offline : HINTS.retrying) : !lined ? HINTS.first : pill.ahead === 0 ? HINTS.turn : HINTS.line
   const oneLine = hint === HINTS.line || hint === HINTS.turn
   return (
     <>
@@ -384,18 +388,20 @@ function NotifyMe({ notify }: { notify: Notify }) {
   )
 }
 
-function Slow({ pill, offline, notify }: { pill: Pill; offline: boolean; notify: Notify }) {
+function Slow({ pill, offline, checking, notify }: { pill: Pill; offline: boolean; checking: boolean; notify: Notify }) {
   return (
     <>
       <Fade>
-        <Text style={[styles.line, { marginTop: 40 }]}>{offline ? 'No connection.' : 'This is taking longer than we expected.'}</Text>
+        <Text style={[styles.line, { marginTop: 40 }]}>{offline ? 'No connection.' : checking ? 'Still checking your Seeker Genesis Token.' : 'This is taking longer than we expected.'}</Text>
       </Fade>
       <Fade delay={300}>
         <Text style={styles.slowText}>
           {/* Offline there is no queue to talk about (UI check T1, 14 Dec). */}
           {offline
             ? 'Your phone has no connection right now. We keep trying, and your Recap starts as soon as it is back online.'
-            : 'Lots of people are opening their Recap right now. You are in the queue, so you can close the app and come back later. Your Recap will wait for you.'}
+            : checking
+              ? 'Solana has not answered yet. We keep asking, and your Recap starts as soon as it does.'
+              : 'Lots of people are opening their Recap right now. You are in the queue, so you can close the app and come back later. Your Recap will wait for you.'}
         </Text>
       </Fade>
       {/* The pill was on screen before the slow state came: it does not slide in again. */}

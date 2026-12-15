@@ -1,6 +1,6 @@
 // Does a wallet hold a Seeker Genesis Token (SGT)? One SGT is minted for each Seeker phone, so
-// holding one is a sign of a real Seeker owner (Foxy, 13 Dec: with it a wallet may add ten other
-// wallets, without it one). Asked at sign in; the answer goes into the signed session token and
+// holding one is a sign of a real Seeker owner (Foxy, 15 Dec: with it a wallet may add ten other
+// wallets, without it none). Asked at sign in; the answer goes into the signed session token and
 // never into the database.
 //
 // The rule is the one of Solana Mobile's own package @solana-mobile/skr-genesis-token (src/
@@ -55,8 +55,8 @@ export function isGenesisMint(data: Uint8Array): boolean {
 }
 
 // The whole check, both questions and every batch, gets this long. Helius answers each question in
-// well under a second; past this the check fails, which counts as no token that time (a sign in
-// is never held up longer, and the recap asks again).
+// well under a second; past this the check fails, which means "not known" (a sign in is never
+// held up longer; the app and the recap ask again, routes.ts).
 export const SEEKER_CHECK_MS = 3_000
 
 export async function checkGenesisToken(rpc: SolanaRpc, wallet: string, deadlineMs = SEEKER_CHECK_MS): Promise<boolean> {

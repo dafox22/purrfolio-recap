@@ -5,7 +5,7 @@ import { Auth } from '../src/auth.ts'
 import { base58Decode } from '../src/base58.ts'
 import { Coingecko } from '../src/coingecko.ts'
 import { MemoryJobStore } from '../src/job-store.ts'
-import { OWNER_MAX_ADDED_WALLETS, OWNER_MAX_ADDED_WALLETS_NO_SEEKER, RecapJobs } from '../src/recap-jobs.ts'
+import { EXAMPLE_WALLET, OWNER_MAX_ADDED_WALLETS, OWNER_MAX_ADDED_WALLETS_NO_SEEKER, RecapJobs } from '../src/recap-jobs.ts'
 import { createApp } from '../src/routes.ts'
 import { holdsGenesisToken, isGenesisMint, SGT_GROUP_ADDRESS, TOKEN_2022_PROGRAM } from '../src/seeker.ts'
 import { base58Encode, SolanaRpc } from '../src/solana.ts'
@@ -164,19 +164,22 @@ function recapApp(seeker: (address: string) => Promise<boolean>, auth: Auth) {
 const ask = (app: ReturnType<typeof createApp>, token: string, wallets: string[], timeZone = 'UTC') =>
   app.request('/recap', { method: 'POST', headers: { authorization: `Bearer ${token}`, 'content-type': 'application/json' }, body: JSON.stringify({ wallets, timeZone }) })
 
-test('without an SGT a wallet may add one other wallet, with one ten', async () => {
+test('without an SGT only the signed in wallet, with one ten others', async () => {
   assert.equal(OWNER_MAX_ADDED_WALLETS, 10)
-  assert.equal(OWNER_MAX_ADDED_WALLETS_NO_SEEKER, 1)
+  assert.equal(OWNER_MAX_ADDED_WALLETS_NO_SEEKER, 0)
   const others = Array.from({ length: 10 }, (_, i) => address(20 + i))
   const without = new Auth({ secret: 's', seeker: async () => false })
   const a = recapApp(async () => false, without)
   const me = await signIn(without)
-  assert.equal((await ask(a.app, me.token, [me.wallet.address, others[0]])).status, 200)
-  const refused = await ask(a.app, me.token, [me.wallet.address, others[0], others[1]], 'Europe/Prague')
-  assert.equal(refused.status, 429)
-  assert.equal((await refused.json()).reason, 'wallets')
-  // The one it added keeps working, also in a new recap.
-  assert.equal((await ask(a.app, me.token, [others[0]], 'Asia/Tokyo')).status, 200)
+  assert.equal((await ask(a.app, me.token, [me.wallet.address])).status, 200)
+  // Not next to its own wallet and not in its place.
+  for (const set of [[me.wallet.address, others[0]], [others[0]]]) {
+    const refused = await ask(a.app, me.token, set)
+    assert.equal(refused.status, 429)
+    assert.equal((await refused.json()).reason, 'wallets')
+  }
+  // The example wallet is for everyone.
+  assert.equal((await ask(a.app, me.token, [me.wallet.address, EXAMPLE_WALLET])).status, 200)
   await a.jobs.idle()
   const withSgt = new Auth({ secret: 's', seeker: async () => true })
   const b = recapApp(async () => true, withSgt)
@@ -197,16 +200,46 @@ test('an old token or a failed check at sign in is asked again at the recap, and
   }, old)
   assert.equal((await ask(app, me.token, [me.wallet.address, address(40), address(41)])).status, 200)
   assert.equal(asked, 1)
-  // The node fails now: no SGT this time, so a new added wallet is refused.
+  // The node fails now: not known is not "no". The app is told to ask again, not that it has too
+  // many wallets (Foxy, 15 Dec).
   answer = new Error('node down')
-  const refused = await ask(app, me.token, [me.wallet.address, address(42)], 'Europe/Prague')
-  assert.equal(refused.status, 429)
+  const later = await ask(app, me.token, [me.wallet.address, address(42)], 'Europe/Prague')
+  assert.equal(later.status, 503)
+  assert.equal((await later.json()).reason, 'seeker')
   assert.equal(asked, 2)
+  // What needs no token is not held up: the wallets added before, and the signed in wallet alone.
+  assert.equal((await ask(app, me.token, [me.wallet.address, address(40)], 'Europe/Prague')).status, 200)
+  assert.equal((await ask(app, me.token, [me.wallet.address], 'Europe/Prague')).status, 200)
+  asked = 2
   // The node is back: asked again, nothing was kept from before.
   answer = true
   assert.equal((await ask(app, me.token, [me.wallet.address, address(42)], 'Asia/Tokyo')).status, 200)
   assert.equal(asked, 3)
   await jobs.idle()
+})
+
+test('GET /seeker: yes, no, or null while the node does not answer; a session that says it is believed', async () => {
+  const old = new Auth({ secret: 's' })
+  const me = await signIn(old)
+  let asked = 0
+  let answer: boolean | Error = new Error('node down')
+  const { app } = recapApp(async () => {
+    asked++
+    if (answer instanceof Error) throw answer
+    return answer
+  }, old)
+  const get = (token?: string) => app.request('/seeker', { headers: token ? { authorization: `Bearer ${token}` } : {} })
+  assert.equal((await get()).status, 401)
+  assert.equal(asked, 0, 'nobody without a session makes the node work')
+  assert.deepEqual(await (await get(me.token)).json(), { seeker: null })
+  answer = true
+  assert.deepEqual(await (await get(me.token)).json(), { seeker: true })
+  answer = false
+  assert.deepEqual(await (await get(me.token)).json(), { seeker: false })
+  assert.equal(asked, 3)
+  const known = await signIn(new Auth({ secret: 's', seeker: async () => true }))
+  assert.deepEqual(await (await get(known.token)).json(), { seeker: true })
+  assert.equal(asked, 3)
 })
 
 test('a token that says no SGT is believed: the node is not asked at the recap', async () => {

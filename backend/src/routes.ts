@@ -83,16 +83,18 @@ export function createApp(options: AppOptions) {
   // `push: true` on a job that is not done, when the server can say "Your Recap is ready" (apps
   // from build 9 then offer "Notify me"; older apps never read it).
   const pushFlag = (job: Job) => (jobs?.pushOn && (job.status === 'waiting' || job.status === 'queued' || job.status === 'running') ? { push: true } : {})
-  // What a signed in wallet may start: with a Seeker Genesis Token ten added wallets and the
-  // full calls of the day, without one added wallet and a share of the calls (recap-jobs.ts,
-  // NO_SEEKER_SHARE). A session that does not say is asked now; a node that fails counts as no
-  // token this time and is asked again the next time.
-  const recapLimits = async (c: Context, signedIn: string) => {
-    if (!options.seeker) return { addedWallets: OWNER_MAX_ADDED_WALLETS, seeker: true }
-    let seeker = auth.readSessionInfo(c.req.header('authorization')?.replace(/^Bearer /, ''))?.seeker ?? null
-    if (seeker === null) seeker = await options.seeker(signedIn).catch(() => false)
-    return { addedWallets: seeker ? OWNER_MAX_ADDED_WALLETS : OWNER_MAX_ADDED_WALLETS_NO_SEEKER, seeker }
+  // Whether the signed in wallet holds a Seeker Genesis Token: what its session says, and a
+  // session that does not say is asked now. Null when the node failed: not known, never "no".
+  const holdsSeeker = async (c: Context, signedIn: string): Promise<boolean | null> => {
+    if (!options.seeker) return true
+    const said = auth.readSessionInfo(c.req.header('authorization')?.replace(/^Bearer /, ''))?.seeker ?? null
+    return said ?? (await options.seeker(signedIn).catch(() => null))
   }
+  // What a signed in wallet may start: with a Seeker Genesis Token ten added wallets and the
+  // full calls of the day, without one no added wallet and a share of the calls (recap-jobs.ts,
+  // NO_SEEKER_SHARE). Not known counts as no token here, but a refusal for that reason alone is
+  // not final: /recap then says "ask again" (Foxy, 15 Dec).
+  const recapLimits = (seeker: boolean | null) => ({ addedWallets: seeker ? OWNER_MAX_ADDED_WALLETS : OWNER_MAX_ADDED_WALLETS_NO_SEEKER, seeker: seeker === true })
 
   app.get('/health', (c) => c.json({ ok: true }))
 
@@ -117,6 +119,14 @@ export function createApp(options: AppOptions) {
     return c.json({ address: result.address, token: result.token, expiresAt: result.expiresAt, seeker: result.seeker })
   })
 
+  // Does the signed in wallet hold a Seeker Genesis Token? For an app whose sign in could not say
+  // (the node did not answer in time): it shows that it is checking and asks again while this is null.
+  app.get('/seeker', async (c) => {
+    const signedIn = session(c)
+    if (!signedIn) return c.json({ error: 'not signed in' }, 401)
+    return c.json({ seeker: await holdsSeeker(c, signedIn) })
+  })
+
   app.post('/wallets/check', async (c) => {
     const signedIn = session(c)
     if (!signedIn) return c.json({ error: 'not signed in' }, 401)
@@ -134,16 +144,41 @@ export function createApp(options: AppOptions) {
     const check = checkWallets(body?.wallets)
     if (!check.ok) return c.json({ error: check.error }, check.status)
     const timeZone = canonicalTimeZone(body?.timeZone) ?? 'UTC'
+    const seeker = await holdsSeeker(c, signedIn)
     try {
-      const job = await jobs.start(signedIn, check.wallets, timeZone, await recapLimits(c, signedIn))
+      const job = await jobs.start(signedIn, check.wallets, timeZone, recapLimits(seeker))
       // The day's calls are used up: the recap waits for 00:00 UTC. Apps up to v3 know only the
       // refusal and show their "come back tomorrow" line for "busy"; apps from v4 read the job.
       if (job.status === 'waiting') return c.json({ error: 'no new recap right now', reason: 'busy', ...publicJob(job, null, await jobs.waiting(job)), ...pushFlag(job) }, 429)
       return c.json({ ...publicJob(job, await jobs.ahead(job)), ...pushFlag(job) })
     } catch (error) {
       if (!(error instanceof RecapRefused)) throw error
+      // Too many wallets only because the node did not say whether there is a Seeker Genesis
+      // Token: a Seeker owner is not turned away for that. The app keeps loading and asks again.
+      if (error.reason === 'wallets' && seeker === null) return c.json({ error: 'the Seeker Genesis Token could not be checked yet', reason: 'seeker' }, 503)
       // A stop for Coingecko credits (recap-jobs.ts). The phone has a line for each reason.
       return c.json({ error: 'no new recap right now', reason: error.reason }, 429)
+    }
+  })
+
+  // The recap of the example wallet for "See an example Recap" (build 13), without a sign in. It
+  // is one public wallet and the same answer for everyone: nothing of a user is read, and the
+  // request can choose nothing. The phone asks this again until it is ready. With the story comes
+  // the $SOL line of the intro, which a phone without a session cannot ask for. A ready answer is
+  // kept for five minutes by the host's cache, so many phones are one request here.
+  app.get('/example', async (c) => {
+    if (!jobs) return c.json({ error: 'the server has no Coingecko key' }, 503)
+    try {
+      const job = await jobs.example()
+      if (job.status === 'waiting') return c.json({ error: 'no new recap right now', reason: 'busy', ...publicJob(job, null, await jobs.waiting(job)) }, 429)
+      if (job.status !== 'ready') return c.json(publicJob(job, await jobs.ahead(job)))
+      const sol = (await market?.solYear(RECAP_YEAR).catch(() => null)) ?? null
+      c.header('cache-control', 'public, max-age=0, s-maxage=300')
+      return c.json({ ...publicJob(job), ...(sol ? { sol } : {}) })
+    } catch (error) {
+      if (!(error instanceof RecapRefused)) throw error
+      // Whatever the stop was, it is not this visitor's own: "busy" is the one that is true.
+      return c.json({ error: 'no new recap right now', reason: 'busy' }, 429)
     }
   })
 

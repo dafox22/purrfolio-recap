@@ -16,7 +16,7 @@ The template's sample files in `features/account` are still in the repo, but no 
 
 All screens were built after the scaffold:
 
-- **The screens** in [`app/`](app): the opener with sign in, the wallet list, loading, "Not much data" with an example wallet, the story and the goal for 2027.
+- **The screens** in [`app/`](app): the opener with sign in and an example Recap that needs no wallet, the wallet list, loading, "Not much data" with an example wallet, the story and the goal for 2027.
 - **Mittens**, who sniffs through your trades on the loading screen, with music.
 - **The story**: first trade, days traded, market mood, a quick guess, most traded token, longest hold, crypto age, 2026 DNA, "you were early" and the picks that still trade. The parts are in [`components/recap`](components/recap).
 - **The year card** with your trader type. A screenshot of a story screen opens a clean share card.

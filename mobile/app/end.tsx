@@ -25,6 +25,8 @@ import { openPurrfolio } from '@/utils/open-purrfolio'
 // they were before sealing: one "Set my goal" button and no word about a seal.
 // A wallet seals once. With a sealed goal the screen opens on the Purrfolio slide with that
 // goal, and the goal screen is not shown again: the promise is made.
+// The example Recap (build 13) has nobody to make a promise: no goal and no seal, only the last
+// slide with the way to a Recap of one's own.
 
 const MITTENS = require('@/assets/recap/mittens-sitting.png')
 const SWIPE = 60
@@ -232,7 +234,8 @@ function OutlineYear() {
 }
 
 // `seal`: off when the server cannot seal, otherwise the seal of this goal, or null without one.
-function PromiseSlide({ text, seal, onAgain }: { text: string | null; seal: 'off' | Sealed | null; onAgain: () => void }) {
+// `onOwn`: in the example Recap, the way back to the sign in. It takes the place of Purrfolio's button.
+function PromiseSlide({ text, seal, onAgain, onOwn }: { text: string | null; seal: 'off' | Sealed | null; onAgain: () => void; onOwn?: () => void }) {
   const says = seal === 'off' ? 'I will be watching. Quietly.' : seal ? 'I will be watching.' : "A promise you only say is easier to break than one that's written down."
   return (
     <>
@@ -274,7 +277,11 @@ function PromiseSlide({ text, seal, onAgain }: { text: string | null; seal: 'off
         ) : (
           <Text style={styles.unsealed}>Not sealed this time. Go back and seal it, and Purrfolio will keep an eye on it.</Text>
         )}
-        <PrimaryButton label="Open Purrfolio" iconAfter={<ArrowIcon />} onPress={openPurrfolio} />
+        {onOwn ? (
+          <PrimaryButton label="Get my own Recap" iconAfter={<ArrowIcon />} onPress={onOwn} />
+        ) : (
+          <PrimaryButton label="Open Purrfolio" iconAfter={<ArrowIcon />} onPress={openPurrfolio} />
+        )}
         <Pressable accessibilityRole="button" onPress={onAgain} style={({ pressed }) => [styles.again, pressed && { opacity: 0.6 }]}>
           <Text style={styles.againText}>Watch again</Text>
         </Pressable>
@@ -321,7 +328,7 @@ export default function EndRoute() {
   // The goal this wallet sealed. It is the promise from then on, whatever is picked on the phone.
   const locked = previewing ? null : sealing.sealed
   const sealedNow: 'off' | Sealed | null = previewing ? (preview === 'sealed' ? { goal: text ?? '', signature: '' } : null) : sealing.enabled !== true ? 'off' : locked
-  const shown = locked ? 'promise' : slide
+  const shown = locked || session.example ? 'promise' : slide
   const lockedGoal = locked?.goal ?? null
 
   // The goal on the phone (the share card carries it) follows the sealed one, also on a phone
@@ -333,9 +340,9 @@ export default function EndRoute() {
 
   useEffect(() => {
     if (!session.ready) return
-    if (!session.signedIn) router.replace('/')
+    if (!session.signedIn && !session.example) router.replace('/')
     else if (!story) router.replace('/recap')
-  }, [router, session.ready, session.signedIn, story])
+  }, [router, session.example, session.ready, session.signedIn, story])
 
   // The system back on the promise goes to the goal, like a swipe down.
   useEffect(() => {
@@ -407,6 +414,7 @@ export default function EndRoute() {
           <PromiseSlide
             text={lockedGoal ?? text}
             seal={sealedNow}
+            onOwn={session.example ? () => leave(() => router.dismissTo('/')) : undefined}
             onAgain={() => {
               // Back to the intro of the same recap.
               leave(() => router.dismissTo('/recap'))

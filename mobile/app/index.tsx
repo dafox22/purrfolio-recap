@@ -31,6 +31,13 @@ export default function Opener() {
   const { preview } = useLocalSearchParams<{ preview?: string }>()
   const agrees = !session.signedIn || (__DEV__ && preview === 'signedout')
 
+  // "See an example Recap" (Foxy, 15 Dec): before the sign in there is no wallet to add others to.
+  function openExample() {
+    setProblem(null)
+    session.openExample()
+    leave(() => router.push('/loading'))
+  }
+
   const hero = 236 * scale
   const heroLine = hero * 0.8
 
@@ -104,12 +111,16 @@ export default function Opener() {
           disabled={!session.ready}
           onPress={start}
         />
-        <OutlineButton
-          label="Add more wallets"
-          icon={<PlusIcon />}
-          note={`${session.walletCount} of ${session.maxWallets}`}
-          onPress={() => leave(() => router.push('/wallets'))}
-        />
+        {session.signedIn ? (
+          <OutlineButton
+            label="Add more wallets"
+            icon={<PlusIcon />}
+            note={session.checkingSeeker ? 'checking…' : `${session.walletCount} of ${session.maxWallets}`}
+            onPress={() => leave(() => router.push('/wallets'))}
+          />
+        ) : (
+          <OutlineButton label="See an example Recap" disabled={!session.ready || busy} onPress={openExample} />
+        )}
         {/* Foxy's wording (10 Dec): the line names both pages with "and". A signed in user gets
             the two links alone. */}
         <View style={styles.legal}>

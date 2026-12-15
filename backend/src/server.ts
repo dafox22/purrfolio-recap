@@ -108,7 +108,7 @@ if (feePayerKey) {
 const app = new Hono()
 // The Seeker Genesis Token check (src/seeker.ts) on the same node as the seal: Helius, set in
 // SOLANA_MAINNET_RPC_URL; the public node only when that is empty. 3 s for the whole check: a slow
-// node must not hold up a sign in or a recap; it then counts as no token this time.
+// node must not hold up a sign in or a recap; the answer is then "not known" and is asked for again.
 const seekerRpc = new SolanaRpc({ url: process.env.SOLANA_MAINNET_RPC_URL || 'https://api.mainnet-beta.solana.com', timeoutMs: SEEKER_CHECK_MS })
 const seeker = (address: string) => checkGenesisToken(seekerRpc, address)
 const routes = createApp({
