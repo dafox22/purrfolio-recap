@@ -14,7 +14,7 @@ The arm64-only build 11 is still there: [purrfolio-recap.apk](https://github.com
 
 **Where we tested it:** on a Solana Seeker and on an Android emulator on a Mac (Apple Silicon, arm64). We had no Windows PC, so we could not try it on a Windows emulator (x86_64).
 
-**Demo video:** TODO (link)
+**Demo video:** [Purrfolio Recap demo on YouTube](https://youtu.be/P-ROVyq6K0k)
 
 | Days traded | Market mood | 2026 DNA | The year card |
 |---|---|---|---|
