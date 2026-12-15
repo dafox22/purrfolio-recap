@@ -4,7 +4,7 @@ Your year on Solana, told like a story. Sign in with your wallet on a Solana See
 
 Purrfolio Recap is a new app, built from scratch during the hackathon window (from 1 December 2026) for the Superteam Long Tail track "Seeker Mobile Apps with Coingecko Data". It is separate from the existing Purrfolio app.
 
-**Download the APK:** TODO (link to the GitHub release)
+**Download the APK:** [purrfolio-recap.apk](https://github.com/dafox22/purrfolio-recap/releases/download/v1.0.1/purrfolio-recap.apk), build 11 ([release v1.0.1](https://github.com/dafox22/purrfolio-recap/releases/tag/v1.0.1))
 
 **Demo video:** TODO (link)
 
@@ -16,7 +16,7 @@ Screens from a Solana Seeker, with the recap of the example wallet below.
 
 ## Try it in 60 seconds
 
-1. Install the APK (TODO: link to the GitHub release) and sign in with any wallet: the Seeker's own wallet, or the Fake Wallet on an emulator.
+1. Install the [APK](https://github.com/dafox22/purrfolio-recap/releases/download/v1.0.1/purrfolio-recap.apk) and sign in with any wallet: the Seeker's own wallet, or the Fake Wallet on an emulator.
 2. A wallet with no trades in 2026 gets "Not much data". Tap **Try a real example wallet**.
 3. The app adds `AdcvkciZKEn3KtmVhohqfT5njJ9p3PFTubz1VXpJ8XfB` and builds its recap. The first time takes around 15 seconds. A wallet with thousands of trades can take a minute or more, and then **Notify me** tells you when it is ready.
 
