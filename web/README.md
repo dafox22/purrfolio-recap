@@ -33,6 +33,6 @@ npm test
 
 ## Before it is hosted
 
-* Send the headers of `headers.js` from the host's own configuration, plus HSTS. `serve.js` is for one computer: it does not pass the visitor's address on, so behind it all visitors are one.
+* The host is a Vercel project of its own with the root folder `web` and the variable `BACKEND_URL` (`https://` and the host of the backend). `vercel.json` runs `npm run host`, which writes the files, the headers of `headers.js` with HSTS, and the paths to the backend. `serve.js` is for one computer: it does not pass the visitor's address on, so behind it all visitors are one.
 * On a preview deployment, look at `x-real-ip` in the backend: through the site's rewrite, directly, and with a made up `x-real-ip`. It has to be the visitor's address each time, or the limits per visitor do not work.
 * The limits for all visitors together are in `backend/src/web-stops.ts`.

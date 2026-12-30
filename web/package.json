@@ -5,6 +5,7 @@
   "main": "story/index.tsx",
   "scripts": {
     "build": "node scripts/build.js",
+    "host": "node scripts/host.js",
     "start": "node serve.js",
     "test": "node --test 'test/*.test.js'",
     "check": "node scripts/link.js && tsc --noEmit"
