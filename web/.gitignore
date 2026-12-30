@@ -1,0 +1,5 @@
+# Made by scripts/link.js and scripts/build.js
+node_modules
+dist/
+.expo/
+expo-env.d.ts

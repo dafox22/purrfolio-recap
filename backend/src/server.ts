@@ -7,6 +7,7 @@
 
 import { randomBytes } from 'node:crypto'
 import { serve } from '@hono/node-server'
+import { getConnInfo } from '@hono/node-server/conninfo'
 import { waitUntil } from '@vercel/functions'
 import { Hono } from 'hono'
 import { Alerts } from './alerts.ts'
@@ -24,6 +25,8 @@ import { MemoryStore } from './store.ts'
 import { connectSupabase } from './supabase.ts'
 import { TokenInfos } from './token-info.ts'
 import { Tokens } from './tokens.ts'
+import { createWebRoutes } from './web-routes.ts'
+import { webStops } from './web-stops.ts'
 
 const hosted = Boolean(process.env.VERCEL)
 let secret = process.env.SESSION_SECRET
@@ -72,7 +75,8 @@ const jobs = coingecko
       market,
       infos: new TokenInfos({ coingecko, store, year: RECAP_YEAR }),
       cache: store,
-      store: jobStore,
+      // With the stops of all web visitors together. The app's jobs go through it untouched.
+      store: webStops(jobStore),
       markSecret: secret,
       // On Vercel the function may go on with the job after the answer is sent.
       background: hosted ? (work) => waitUntil(work) : undefined,
@@ -120,6 +124,22 @@ const routes = createApp({
   daily: supabase?.daily,
   cronSecret: process.env.CRON_SECRET,
 })
+// The web Recap (src/web-routes.ts). Closed until WEB_RECAP=1 is set; the sample stays open.
+app.route(
+  '/web',
+  createWebRoutes({
+    open: process.env.WEB_RECAP === '1',
+    secret,
+    store,
+    jobs,
+    market,
+    rpc: new SolanaRpc({ url: process.env.SOLANA_MAINNET_RPC_URL || 'https://api.mainnet-beta.solana.com', timeoutMs: 5_000 }),
+    // On Vercel its own header. Before launch, check on a preview deployment that a visitor cannot
+    // set it, and that it is the visitor's address behind the site's rewrite (web/README.md).
+    // On a machine of ours: the socket.
+    clientIp: (c) => (hosted ? (c.req.header('x-real-ip') ?? null) : (getConnInfo(c).remote.address ?? null)),
+  }),
+)
 app.route('/', routes)
 
 export default app
@@ -127,5 +147,6 @@ export default app
 // Listen on a port only when this file is run directly on a machine of ours.
 if (!hosted && import.meta.url === `file://${process.argv[1]}`) {
   const port = Number(process.env.PORT ?? 8787)
-  serve({ fetch: app.fetch, port }, () => console.log(`backend listening on http://localhost:${port}${supabase ? ' (data in Supabase)' : ''}`))
+  // HOST=127.0.0.1 keeps it to this computer (npm run web). Without it a phone on the same network can reach it.
+  serve({ fetch: app.fetch, port, hostname: process.env.HOST || undefined }, () => console.log(`backend listening on http://localhost:${port}${supabase ? ' (data in Supabase)' : ''}`))
 }

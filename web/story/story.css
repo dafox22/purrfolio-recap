@@ -1,0 +1,64 @@
+/* The frame around the story (shell.tsx). The screens inside carry their own styles. */
+body.in-story{overflow:hidden}
+#story{position:fixed;inset:0;z-index:5}
+.shell{position:absolute;inset:0;overflow:hidden;animation:in .5s var(--out) both}
+.shell-top{position:absolute;z-index:3;left:56px;right:56px;top:20px;min-height:60px;display:flex;justify-content:space-between;align-items:center;gap:16px}
+.shell-brand{display:flex;align-items:center;gap:10px;font-size:14px;white-space:nowrap}
+.shell-brand i{width:12px;height:12px;border-radius:50%;background:var(--gold)}
+.shell-who{display:flex;align-items:center;gap:10px}
+.shell-chip{height:40px;padding:0 6px 0 16px;border-radius:20px;display:flex;align-items:center;gap:10px;font-size:14px;font-weight:800;white-space:nowrap}
+.shell-chip i{width:8px;height:8px;border-radius:50%;background:var(--gold)}
+.shell-chip b{max-width:220px;overflow:hidden;text-overflow:ellipsis;font-weight:800}
+.shell-chip small{font-size:12px;font-weight:700;color:var(--muted)}
+.shell-chip button{height:30px;padding:0 12px;border-radius:15px;background:rgba(255,248,231,.12);font-size:12px;font-weight:800;color:var(--muted);transition:background .15s ease}
+.shell-chip button:hover{background:rgba(255,248,231,.22);color:var(--milk)}
+.shell-close{height:44px;padding:0 8px;margin-right:-8px;border-radius:12px;display:flex;align-items:center;gap:8px;font-size:14px;font-weight:800;color:var(--muted)}
+.shell-close:hover{color:var(--milk)}
+.shell-frame{position:absolute;border-radius:36px;overflow:hidden;background:var(--ink);box-shadow:0 40px 120px rgba(0,0,0,.6);touch-action:none;user-select:none;-webkit-user-select:none}
+.shell-frame::after{content:"";position:absolute;inset:0;border-radius:inherit;box-shadow:inset 0 0 0 1px rgba(255,248,231,.12);pointer-events:none}
+.shell-frame textarea{user-select:text;-webkit-user-select:text}
+#recap-screen{transform-origin:0 0;position:relative;outline:none}
+#recap-screen :focus-visible{outline:3px solid var(--gold);outline-offset:3px}
+#recap-screen textarea:focus-visible{outline:none}
+/* React Native draws children in their order. On the web a picture would fall behind its background. */
+:where(#recap-screen,.share-full) svg{position:relative}
+.shell-side{position:absolute;z-index:4;width:52px;display:flex;flex-direction:column;justify-content:space-between;align-items:flex-start}
+.shell-tools{position:relative;display:flex;flex-direction:column;align-items:flex-start;gap:10px;min-height:176px}
+.shell-moves{display:flex;flex-direction:column;gap:10px;min-height:114px;justify-content:flex-end}
+.round{width:52px;height:52px;border-radius:50%;display:flex;align-items:center;justify-content:center;transition:background .15s ease,opacity .2s ease}
+.round:hover,.save:hover,.sound:hover{background:rgba(40,36,52,.7)}
+.round[aria-disabled=true]{opacity:.45;cursor:default}
+.shell-progress{width:52px;display:flex;flex-direction:column;align-items:center;gap:5px}
+.shell-progress i{position:relative;flex:0 1 auto;width:5px;height:28px;border-radius:3px;background:rgba(255,248,231,.22);overflow:hidden}
+.shell-progress u{position:absolute;inset:0;background:var(--milk)}
+.shell-progress .now{transform-origin:50% 0;transform:scaleY(var(--to));animation:fill linear 60ms both}
+@keyframes fill{from{transform:scaleY(var(--from))}to{transform:scaleY(var(--to))}}
+.shell-progress span{margin-top:10px;font-size:12px;font-weight:800;color:var(--muted);white-space:nowrap}
+.sound{height:52px;width:52px;border-radius:26px;display:flex;align-items:center;overflow:hidden;text-align:left;white-space:nowrap;transition:width .35s var(--out),background .15s ease}
+.sound:hover,.sound:focus-visible{width:252px}
+.sound-icon{flex:none;width:52px;height:52px;display:flex;align-items:center;justify-content:center;color:var(--muted)}
+.sound.on .sound-icon{color:var(--gold)}
+.sound-text{display:flex;flex-direction:column;opacity:0;transition:opacity .2s ease;font-size:11px;line-height:1.2;color:var(--muted)}
+.sound:hover .sound-text,.sound:focus-visible .sound-text{opacity:1}
+.sound-text small{font-size:9px;font-weight:800;letter-spacing:.1em;text-transform:uppercase;color:var(--quiet)}
+.sound-text b{font-size:13px;font-weight:800;color:var(--milk)}
+.save{height:52px;padding:0 20px 0 16px;border-radius:26px;display:flex;align-items:center;gap:10px;font-size:14px;font-weight:800;white-space:nowrap;box-shadow:inset 0 0 0 1px rgba(255,200,87,.6);animation:in .4s var(--out) both;transition:background .15s ease}
+.save svg{color:var(--gold)}
+.save[aria-busy=true]{cursor:progress;opacity:.7}
+.save-shown{position:absolute;left:140px;top:62px;width:118px;height:210px;border-radius:12px;box-shadow:0 20px 50px rgba(0,0,0,.6),0 0 0 1px rgba(255,248,231,.2);rotate:3deg;animation:in .4s var(--out) both;pointer-events:none}
+.shell-hints{position:absolute;left:0;right:0;bottom:30px;margin:0;display:flex;justify-content:center;align-items:center;font-size:13px;color:var(--quiet);pointer-events:none}
+.shell-hints kbd{display:inline-flex;align-items:center;justify-content:center;min-width:26px;height:26px;margin:0 6px;border-radius:7px;background:rgba(255,248,231,.12);box-shadow:inset 0 -2px 0 rgba(0,0,0,.3);color:var(--milk);font:800 13px 'Inter Tight',sans-serif}
+.shell-hints kbd+kbd,.shell-hints kbd:nth-of-type(2){margin-left:18px}
+.shell-broken{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:24px;padding:24px;text-align:center;font-size:18px}
+/* Narrow windows and tablets: the buttons keep to icons, so they fit next to the frame. */
+@media (max-width:899px){.shell-top{left:20px;right:20px}.save{width:52px;padding:0;justify-content:center}.save span{display:none}.save-shown{display:none}.sound:hover,.sound:focus-visible{width:52px}.shell-brand{font-size:12px}.shell-close{font-size:0;gap:0}}
+@media (max-width:599px){.shell-brand{display:none}.shell-who{flex:1;justify-content:space-between}}
+@media (max-height:859px){.shell-progress i{height:20px}.shell-progress span{margin-top:6px}}
+/* A low window: everything next to the frame gets smaller, so nothing meets. */
+@media (max-height:699px){.shell-side{gap:8px}.shell-tools{gap:6px;min-height:0}.shell-moves{gap:6px;min-height:0}.round,.sound,.sound-icon,.save{height:44px}.round,.sound,.sound-icon{width:44px}.shell-progress{width:44px;gap:3px;flex:0 1 auto;min-height:0}.shell-progress i{height:16px}.shell-progress span{margin-top:4px}}
+/* A phone on its side: the frame takes the whole height, the bar stands left and right of it. */
+.flat .shell-top{top:0;pointer-events:none}
+.flat .shell-top>*{pointer-events:auto}
+.flat .shell-who{flex-direction:column;align-items:flex-end;gap:0}
+.flat .shell-progress i,.flat .shell-progress span{display:none}
+@media (prefers-reduced-motion:reduce){.shell-progress .now{animation:none}}

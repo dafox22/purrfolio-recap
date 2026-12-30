@@ -1,0 +1,28 @@
+{
+  "extends": "../mobile/node_modules/expo/tsconfig.base",
+  "compilerOptions": {
+    "strict": true,
+    "noEmit": true,
+    "allowJs": false,
+    "paths": {
+      "@/components/recap/hero-text": ["./story/shims/hero-text.tsx"],
+      "@/components/recap/story-frame": ["./story/shims/story-frame.tsx"],
+      "@/components/recap/share-sheet": ["./story/shims/share-sheet.tsx"],
+      "@/components/recap/seal-button": ["./story/shims/seal-button.tsx"],
+      "@/features/recap/seal": ["./story/shims/seal.ts"],
+      "@/features/recap/saved-story": ["./story/shims/saved-story.ts"],
+      "@/features/music/music": ["./story/shims/music.ts"],
+      "@/features/session/session-provider": ["./story/shims/session.ts"],
+      "@/constants/app-config": ["./story/shims/app-config.ts"],
+      "@/utils/api": ["./story/shims/api.ts"],
+      "@/utils/open-purrfolio": ["./story/shims/open-purrfolio.ts"],
+      "@/*": ["../mobile/*"],
+      "expo-router": ["./story/router.tsx"],
+      "expo-screen-capture": ["./story/shims/screen-capture.ts"],
+      "expo-blur": ["./story/shims/blur.tsx"],
+      "@react-native-async-storage/async-storage": ["./story/shims/async-storage.ts"],
+      "react-native-safe-area-context": ["./story/shims/safe-area.ts"]
+    }
+  },
+  "include": ["story/**/*.ts", "story/**/*.tsx", "../mobile/expo-env.d.ts"]
+}

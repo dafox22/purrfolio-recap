@@ -1,0 +1,9 @@
+{
+  "expo": {
+    "name": "Recap web",
+    "slug": "purrfolio-recap-web",
+    "platforms": ["web"],
+    "web": { "output": "single", "bundler": "metro" },
+    "experiments": { "baseUrl": "/story", "reactCompiler": true, "tsconfigPaths": false }
+  }
+}

@@ -11,6 +11,7 @@
     "test": "node --test \"test/**/*.test.ts\"",
     "dev": "node --env-file=.env.local --watch src/server.ts",
     "start": "node --env-file-if-exists=.env.local src/server.ts",
+    "web": "WEB_RECAP=1 HOST=127.0.0.1 SUPABASE_URL= SUPABASE_SECRET_KEY= SUPABASE_SERVICE_ROLE_KEY= TELEGRAM_BOT_TOKEN= FCM_SERVICE_ACCOUNT= SEAL_FEE_PAYER_KEY= node --env-file=.env.local src/server.ts",
     "check:bot": "node --env-file=.env.local scripts/check-bot-cap.ts",
     "check:decisions": "node --env-file=.env.local scripts/check-decisions.ts"
   },
