@@ -1,0 +1,12 @@
+[
+  {
+    "relation": ["delegate_permission/common.handle_all_urls"],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "app.purrfolio.recap",
+      "sha256_cert_fingerprints": [
+        "43:C3:93:4F:4E:B8:C6:7B:CF:74:8E:68:A9:09:7E:94:69:70:CB:75:62:26:43:B7:E1:9E:A8:A8:AC:3E:B2:AA"
+      ]
+    }
+  }
+]

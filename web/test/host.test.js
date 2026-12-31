@@ -45,3 +45,14 @@ test('without its script the page never puts the pasted wallet into an address',
   const page = readFileSync(new URL('../site/index.html', import.meta.url), 'utf8')
   assert.doesNotMatch(page, /<input[^>]*\sname=/)
 })
+
+// The Seeker app opens these on recap.purrfolioapp.com, and its wallet identity needs the other two.
+test('the files of the Seeker app are on the site', () => {
+  const file = (name) => readFileSync(new URL(`../site/${name}`, import.meta.url))
+  assert.match(file('terms.html').toString(), /<h1>/)
+  assert.match(file('privacy.html').toString(), /<h1>/)
+  assert.equal(file('icon.png').readUInt32BE(16), 192)
+  const [link] = JSON.parse(file('.well-known/assetlinks.json'))
+  assert.equal(link.target.package_name, 'app.purrfolio.recap')
+  assert.equal(link.target.sha256_cert_fingerprints.length, 1)
+})

@@ -1,0 +1,125 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Purrfolio Recap privacy</title><link rel="icon" href="/favicon.ico">
+<style>body{margin:0;background:#16131D;color:#F6EFE3;font-family:system-ui,-apple-system,sans-serif;line-height:1.55}
+main{max-width:640px;margin:0 auto;padding:32px 20px 64px}h1{font-size:26px;margin:0 0 4px}h2{font-size:18px;margin:28px 0 6px}
+p,li{color:#E8E2EE;font-size:16px}ul{padding-left:20px}small{color:#AAA2B3}a{color:#F2C46D}</style>
+</head><body><main>
+<h1>Purrfolio Recap privacy</h1>
+<small>Version 2026-12-15. Last changed 15 December 2026.</small>
+
+<h2>1. The short version</h2>
+<p>Purrfolio Recap reads public data about the wallets you give it, never touches your money and never holds your keys. It asks your wallet to sign a sign-in message and, only if you tap "Seal it onchain", one transaction that writes a short note. It never asks for a recovery phrase. It contacts you outside the app only once, and only if you ask: a notification when your Recap is ready.</p>
+<p>Recap does not ask for your email, phone number or real name. It has no ads and no analytics or tracking tools, and it never sells or shares your data for marketing.</p>
+<p>Two things to know. To read your trades, our server sends your wallet addresses to Coingecko. And a goal you seal onchain is public on Solana and cannot be deleted.</p>
+<p>Recap is a separate app from Purrfolio. This page is about Recap only.</p>
+
+<h2>2. Who is responsible for your data</h2>
+<p>Purrfolio Recap is run by [NAME], a private person in the Czech Republic, who is the controller of your data under the GDPR. Questions about your data: email <a href="mailto:purrfolioapp@gmail.com">purrfolioapp@gmail.com</a>.</p>
+
+<h2>3. What the Recap server keeps</h2>
+<p><b>Your recap.</b> When you open your Recap, the app sends the server the wallet you signed in with, the wallet addresses you added and your phone's time zone. The server reads the trades of those wallets for the year and works out your story. It keeps one record of this: the wallet you signed in with, the wallet addresses, the time zone, how far the work is, a few counts (trades, days with a trade, rows read), the wallet that was refused for trading like a bot, if there is one, and the finished story (the tokens, dates, counts and labels the app shows you). The raw list of your trades is not kept. While the server works out a recap, it also keeps the shortened trades of that recap in parts, so the work can carry on if it is interrupted. These parts are removed when the recap is finished, or together with the recap. The server keeps the trades of each wallet in a shortened form (for each trade: the time, the tokens, the amounts and the size in dollars), stored under the wallet's address. It reads a wallet from Coingecko once and then uses this copy for every Recap that includes that wallet, also one that someone else makes with it. When a wallet is refused for trading like a bot, the server keeps that finding under the wallet's address, so the wallet is not read again.</p>
+<p><b>Wallet addresses are public</b> and do not say who owns them. You may add only wallets that are yours or whose owner agreed. If someone made a recap with a wallet of yours and you want it gone, email us.</p>
+<p><b>Your sealed goal.</b> If you seal your goal onchain, the server keeps your wallet address, the year, the goal, the signature of the transaction and the time. A sealed goal is public on Solana and cannot be deleted. We also keep the goal, your wallet address, the transaction signature and the time on our server, so next year's Recap, or the Purrfolio app, which is run by the same person, can find your promise. Next to it the server keeps a counter of how many times your wallet was handed a seal to sign (ten at most). While a seal transaction is out for your wallet to sign, the server also keeps, next to that counter, the transaction's signature, the goal in it and the network data needed to check whether it landed (blockhash, last valid block height and time). This is cleared once the server knows the result and removed with the counter at the latest.</p>
+<p><b>Limits.</b> To keep within the limits of our data provider, one wallet can start five new recaps a day, and its recaps can use at most 1,000 calls to Coingecko a day. A wallet that holds a Seeker Genesis Token can add ten different wallets in total; any other wallet can add one. The example wallet that the app offers on the "Not much data" screen does not count toward this. For this the server keeps, next to the wallet you signed in with, one mark for each wallet you added (a keyed code made by the server; it shows how many different wallets you added, not which ones) and, for each day, how many calls to Coingecko the recaps of your wallet took. When all users together reach the day's limit, a new recap waits in line and starts by itself the next day. A wallet that does not hold a Seeker Genesis Token can start a new recap only while all users together have used less than 60% of the day's calls; after that its new recap waits in line for the next day in the same way. A recap whose wallets were all read before never waits. While it waits, the server keeps the same record as for any recap.</p>
+<p><b>Seeker Genesis Token.</b> When you sign in, the server asks our Solana node provider (Helius) whether your wallet holds a Seeker Genesis Token. The answer (yes or no) is written into your sign-in token on your phone. The server does not keep it.</p>
+<p><b>A notification you ask for.</b> If your recap takes long or waits for the next day, you can tap "Notify me". Only then does Android ask whether Recap may show notifications. If you allow it, the app sends the server your phone's push token: a code from Google's Firebase that lets us send a notification to Recap on this phone. The server keeps it only with the recap you wait for, sends one notification when that recap is done, and removes the token in the same step. The notification says that your Recap is ready and carries the recap's number, never a wallet address, an amount or a name. The server never writes the token to its logs.</p>
+<p><b>A goal you only set</b> ("Just set my goal") never leaves your phone.</p>
+<p><b>Short-lived security data.</b> A sign-in code that is used once.</p>
+<p><b>Counts.</b> The server counts, per day, how many recaps were made, how many were refused as bots, how many calls to Coingecko they took and how long the work took. A count is a day and a number. No wallet, device or IP address is stored with it.</p>
+<p><b>What you must give.</b> To get a Recap you need to sign in with a wallet. Without that the app cannot work. Adding more wallets, setting a goal, sealing it and sharing are up to you.</p>
+<p>Recap has no account, no name, no profile, no friends list and no contact details of yours.</p>
+
+<h2>4. What stays on your phone</h2>
+<p>The app keeps on your phone: your sign-in token and when it ends (30 days after you signed in), whether your wallet holds a Seeker Genesis Token, the address of the wallet you signed in with, its .skr name if your wallet gave one, the wallet addresses you added, whether the wallet you signed in with was left out of your Recap for trading like a bot, and the goal you picked. It also keeps your finished story and the step of it you reached, so the story opens quickly after a restart, also without a connection. They sit in the app's own storage. The app does not let Android include them in your phone's backup.</p>
+<p>The .skr name is only used to greet you. It is not sent to the server.</p>
+<p>The wallet connection of the Seeker (Seeker Connect) also keeps an authorization on your phone, so the app can reach your wallet again: a token from your wallet, your wallet's address and label, and what the wallet can do.</p>
+<p>The app notices when you take a screenshot on a story screen, so it can offer a share picture. It cannot see your screenshots, photos or files. Share pictures are made on your phone and kept in the app's temporary storage; "Save" puts one into your phone's gallery. They never show amounts of money, wallet addresses or wallet names.</p>
+<p>If you turn on the notification, Android and Google Play services keep the push token for Recap on your phone.</p>
+<p>Sign out removes your sign-in and the story kept on your phone. The wallet addresses you added and your goal stay until you remove them or uninstall the app. Uninstalling the app removes everything.</p>
+
+<h2>5. Why Recap uses it</h2>
+<ul>
+<li><b>To give you the Recap you asked for</b> (GDPR article 6(1)(b), the contract): signing in, reading the trades of your wallets, your story, your goal and, if you ask for it, sealing it and keeping the note of it, and the notification that your Recap is ready.</li>
+<li><b>To keep Recap safe and working</b> (article 6(1)(f), legitimate interest): the sign-in code, the counter of seals, the rule that refuses wallets that trade like bots, the daily count of Coingecko calls per wallet, the check for a Seeker Genesis Token, the finding that a wallet trades like a bot, the line for the next day, server logs and the daily counts, to stop abuse and to keep within the limits of our providers.</li>
+</ul>
+<p>Recap does not use your data for ads or to build a profile of you for anyone else. Your type and your DNA are worked out for your own story only. Recap makes no automated decisions about you that have legal or similar effects. A program does decide whether a wallet gets a story (section 8 of the <a href="/terms.html">terms</a>); if you think it got your wallet wrong, email us.</p>
+<p><b>Your right to object.</b> Where Recap uses your data on the basis of legitimate interest, you can object at any time for reasons that come from your own situation. Email <a href="mailto:purrfolioapp@gmail.com">purrfolioapp@gmail.com</a>. It is free.</p>
+
+<h2>6. Who sees it</h2>
+<ul>
+<li>You see your story.</li>
+<li>The person who runs Recap can reach the database to keep the app working, fix problems and answer your requests. They do not read your recap unless one of those jobs needs it.</li>
+<li>Other users see nothing of yours. While you wait, the app may show how many recaps are in line before yours. That is a number only.</li>
+<li>Coingecko receives the wallet addresses (section 7).</li>
+<li>A sealed goal can be seen by anyone, for good, together with the wallet that sealed it. That is how a public blockchain works.</li>
+<li>What you share, the people you share it with see.</li>
+</ul>
+<p>Wallet addresses, balances and transactions are public on the Solana blockchain anyway. Recap only reads them and, for a sealed goal, adds one note. It cannot change or delete what is on chain.</p>
+
+<h2>7. Services that handle data for Recap</h2>
+<ul>
+<li><b>Vercel Inc.</b> (United States) runs the server. The Recap server's code runs in London, United Kingdom. Vercel's network receives every request, including your IP address.</li>
+<li><b>Supabase Pte. Ltd.</b> (Singapore) holds the database, which is stored in London, United Kingdom. Its staff in Singapore and at Supabase, Inc. in the United States can reach it when support needs it.</li>
+<li><b>Coingecko</b> (Gecko Labs Pte. Ltd., Singapore) is where all wallet and market data comes from. To read your trades, the Recap server sends Coingecko the wallet addresses of your Recap and the addresses of the tokens in them. Coingecko can see which addresses are asked for together. It does not get your IP address, time zone or goal from our server.</li>
+<li><b>Token pictures</b> are loaded by your phone straight from the picture servers that Coingecko names for each token. Those servers see your IP address and which pictures you load, as with any picture on the web.</li>
+<li><b>Solana.</b> For a seal, and to check for a Seeker Genesis Token when you sign in, the Recap server asks Helius (Helius Blockchain Technologies Inc., United States), our Solana node provider, about your wallet. Your wallet app sends the transaction itself. "View transaction" opens the public Solana Explorer in your browser.</li>
+<li><b>Google Firebase Cloud Messaging</b> (Google LLC, United States) delivers the notification you asked for. The Recap server sends Google your phone's push token, the words of the notification and the recap's number. To make the push token, the app on your phone talks to Google's Firebase, which also sees your IP address and a Firebase installation code of the app. Google handles this for Recap under the Firebase data processing terms.</li>
+<li><b>Your wallet app</b> (Seed Vault on the Seeker, or another Solana wallet) shows you what you sign. It has its own privacy rules.</li>
+<li><b>Email.</b> If you write to us, your message is handled by our email provider, Google (Gmail), under Google's own privacy rules. We keep it as long as it is needed to answer you and deal with the matter.</li>
+<li><b>X and Telegram.</b> The app can hand a share picture to X, Telegram or another app on your phone when you ask it to. From there it is handled under that service's rules.</li>
+<li><b>Alerts.</b> The person who runs Recap gets short alerts about the load of the server on Telegram. They carry counts only, never a wallet address.</li>
+<li><b>The Solana dApp Store</b> is run by Solana Mobile Inc. (United States). It collects its own data about installs and use of the store under its own privacy policy. The Recap server sends Solana Mobile nothing about you. Its developer agreement lets it ask us for data about how Recap is used. It has not asked. If it does, this page will say so before anything about you is shared.</li>
+</ul>
+<p>Recap uses these providers only to run the app. Through them data can reach the United Kingdom, the United States and Singapore:</p>
+<ul>
+<li>The United Kingdom is covered by an adequacy decision of the European Commission.</li>
+<li>For Vercel this rests on the EU-US Data Privacy Framework, under which Vercel Inc. is certified.</li>
+<li>Supabase handles data for Recap under its data processing agreement, which contains the EU Standard Contractual Clauses.</li>
+<li>For Google this rests on the EU-US Data Privacy Framework, under which Google LLC is certified, and on the Standard Contractual Clauses in the Firebase data processing terms.</li>
+<li>With Coingecko we have neither in place. Coingecko gets only public wallet addresses and token addresses, sent by the Recap server, and handles them under its own API terms and privacy policy.</li>
+<li>With Helius we have neither in place. Helius gets only public wallet addresses and transaction signatures, sent by the Recap server, and handles them under its own terms and privacy policy.</li>
+</ul>
+<p>Email us if you want a copy of these safeguards.</p>
+
+<h2>8. How long it stays</h2>
+<ul>
+<li><b>Your recap.</b> The newest finished recap of each set of wallets is kept until 31 December 2026 and removed in the first days of January 2027. A recap made after that is removed within 3 days. Older copies of the same recap, and recaps that failed, did not finish or had no story, are removed within 3 days.</li>
+<li><b>The shortened trades of a wallet</b> are kept until 31 December 2026 and removed in the first days of January 2027. Trades read after that are removed within 2 days.</li>
+<li><b>A finding that a wallet trades like a bot</b> is kept until 31 December 2026 and removed in the first days of January 2027. A finding made after that is removed within 3 days.</li>
+<li><b>The daily count of Coingecko calls per wallet</b> is removed within 4 days.</li>
+<li><b>The push token of your phone</b> is removed when the notification is sent, and in any case within 2 days. If your recap is not done within 24 hours, no notification is sent.</li>
+<li><b>A recap that waits in line for the next day</b> is kept while it waits, at most 40 days, and after that like any other recap.</li>
+<li><b>The marks of the wallets you added</b> are kept until 31 December 2026 and removed in the first days of January 2027. A mark made after that is removed within 3 days.</li>
+<li><b>Your sealed goal</b> on Solana stays for good. The note of it on our server, and the counter next to it, are kept until 31 December 2027 and removed in the first days of January 2028, or earlier if you ask. The data of a seal transaction that is out for signing (section 3) is removed with the counter at the latest.</li>
+<li><b>Sign-in codes</b> work for 5 minutes and are removed within a day.</li>
+<li><b>Your sign-in</b> on the phone ends after 30 days. Then the app asks for a new signature.</li>
+<li><b>Request logs</b> at Vercel and Supabase are kept for a short time set by their plans, at most a few days. The lines our own server writes to the log are made to carry counts and short error messages, not wallet addresses. An error message passed on from a provider can in rare cases contain an address; such a line is kept only as long as the log itself.</li>
+<li><b>The daily counts</b> hold no personal data and are kept as long as Recap runs.</li>
+</ul>
+
+<h2>9. How it is protected</h2>
+<p>Traffic between the app and the server is encrypted (HTTPS). The app never talks to the database directly: only the Recap server and the person who runs Recap can reach it. The server gives a recap only to the wallet that asked for it, and that wallet proved itself with a signature. The key for Coingecko is on the server only and never in the app. Recap never stores keys that could move your money, because it never has them.</p>
+
+<h2>10. Your choices and rights</h2>
+<p>You can remove added wallets and sign out in the app, and remove everything on your phone by uninstalling it. You can turn notifications for Recap off at any time in your phone's settings. Recap works the same without them.</p>
+<p>Under the GDPR you also have the right to:</p>
+<ul>
+<li>ask what is stored about you and get a copy, also in a file you can take elsewhere;</li>
+<li>have wrong data fixed and have your data deleted;</li>
+<li>ask us to limit how your data is used;</li>
+<li>object to uses based on legitimate interest (see section 5);</li>
+<li>complain to the Czech data protection authority (Úřad pro ochranu osobních údajů, uoou.gov.cz) or the authority in your own EU country.</li>
+</ul>
+<p>To use these rights, email <a href="mailto:purrfolioapp@gmail.com">purrfolioapp@gmail.com</a> and tell us the wallet address. It is always free and we answer within one month. We can delete your recap, the kept trades of your wallets and the note of your sealed goal from our server. We cannot delete a sealed goal from Solana, and nobody can.</p>
+<p>To check that a wallet is yours, we may ask you to add a wallet address we send you to your list in the app and open your Recap once. If your wallet cannot add another one, we will agree on another way with you. We will never ask for your recovery phrase, private key or a transaction.</p>
+
+<h2>11. Children</h2>
+<p>Recap is for adults only (18 and older) and we do not knowingly keep data about anyone younger. If you think a child has used Recap, tell us and we will delete what the server keeps.</p>
+
+<h2>12. Changes to this page</h2>
+<p>When what Recap keeps or who handles it changes, this page changes first. The version and date at the top show the latest one.</p>
+
+<h2>13. Contact</h2>
+<p>[NAME], Czech Republic. Questions about your data: <a href="mailto:purrfolioapp@gmail.com">purrfolioapp@gmail.com</a>. See also the <a href="/terms.html">terms of use</a>.</p>
+</main></body></html>

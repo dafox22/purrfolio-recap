@@ -20,6 +20,7 @@ const TYPES = {
   '.txt': 'text/plain; charset=utf-8',
   '.webp': 'image/webp',
   '.png': 'image/png',
+  '.ico': 'image/x-icon',
   '.woff2': 'font/woff2',
   '.mp3': 'audio/mpeg',
 }
@@ -37,7 +38,7 @@ const ROUTES = [
 
 async function fileOf(path) {
   const inside = normalize(decodeURIComponent(path))
-  if (inside.includes('\0') || inside.split(sep).some((part) => part.startsWith('.'))) return null
+  if (inside.includes('\0') || inside.split(sep).some((part) => part.startsWith('.') && part !== '.well-known')) return null
   const file = inside.startsWith('/story/') ? join(ROOT, 'dist', inside) : join(ROOT, 'site', inside === '/' ? 'index.html' : inside)
   const found = await stat(file).catch(() => null)
   return found?.isFile() && TYPES[extname(file)] ? { file, size: found.size } : null

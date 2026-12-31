@@ -33,9 +33,9 @@ export function hostConfig(backend) {
   }
 }
 
-// The privacy page and the terms name who runs Recap. The name is not in this public repository:
+// The privacy pages and the terms, of the web and of the Seeker app, name who runs Recap. The name is not in this public repository:
 // the files say [NAME], and the host fills it in from the variable LEGAL_NAME.
-export const LEGAL_PAGES = ['web-privacy.html', 'web-terms.html']
+export const LEGAL_PAGES = ['web-privacy.html', 'web-terms.html', 'privacy.html', 'terms.html']
 export function withName(page, name) {
   if (!name?.trim() || /[<>&"\[\]]/.test(name)) throw new Error('LEGAL_NAME is not set, or is not a plain name')
   if (!page.includes('[NAME]')) throw new Error('A legal page has no [NAME]')
