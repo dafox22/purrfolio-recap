@@ -10,7 +10,7 @@ import { base58Encode } from '../src/solana.ts'
 import { MemoryStore } from '../src/store.ts'
 import { Tokens } from '../src/tokens.ts'
 import { webStops } from '../src/web-stops.ts'
-import { createWebRoutes, LOGO_MAX_BYTES, LOGOS_AT_ONCE, LOGOS_MAX, logoUrl, NAMES_MAX, visitorOf, type WebOptions } from '../src/web-routes.ts'
+import { createWebRoutes, LOGO_MAX_BYTES, LOGOS_AT_ONCE, LOGOS_MAX, logoUrl, NAMES_MAX, POLLS_MAX, STARTS_MAX, visitorOf, type WebOptions } from '../src/web-routes.ts'
 
 const NOW = Date.UTC(2026, 11, 25, 12)
 const WALLET = 'JUPyiwrYJFskUPiHa7hkeR8VUtAeFoSYbKedZNsDvCN'
@@ -88,6 +88,78 @@ test('the same new wallet asked for many times at once is one recap and one plac
   await jobs.idle()
 })
 
+test('a flood of starts asks the store for little: the same one once, many different ones only a few', async () => {
+  let started = 0
+  let claims = 0
+  const slow = () => new Promise((resolve) => setTimeout(resolve, 20))
+  const jobs = { start: async (owner: string, wallets: string[]) => (started++, await slow(), { id: 'a', owner, wallets, status: 'queued', createdAt: NOW }), ahead: async () => 0 } as unknown as RecapJobs
+  const store = new MemoryStore()
+  const claim = store.claim.bind(store)
+  store.claim = async (...args: Parameters<typeof claim>) => (claims++, claim(...args))
+  const app = web({ jobs, store })
+  const same = await Promise.all(Array.from({ length: STARTS_MAX }, () => app.request('/recap', post({ wallet: WALLET }))))
+  assert.ok(same.every((answer) => answer.status === 200))
+  assert.deepEqual([started, claims], [1, 1])
+  assert.equal((await app.request('/recap', post({ wallet: WALLET }))).status, 429, 'too many in ten minutes')
+  const other = web({ jobs, store })
+  const different = await Promise.all(OTHERS.map((wallet) => other.request('/recap', post({ wallet }))))
+  assert.deepEqual(different.map((answer) => answer.status), [200, 200, 200, 429, 429])
+  assert.equal(started, 4)
+})
+
+test('a start another server is busy with is waited for a little, then refused and never done twice', async () => {
+  const store = new MemoryStore()
+  store.claim = async () => false
+  const jobs = { start: () => assert.fail('no second start') } as unknown as RecapJobs
+  const answer = await web({ jobs, store }).request('/recap', post({ wallet: WALLET }))
+  assert.equal(answer.status, 429)
+  assert.equal((await answer.json()).reason, 'busy')
+})
+
+test('one network of IPv6 addresses is not without end', async () => {
+  const jobs = { start: async (owner: string, wallets: string[]) => ({ id: 'a', owner, wallets, status: 'queued', createdAt: NOW }), ahead: async () => 0 } as unknown as RecapJobs
+  let n = 0
+  const app = web({ jobs, ip: () => `2001:db8:1:${(n++).toString(16)}::1` })
+  const codes = []
+  for (let i = 0; i < 110; i++) codes.push((await app.request('/recap', post({ wallet: WALLET }))).status)
+  assert.equal(codes.filter((code) => code === 200).length, 100)
+})
+
+test('a page that asks for its recap in a loop is stopped', async () => {
+  const jobs = { get: async () => null } as unknown as RecapJobs
+  const app = web({ jobs })
+  for (let i = 0; i < POLLS_MAX; i++) assert.equal((await app.request('/recap/a')).status, 404)
+  assert.equal((await app.request('/recap/a')).status, 429)
+})
+
+test('the web says the day a wallet was read, never the moment', async () => {
+  const jobs = { get: async () => ({ id: 'a', owner: 'web:x', wallets: [WALLET], status: 'not_enough_data', createdAt: NOW, summary: { readAt: Date.parse('2026-12-20T09:13:44.123Z') } }) } as unknown as RecapJobs
+  assert.equal((await (await web({ jobs }).request('/recap/a')).json()).readAt, Date.parse('2026-12-20T12:00:00Z'))
+})
+
+test('a $SOL line that fails is not asked for again at once', async () => {
+  let asked = 0
+  let at = NOW
+  const jobs = { get: async () => ({ id: 'a', owner: 'web:x', wallets: [WALLET], status: 'ready', story: { version: 1 }, createdAt: NOW }) } as unknown as RecapJobs
+  const market = { solYear: async () => (asked++, Promise.reject(new Error('401'))) } as unknown as Market
+  const app = web({ jobs, market, now: () => at })
+  for (let i = 0; i < 20; i++) assert.equal((await app.request('/recap/a')).status, 200)
+  assert.equal(asked, 1)
+  at += 61_000
+  await app.request('/recap/a')
+  assert.equal(asked, 2)
+})
+
+test('all visitors together have a number of names a day, and a bad name takes none', async () => {
+  const fake = node({ [skrAccount('foxy')]: skrName(WALLET) })
+  let left = 1
+  const app = web({ rpc: fake.rpc, mayAskName: async () => left-- > 0 })
+  assert.equal((await app.request('/resolve', post({ name: 'foxy' }))).status, 400)
+  assert.equal((await app.request('/resolve', post({ name: 'foxy.skr' }))).status, 200)
+  assert.equal((await app.request('/resolve', post({ name: 'foxy.skr' }))).status, 429)
+  assert.equal(fake.state.asked, 1)
+})
+
 test('new web recaps stop at the share of the day that is left for wallets without a Seeker', async () => {
   const { jobs, store } = realJobs()
   await store.addUsage({ recaps: 0, botHits: 0, ms: 0, calls: Math.floor(DAY_MAX_CALLS * NO_SEEKER_SHARE) })
@@ -141,7 +213,7 @@ test('names: one label with .sns, .skr or .sol, nothing else', () => {
   assert.deepEqual(splitName('žluťoučký.sns'), { label: 'žluťoučký', ending: 'sns' })
   assert.deepEqual(splitName('caf\u00e9.sns'), { label: 'caf\u00e9', ending: 'sns' })
   assert.deepEqual(splitName('\u2764\ufe0f.sns'), { label: '\u2764\ufe0f', ending: 'sns' })
-  for (const bad of ['foxy', '.skr', 'a.b.skr', 'foxy.eth', 'a b.skr', 'a\u200bb.skr', 'a/b.sns', `${'a'.repeat(64)}.sns`, '<b>.sns', 'foxy\ufe0f.skr', 'foxy\u3164.skr', 'foxy\u034f.skr', 'f\u043exy.skr', '\uff46oxy.skr', 'cafe\u0301.sns']) assert.equal(splitName(bad), null, bad)
+  for (const bad of ['foxy', '.skr', 'a.b.skr', 'foxy.eth', 'a b.skr', 'a\u200bb.skr', 'a/b.sns', `${'a'.repeat(64)}.sns`, '<b>.sns', 'foxy\ufe0f.skr', 'foxy\u3164.skr', 'foxy\u034f.skr', 'f\u043exy.skr', '\uff46oxy.skr', 'f\u0585xy.skr', '\u0261oxy.skr', 'fox\u0131.skr', 'cafe\u0301.sns']) assert.equal(splitName(bad), null, bad)
 })
 
 test('.skr: the owner, not an expired name, not a name under another parent', async () => {

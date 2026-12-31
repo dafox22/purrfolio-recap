@@ -83,7 +83,7 @@ input.addEventListener('input', () => {
 const REASONS = {
   closed: 'Pasting a wallet is closed right now. You can still look at the sample wallet below.',
   daily: 'That is enough wallets from here for today. Come back tomorrow, or look at the sample wallet below.',
-  busy: 'Mittens is busy with other wallets. Try again in a minute.',
+  busy: 'Mittens is busy with other wallets. Try again a bit later.',
   address: 'This is not a Solana address. A letter may be missing or wrong.',
   invalid: 'We cannot read this name. Check it for a typo.',
   unknown: 'No wallet has this name. Check it for a typo, or paste the address.',

@@ -1,7 +1,7 @@
 // The hosted web Recap: npm run host writes .vercel/output (Vercel's Build Output API, version 3),
 // the files of site/ and the built story, with the headers of headers.js and the same few paths to
 // our backend as serve.js. BACKEND_URL says which backend: it is not in the browser's files.
-import { cpSync, mkdirSync, rmSync, writeFileSync } from 'node:fs'
+import { cpSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { HEADERS } from '../headers.js'
@@ -33,14 +33,25 @@ export function hostConfig(backend) {
   }
 }
 
+// The privacy page and the terms name who runs Recap. The name is not in this public repository:
+// the files say [NAME], and the host fills it in from the variable LEGAL_NAME.
+export const LEGAL_PAGES = ['web-privacy.html', 'web-terms.html']
+export function withName(page, name) {
+  if (!name?.trim() || /[<>&"\[\]]/.test(name)) throw new Error('LEGAL_NAME is not set, or is not a plain name')
+  if (!page.includes('[NAME]')) throw new Error('A legal page has no [NAME]')
+  return page.replaceAll('[NAME]', () => name.trim())
+}
+
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   if (!process.env.BACKEND_URL) throw new Error('BACKEND_URL is not set')
   const config = hostConfig(process.env.BACKEND_URL)
+  const legal = LEGAL_PAGES.map((file) => [file, withName(readFileSync(join(web, 'site', file), 'utf8'), process.env.LEGAL_NAME)])
   await import('./build.js')
   const out = join(web, '.vercel/output')
   rmSync(out, { recursive: true, force: true })
   mkdirSync(join(out, 'static'), { recursive: true })
   cpSync(join(web, 'site'), join(out, 'static'), { recursive: true })
+  for (const [file, page] of legal) writeFileSync(join(out, 'static', file), page)
   cpSync(join(web, 'dist/story'), join(out, 'static/story'), { recursive: true })
   writeFileSync(join(out, 'config.json'), JSON.stringify(config, null, 2))
   console.log('Written to web/.vercel/output')

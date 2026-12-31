@@ -81,7 +81,8 @@ export type NameAnswer = { ok: true; address: string; name: string } | { ok: fal
 
 // One label and one ending. Letters, digits, "-" and "_", and what other alphabets and emoji need;
 // no spaces, dots or control characters. Refused too, because they look like another name: invisible
-// characters, wide or composed forms of a letter, and Latin letters mixed with Cyrillic or Greek.
+// characters, wide or composed forms of a letter, Latin letters mixed with those of any other
+// alphabet, and the phonetic letters and the dotless i, which pass for plain Latin ones.
 // A name written only in another alphabet can still look like a Latin one, so the page shows the
 // address next to a name.
 export function splitName(input: string): { label: string; ending: 'sns' | 'skr' | 'sol' } | null {
@@ -91,7 +92,8 @@ export function splitName(input: string): { label: string; ending: 'sns' | 'skr'
   // An emoji may carry U+FE0F, the mark that asks for its colors.
   if (/\p{Default_Ignorable_Code_Point}/u.test(label.replace(/(?<=\p{Extended_Pictographic})\ufe0f/gu, ''))) return null
   if (label.normalize('NFKC') !== label) return null
-  if (/\p{Script=Latin}/u.test(label) && /[\p{Script=Cyrillic}\p{Script=Greek}]/u.test(label)) return null
+  if (/\p{Script=Latin}/u.test(label) && /[^\P{L}\p{Script=Latin}]/u.test(label)) return null
+  if (/[\u0131\u0250-\u02af]/u.test(label)) return null
   return { label, ending: match[2] as 'sns' | 'skr' | 'sol' }
 }
 

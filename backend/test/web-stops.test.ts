@@ -2,12 +2,12 @@ import assert from 'node:assert/strict'
 import { randomBytes } from 'node:crypto'
 import { test } from 'node:test'
 import { MemoryJobStore, type Job } from '../src/job-store.ts'
-import { DAY_MAX_CALLS, MONTH_MAX_CALLS } from '../src/recap-jobs.ts'
+import { DAY_MAX_CALLS, MONTH_MAX_CALLS, NO_SEEKER_SHARE } from '../src/recap-jobs.ts'
 import { MemoryStore } from '../src/store.ts'
-import { WEB_DAY_MAX_CALLS, WEB_MAX_IN_LINE, WEB_POOL, webStops } from '../src/web-stops.ts'
+import { mayKeep, WEB_DAY_MAX_CALLS, WEB_KEEP_MAX_TRADES, WEB_MAX_IN_LINE, WEB_MONTH_MAX_CALLS, WEB_POOL, webStops } from '../src/web-stops.ts'
 
 const NOON = Date.UTC(2026, 11, 25, 12)
-const LIMITS = { maxMarks: 1_000, maxDayJobs: 5, maxDayCalls: WEB_DAY_MAX_CALLS, maxMonthCalls: MONTH_MAX_CALLS }
+const LIMITS = { maxMarks: 1_000, maxDayJobs: 5, maxDayCalls: DAY_MAX_CALLS * NO_SEEKER_SHARE, maxMonthCalls: MONTH_MAX_CALLS }
 const newJob = (owner: string, at = NOON): Job => ({ id: randomBytes(12).toString('hex'), owner, key: 'k', wallets: ['w'], timeZone: 'UTC', status: 'queued', createdAt: at, touchedAt: 0, claims: 0, done: 0, calls: 0, rows: 0 })
 function make() {
   const clock = { now: NOON }
@@ -38,10 +38,13 @@ test('what a visitor may not have goes back to the pool', async () => {
   assert.equal(await inner.ownerCalls(WEB_POOL, 0), 35, 'calls added later count too')
 })
 
-test('with the pool or the share of the day used up a web recap is refused and never waits', async () => {
-  for (const use of [(s: MemoryJobStore) => s.ownerCalls(WEB_POOL, WEB_DAY_MAX_CALLS), (s: MemoryJobStore) => s.addUsage({ recaps: 0, botHits: 0, ms: 0, calls: WEB_DAY_MAX_CALLS })]) {
-    const { store, inner, cache } = make()
-    await use(inner)
+test('with the share of the day or the web\'s month used up a web recap is refused and never waits', async () => {
+  const yesterday = NOON - 24 * 60 * 60_000
+  for (const [calls, at] of [[LIMITS.maxDayCalls, NOON], [WEB_MONTH_MAX_CALLS, yesterday]]) {
+    const { store, inner, cache, clock } = make()
+    clock.now = at
+    await inner.addUsage({ recaps: 0, botHits: 0, ms: 0, calls })
+    clock.now = NOON
     const job = newJob('web:a')
     assert.equal(await store.admit(job, [], LIMITS), 'busy')
     assert.equal(await inner.get(job.id), null)
@@ -59,4 +62,26 @@ test('the line for web recaps has an end, also for a hundred at the same moment'
   assert.equal(await store.admit(newJob('AppWallet'), [], LIMITS), 'ok')
   clock.now += 61_000
   assert.equal(await store.admit(newJob('web:later', clock.now), [], LIMITS), 'ok')
+})
+
+test('with the pool empty nothing starts on the web, also not a wallet that was read before', async () => {
+  const { store, inner, cache } = make()
+  await inner.ownerCalls(WEB_POOL, WEB_DAY_MAX_CALLS)
+  await cache.setMany([['kept', 1]], 60_000)
+  const job = newJob('web:a')
+  assert.equal(await store.admit(job, [], { ...LIMITS, keptKeys: ['kept'] }), 'busy')
+  assert.equal(await inner.get(job.id), null)
+  assert.equal(await store.admit(newJob('AppWallet'), [], LIMITS), 'ok')
+})
+
+test('the web alone can never use up the day or the month of app users without a Seeker', () => {
+  assert.ok(WEB_DAY_MAX_CALLS <= (DAY_MAX_CALLS * NO_SEEKER_SHARE) / 2)
+  // Past its month nothing new starts; what still runs then is at most one day of the pool.
+  assert.ok(WEB_MONTH_MAX_CALLS + WEB_DAY_MAX_CALLS < MONTH_MAX_CALLS * NO_SEEKER_SHARE)
+})
+
+test('a very big wallet read for the web is not kept, the app keeps all', () => {
+  assert.equal(mayKeep('web:a', WEB_KEEP_MAX_TRADES), true)
+  assert.equal(mayKeep('web:a', WEB_KEEP_MAX_TRADES + 1), false)
+  assert.equal(mayKeep('AppWallet', 25_000), true)
 })

@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Privacy on the web: Purrfolio Recap</title>
+<meta name="description" content="What the web version of Purrfolio Recap does with your data.">
+<meta name="theme-color" content="#16131D">
+<link rel="icon" type="image/png" href="/favicon.png">
+<link rel="apple-touch-icon" href="/icon.png">
+<link rel="preload" href="/fonts/inter-tight-900.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/fonts/inter-tight-500.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/fonts/fonts.css">
+<link rel="stylesheet" href="/site.css">
+</head>
+<body>
+<div class="bg" aria-hidden="true"><i class="a"></i><i class="b"></i><i class="c"></i><i class="d"></i></div>
+
+<div class="page long">
+<main class="doc">
+<p class="lbl gold">Version 2026-12-31</p>
+<h1>Privacy on the web</h1>
+<p>This page is about the web version of Purrfolio Recap. The Seeker app has <a href="https://recap.purrfolioapp.com/privacy.html" target="_blank" rel="noopener noreferrer">its own privacy page</a>, which also describes the services we use.</p>
+
+<h2>The short version</h2>
+<ul>
+<li>You paste one public wallet address and get its Recap. No sign-in, no wallet connection, nothing to sign.</li>
+<li>To read the trades, our server sends that address to Coingecko.</li>
+<li>No cookies, no ads, no analytics. We never ask for a recovery phrase, a name or an email.</li>
+</ul>
+
+<h2>Who is responsible</h2>
+<p>[NAME], a private person in the Czech Republic, is the controller of your data under the GDPR. Contact: <a href="mailto:purrfolioapp@gmail.com">purrfolioapp@gmail.com</a>.</p>
+
+<h2>What our server keeps</h2>
+<ul>
+<li><b>Your Recap.</b> The wallet address, your browser's time zone, how far the work is, a few counts and the finished story.</li>
+<li><b>The trades of the wallet, shortened.</b> For each trade the time, the tokens, the amounts and the size in dollars, stored under the wallet's address. The same copy is used when anybody asks for that wallet again, on the web or in the app, so somebody who pastes a wallet may notice from a quick answer, or from the day shown on the screen for wallets with little data, that it was read before. A very big wallet read on the web is not kept.</li>
+<li><b>A finding that a wallet trades like a bot,</b> so it does not get a story.</li>
+<li><b>A code in place of your IP address.</b> The server makes it from your IP address and the date with a secret key, and it is a new one every day. It is kept with your Recap and with the number of Coingecko calls you used that day. We use it to limit new Recaps to five a day for one visitor, and the Coingecko calls, name lookups and token pictures of one visitor. Our database never holds the IP address itself.</li>
+<li><b>A mark for each wallet you asked for,</b> next to the visitor's code. It is a code made with a secret key: it shows how many different wallets were asked for, not which ones.</li>
+<li><b>Daily counts</b> of Recaps and calls, without any wallet or visitor.</li>
+</ul>
+<p>Wallet addresses are public and do not say who owns them. Please paste only a wallet that is yours or whose owner agreed.</p>
+
+<h2>The sample wallet</h2>
+<p>The sample is the public address of a real wallet, picked at random. We do not know whose it is. If it is yours and you want it gone, email us and we will take another one.</p>
+
+<h2>What stays in your browser</h2>
+<p>Your story is only in the open page and is gone when you close or reload it. A goal you pick for 2027 stays in that page too and is never sent to us. We save nothing in your browser's storage. Your browser may keep our pages, fonts and pictures in its cache for a while, as with any website. A picture you save or share is made in your browser. It never shows amounts of money, wallet addresses or wallet names.</p>
+
+<h2>Who receives data</h2>
+<ul>
+<li><b>Vercel</b> runs the website and the server and sees every request with your IP address.</li>
+<li><b>Supabase</b> holds the database, in London.</li>
+<li><b>Coingecko</b> gets the wallet address and the addresses of its tokens. It does not get your IP address or time zone.</li>
+<li><b>Helius</b>, our Solana node provider, is asked for the wallet behind a .skr or .sns name if you type one. It does not get your IP address. We do not store the name.</li>
+</ul>
+<p>Token pictures come through our server, so the picture hosts do not see you either. Through these services data can reach the United Kingdom, the United States and Singapore. For Vercel and Supabase the safeguards for that are in section 7 of the <a href="https://recap.purrfolioapp.com/privacy.html" target="_blank" rel="noopener noreferrer">app's privacy page</a>. With Coingecko and Helius we have no such safeguards in place. They get only public wallet addresses, token addresses and the public accounts behind a name, and handle them under their own terms and privacy policies.</p>
+
+<h2>How long it stays</h2>
+<ul>
+<li>Your newest finished Recap, the shortened trades, a bot finding and the marks made in 2026 are kept until 31 December 2026 and removed in the first days of January 2027. Those made after that are removed within 3 days.</li>
+<li>Older copies of a Recap, and Recaps that failed, did not finish or had no story, are always removed within 3 days.</li>
+<li>The daily number of calls next to a visitor's code is removed within 4 days.</li>
+<li>Request logs at Vercel and Supabase are kept for a short time set by their plans, at most a few days. The lines our own server writes are made to carry counts and short error messages. An error message from a provider can in rare cases contain a wallet address.</li>
+</ul>
+
+<h2>Why we may use it</h2>
+<p>To give you the Recap you asked for (GDPR article 6(1)(b)). The visitor's code, the limits, the bot check and the logs are there to stop abuse and to keep within the limits of our providers (article 6(1)(f), legitimate interest). We do not use your data for ads or sell it.</p>
+
+<h2>Your rights</h2>
+<p>You can ask for a copy of your data, have it corrected or deleted, ask us to limit its use, or object to uses based on legitimate interest. Email <a href="mailto:purrfolioapp@gmail.com">purrfolioapp@gmail.com</a> with the wallet address. It is free and we answer within one month. You can also complain to the Czech data protection authority (uoou.gov.cz) or the one in your own EU country.</p>
+<p>Recap is for adults only (18 and older).</p>
+
+<h2>Changes</h2>
+<p>When what the web version keeps or who handles it changes, this page changes first.</p>
+<a class="go" href="/"><svg class="ic" width="16" height="16" viewBox="0 0 24 24" stroke-width="2.8" aria-hidden="true"><path d="M19 12H5M11 6l-6 6 6 6"/></svg>Back to Recap</a>
+</main>
+<footer class="foot">
+<p><a class="plain" href="https://x.com/purrfolioapp" target="_blank" rel="noopener noreferrer">Made by @purrfolioapp</a><br><a class="plain" href="https://github.com/dafox22/purrfolio-recap" target="_blank" rel="noopener noreferrer">Open source on GitHub.</a> Market data by Coingecko.</p>
+<p><span class="legal"><a href="/web-terms.html" target="_blank" rel="noopener noreferrer">Terms of Use</a><a href="/web-privacy.html" target="_blank" rel="noopener noreferrer">Privacy Policy</a></span><br>Not affiliated with Coingecko or Solana Mobile</p>
+</footer>
+</div>
+</body>
+</html>

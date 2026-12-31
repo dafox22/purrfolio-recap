@@ -239,8 +239,13 @@ export interface LocalTime {
   minute: number
 }
 
-// A moment as the clock and the calendar show it in a time zone.
-export function localTime(seconds: number, timeZone: string): LocalTime {
+// Making a formatter takes far longer than using one, and a big wallet asks for a hundred thousand
+// moments: one per time zone is kept, or such a recap holds the whole process for seconds.
+const FORMATS_MAX = 50
+const formats = new Map<string, Intl.DateTimeFormat>()
+function formatOf(timeZone: string): Intl.DateTimeFormat {
+  const kept = formats.get(timeZone)
+  if (kept) return kept
   const format = new Intl.DateTimeFormat('en-US', {
     timeZone,
     hourCycle: 'h23',
@@ -251,8 +256,15 @@ export function localTime(seconds: number, timeZone: string): LocalTime {
     hour: 'numeric',
     minute: 'numeric',
   })
+  if (formats.size >= FORMATS_MAX) formats.clear()
+  formats.set(timeZone, format)
+  return format
+}
+
+// A moment as the clock and the calendar show it in a time zone.
+export function localTime(seconds: number, timeZone: string): LocalTime {
   const parts: Record<string, string> = {}
-  for (const part of format.formatToParts(seconds * 1000)) parts[part.type] = part.value
+  for (const part of formatOf(timeZone).formatToParts(seconds * 1000)) parts[part.type] = part.value
   return {
     year: Number(parts.year),
     month: Number(parts.month) - 1,

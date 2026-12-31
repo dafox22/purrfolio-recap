@@ -459,3 +459,15 @@ test('a leg under a dollar inside a bigger decision is not a traded token', () =
   assert.equal(buildStory(base([...decisions, small])).standing!.tokens.some((token) => token.symbol === 'RAY'), true)
   for (const token of Object.keys(launches)) delete launches[token]
 })
+
+test('the clock of a time zone is the same with a kept formatter as with a new one', () => {
+  const zones = ['UTC', 'Europe/Prague', 'America/New_York', 'Asia/Kolkata', 'Pacific/Apia', 'Australia/Lord_Howe']
+  const start = Date.UTC(2026, 0, 1) / 1000
+  for (let i = 0; i < 600; i++) {
+    const seconds = start + i * 52_561
+    const timeZone = zones[i % zones.length]
+    const fresh = Object.fromEntries(new Intl.DateTimeFormat('en-US', { timeZone, hourCycle: 'h23', year: 'numeric', month: 'numeric', day: 'numeric', hour: 'numeric', minute: 'numeric' }).formatToParts(seconds * 1000).map((part) => [part.type, part.value]))
+    const { year, month, day, hour, minute } = localTime(seconds, timeZone)
+    assert.deepEqual([year, month + 1, day, hour, minute], [Number(fresh.year), Number(fresh.month), Number(fresh.day), Number(fresh.hour) % 24, Number(fresh.minute)])
+  }
+})

@@ -26,7 +26,7 @@ import { connectSupabase } from './supabase.ts'
 import { TokenInfos } from './token-info.ts'
 import { Tokens } from './tokens.ts'
 import { createWebRoutes } from './web-routes.ts'
-import { webStops } from './web-stops.ts'
+import { mayKeep, WEB_DAY_MAX_NAMES, WEB_NAMES_POOL, webStops } from './web-stops.ts'
 
 const hosted = Boolean(process.env.VERCEL)
 let secret = process.env.SESSION_SECRET
@@ -77,6 +77,7 @@ const jobs = coingecko
       cache: store,
       // With the stops of all web visitors together. The app's jobs go through it untouched.
       store: webStops(jobStore),
+      mayKeep,
       markSecret: secret,
       // On Vercel the function may go on with the job after the answer is sent.
       background: hosted ? (work) => waitUntil(work) : undefined,
@@ -134,8 +135,10 @@ app.route(
     jobs,
     market,
     rpc: new SolanaRpc({ url: process.env.SOLANA_MAINNET_RPC_URL || 'https://api.mainnet-beta.solana.com', timeoutMs: 5_000 }),
-    // On Vercel its own header. Before launch, check on a preview deployment that a visitor cannot
-    // set it, and that it is the visitor's address behind the site's rewrite (web/README.md).
+    // Names of all visitors together, counted in the database: many servers, one number.
+    mayAskName: async () => (await jobStore.ownerReserve(WEB_NAMES_POOL, 1, WEB_DAY_MAX_NAMES)).granted > 0,
+    // On Vercel its own header. Measured on the host on 31 Dec 2026: a visitor cannot set it, and
+    // it is the visitor's address behind the site's rewrite too (web/README.md).
     // On a machine of ours: the socket.
     clientIp: (c) => (hosted ? (c.req.header('x-real-ip') ?? null) : (getConnInfo(c).remote.address ?? null)),
   }),

@@ -34,5 +34,7 @@ npm test
 ## Before it is hosted
 
 * The host is a Vercel project of its own with the root folder `web` and the variable `BACKEND_URL` (`https://` and the host of the backend). `vercel.json` runs `npm run host`, which writes the files, the headers of `headers.js` with HSTS, and the paths to the backend. `serve.js` is for one computer: it does not pass the visitor's address on, so behind it all visitors are one.
-* On a preview deployment, look at `x-real-ip` in the backend: through the site's rewrite, directly, and with a made up `x-real-ip`. It has to be the visitor's address each time, or the limits per visitor do not work.
+* `LEGAL_NAME` is the second variable: who runs Recap, for `web-privacy.html` and `web-terms.html`. The files here say `[NAME]`, because this repository is public. Without it nothing is built.
+* The visitor's address was measured on the host on 31 Dec 2026: directly, through the site's rewrite to another deployment, and with made up headers, `x-real-ip` is the visitor's own address each time. Measure it again if anything is put in front of the site.
+* `recap.purrfolioapp.com` serves the app's `/terms.html`, `/privacy.html` and `/.well-known/assetlinks.json` today. Before that name is moved to this site, those files have to be here, or the app loses its legal pages and its wallet identity.
 * The limits for all visitors together are in `backend/src/web-stops.ts`.

@@ -35,6 +35,21 @@ test('unknown paths get the 404 page and a real 404', async () => {
   }
 })
 
+test('the privacy page and the terms of the web are there and every page links to them', async () => {
+  for (const [path, title] of [['/web-privacy.html', 'Privacy on the web'], ['/web-terms.html', 'Terms on the web']]) {
+    const page = await fetch(base + path)
+    assert.equal(page.status, 200)
+    assert.match(await page.text(), new RegExp(`<h1>${title}</h1>`))
+    for (const from of ['/', '/nope', '/web-privacy.html', '/web-terms.html']) assert.ok((await (await fetch(base + from)).text()).includes(`href="${path}"`), `${from} ${path}`)
+  }
+})
+
+test('another host name is refused', async () => {
+  const { port } = new URL(base)
+  const status = await new Promise((resolve, reject) => request({ port, host: '127.0.0.1', path: '/', headers: { host: 'evil.example' } }, (res) => (res.resume(), resolve(res.statusCode))).on('error', reject).end())
+  assert.equal(status, 403)
+})
+
 test('no file outside the site', async () => {
   const port = new URL(base).port
   for (const path of ['/../package.json', '/%2e%2e/package.json', '/story/../../package.json', '/..%2f..%2fbackend/.env.local', '/%']) {

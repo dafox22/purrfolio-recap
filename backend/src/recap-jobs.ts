@@ -149,6 +149,9 @@ export interface RecapJobsOptions {
   workBudgetMs?: number
   // Keep "this wallet is a bot" to the end of the year (env KEEP_BOT_VERDICTS=1). Off by default.
   keepBotVerdicts?: boolean
+  // Whether a wallet that was just read for this owner is kept in the shared cache. Always, when
+  // left out. The web keeps no very big ones (web-stops.ts).
+  mayKeep?: (owner: string, trades: number) => boolean
   // The Telegram alerts (alerts.ts). Told when the waiting line starts, and asked to look at the
   // counts as recaps start and end; they decide themselves how often they really look.
   alerts?: { check(): Promise<void>; queueStarted(): Promise<void> }
@@ -166,6 +169,7 @@ export class RecapJobs {
   private now: () => number
   private log: (line: string) => void
   private keepBotVerdicts: boolean
+  private mayKeep: (owner: string, trades: number) => boolean
   private alerts: RecapJobsOptions['alerts']
   private push: PushSender | undefined
   // The place in line of jobs asked for in the last AHEAD_KEEP_MS (see ahead()).
@@ -190,6 +194,7 @@ export class RecapJobs {
     this.workBudgetMs = options.workBudgetMs ?? WORK_BUDGET_MS
     this.markSecret = options.markSecret ?? 'local'
     this.keepBotVerdicts = options.keepBotVerdicts ?? false
+    this.mayKeep = options.mayKeep ?? (() => true)
     this.alerts = options.alerts
     this.push = options.cache ? options.push : undefined
   }
@@ -524,7 +529,7 @@ export class RecapJobs {
               const [facts, kinds] = await Promise.all([this.tokens.facts(addresses, counter), this.tokens.kinds(counter)])
               decisions = toDecisions(trades, kindFinder(facts, kinds))
             }
-            await this.keepWallet(wallet, { rows: walletRows, decisions, readAt: readNow })
+            if (this.mayKeep(job.owner, decisions.length)) await this.keepWallet(wallet, { rows: walletRows, decisions, readAt: readNow })
             readAt = Math.min(readAt, readNow)
           }
         } catch (error) {

@@ -98,6 +98,8 @@ async function pass(req, res, url, backend) {
 export function createSite({ backend }) {
   return createServer(async (req, res) => {
     try {
+      // Another website can point its own name at this computer, but not ask under the name localhost.
+      if (!/^(?:localhost|127\.0\.0\.1)(?::\d+)?$/.test(req.headers.host ?? '')) return res.writeHead(403, HEADERS).end()
       const url = new URL(req.url, 'http://site')
       if (url.pathname.startsWith('/api/')) return await pass(req, res, url, backend)
       if (req.method !== 'GET' && req.method !== 'HEAD') return res.writeHead(405, HEADERS).end()

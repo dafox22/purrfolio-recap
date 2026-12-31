@@ -13,7 +13,7 @@ import { Hono, type Context } from 'hono'
 import { bodyLimit } from 'hono/body-limit'
 import { isSolanaAddress } from './base58.ts'
 import type { Market } from './market.ts'
-import { resolveName } from './names.ts'
+import { resolveName, splitName } from './names.ts'
 import { canonicalTimeZone, RECAP_YEAR, RecapRefused, type Job, type RecapJobs } from './recap-jobs.ts'
 import { publicJob } from './routes.ts'
 import type { SolanaRpc } from './solana.ts'
@@ -27,6 +27,13 @@ const WEB_ADDED_WALLETS = 1_000
 // Names are asked from our Solana node, logos from two hosts: at most this many per visitor in ten
 // minutes.
 export const NAMES_MAX = 30
+// Recaps asked for and questions for a recap (the page asks every 2 s) per visitor in the same time.
+// With IPv6 one line can hold many visitors, so the network above them (/48) has a number too.
+export const STARTS_MAX = 30
+export const NETWORK_STARTS_MAX = 100
+export const POLLS_MAX = 1_500
+// Recaps of one visitor that may be starting at the same moment.
+const STARTING_MAX = 3
 // A story shows a few dozen logos at most.
 export const LOGOS_MAX = 300
 export const LOGOS_AT_ONCE = 20
@@ -35,7 +42,10 @@ const MAX_VISITORS_COUNTED = 20_000
 // The same visitor asking for the same wallet twice at the same moment: the second one waits for
 // the first, and then gets its job.
 const START_LOCK_MS = 15_000
-const START_WAIT_MS = 150
+const START_WAIT_MS = 5_000
+const START_ASK_MS = 250
+// A $SOL line that could not be read is not asked for again for this long: each try is a call.
+const SOL_AGAIN_MS = 60_000
 
 // Where Coingecko's answers point for token logos. Nothing else is ever fetched for a visitor.
 const LOGO_HOSTS = new Set(['coin-images.coingecko.com', 'assets.geckoterminal.com'])
@@ -53,6 +63,8 @@ export interface WebOptions {
   rpc: Pick<SolanaRpc, 'accountsBase64'>
   // The shared cache, for the lock on starting a recap. In memory when it is not given.
   store?: Store
+  // Takes one of the day's names of all visitors together. False when none is left.
+  mayAskName?: () => Promise<boolean>
   // The network address a request comes from. Null when it is not known.
   clientIp: (c: Context) => string | null
   fetchFn?: typeof fetch
@@ -60,14 +72,15 @@ export interface WebOptions {
 }
 
 // One visitor. A home or a phone gets a whole /64 of IPv6 addresses, so that is one visitor too.
-export function visitorOf(ip: string | null, secret: string, now: number): string {
+// `groups` 3 is the network above it, a /48.
+export function visitorOf(ip: string | null, secret: string, now: number, groupCount: 3 | 4 = 4): string {
   let from = (ip ?? 'unknown').trim().toLowerCase().replace(/^::ffff:(?=\d+\.)/, '')
   if (isIPv6(from)) {
     const [head, tail] = from.split('%')[0].split('::')
     const left = head ? head.split(':') : []
     const right = tail ? tail.split(':') : []
     const groups = tail === undefined ? left : [...left, ...Array(Math.max(0, 8 - left.length - right.length)).fill('0'), ...right]
-    from = groups.slice(0, 4).map((group) => parseInt(group, 16).toString(16)).join(':')
+    from = groups.slice(0, groupCount).map((group) => parseInt(group, 16).toString(16)).join(':')
   }
   const day = new Date(now).toISOString().slice(0, 10)
   return WEB_OWNER + createHmac('sha256', secret).update(`web visitor|${day}|${from}`).digest('hex').slice(0, 32)
@@ -100,12 +113,26 @@ export function createWebRoutes(options: WebOptions) {
     return (await c.req.json().catch(() => null)) as Record<string, unknown> | null
   }
 
+  let solFailedAt = -Infinity
+  const solLine = async () => {
+    if (!market || now() - solFailedAt < SOL_AGAIN_MS) return null
+    const sol = await market.solYear(RECAP_YEAR).catch(() => null)
+    if (!sol) solFailedAt = now()
+    return sol
+  }
+
   // What the page may see of a web job. With the story comes the $SOL line of the intro.
   const answer = async (c: Context, job: Job) => {
     c.header('cache-control', 'no-store')
     if (job.status === 'waiting') return c.json(publicJob(job, null, await jobs!.waiting(job)))
+    // Only the day a wallet was read, not the moment: somebody else may have asked for it, in the
+    // app too. Noon is the same day for nearly every time zone.
+    if (job.status === 'not_enough_data') {
+      const shown = publicJob(job)
+      return c.json({ ...shown, readAt: Date.parse(`${new Date(shown.readAt ?? job.createdAt).toISOString().slice(0, 10)}T12:00:00Z`) })
+    }
     if (job.status !== 'ready') return c.json(publicJob(job, await jobs!.ahead(job)))
-    const sol = (await market?.solYear(RECAP_YEAR).catch(() => null)) ?? null
+    const sol = await solLine()
     return c.json({ ...publicJob(job), ...(sol ? { sol } : {}) })
   }
 
@@ -113,44 +140,6 @@ export function createWebRoutes(options: WebOptions) {
   app.get('/status', (c) => {
     c.header('cache-control', 'public, max-age=0, s-maxage=30')
     return c.json({ open: open && Boolean(jobs) })
-  })
-
-  const oneAtATime = async <T>(what: string, work: () => Promise<T>): Promise<T> => {
-    const key = `web-start:${createHmac('sha256', secret).update(what).digest('hex')}`
-    const until = Date.now() + START_LOCK_MS
-    let mine = await store.claim(key, START_LOCK_MS)
-    while (!mine && Date.now() < until) {
-      await new Promise((resolve) => setTimeout(resolve, START_WAIT_MS))
-      mine = await store.claim(key, START_LOCK_MS)
-    }
-    try {
-      return await work()
-    } finally {
-      if (mine) await store.take(key).catch(() => null)
-    }
-  }
-
-  app.post('/recap', async (c) => {
-    if (!open || !jobs) return c.json({ error: 'the web recap is closed', reason: 'closed' }, 503)
-    const body = await json(c)
-    const wallet = typeof body?.wallet === 'string' ? body.wallet : ''
-    if (!isSolanaAddress(wallet)) return c.json({ error: 'invalid address', reason: 'address' }, 400)
-    const timeZone = canonicalTimeZone(body?.timeZone) ?? 'UTC'
-    try {
-      const visitor = visitorOf(clientIp(c), secret, now())
-      const job = await oneAtATime(`${visitor}|${wallet}|${timeZone}`, () => jobs.start(visitor, [wallet], timeZone, { addedWallets: WEB_ADDED_WALLETS, seeker: false }))
-      return await answer(c, job)
-    } catch (error) {
-      if (!(error instanceof RecapRefused)) throw error
-      return c.json({ error: 'no new recap right now', reason: error.reason }, 429)
-    }
-  })
-
-  // The id is 96 random bits and only the page that asked has it. A job of the app is never shown.
-  app.get('/recap/:id', async (c) => {
-    const job = await jobs?.get(c.req.param('id'))
-    if (!job || !job.owner.startsWith(WEB_OWNER)) return c.json({ error: 'not found' }, 404)
-    return answer(c, job)
   })
 
   // Whether a visitor passed `max` requests in ten minutes. Counted in this process only: it is
@@ -167,6 +156,74 @@ export function createWebRoutes(options: WebOptions) {
       return false
     }
   }
+  const tooManyStarts = counter(STARTS_MAX)
+  const tooManyFromNetwork = counter(NETWORK_STARTS_MAX)
+  const tooManyPolls = counter(POLLS_MAX)
+
+  // The same start asked for many times at once is done once: in this process they share it, and
+  // between processes a lock in the shared cache makes the others wait a little. A visitor who
+  // starts many different ones at the same moment is told to come back.
+  const starting = new Map<string, Promise<Job>>()
+  const startingOf = new Map<string, number>()
+  const startOnce = (visitor: string, what: string, work: () => Promise<Job>): Promise<Job> => {
+    const same = starting.get(what)
+    if (same) return same
+    const mine = startingOf.get(visitor) ?? 0
+    if (mine >= STARTING_MAX) return Promise.reject(new RecapRefused('busy'))
+    startingOf.set(visitor, mine + 1)
+    const run = locked(what, work).finally(() => {
+      starting.delete(what)
+      const left = (startingOf.get(visitor) ?? 1) - 1
+      if (left > 0) startingOf.set(visitor, left)
+      else startingOf.delete(visitor)
+    })
+    starting.set(what, run)
+    return run
+  }
+  const locked = async (what: string, work: () => Promise<Job>): Promise<Job> => {
+    const key = `web-start:${createHmac('sha256', secret).update(what).digest('hex')}`
+    const until = Date.now() + START_WAIT_MS
+    while (!(await store.claim(key, START_LOCK_MS))) {
+      if (Date.now() >= until) throw new RecapRefused('busy')
+      await new Promise((resolve) => setTimeout(resolve, START_ASK_MS))
+    }
+    try {
+      return await work()
+    } finally {
+      await store.take(key).catch(() => null)
+    }
+  }
+
+  app.post('/recap', async (c) => {
+    if (!open || !jobs) return c.json({ error: 'the web recap is closed', reason: 'closed' }, 503)
+    const body = await json(c)
+    const wallet = typeof body?.wallet === 'string' ? body.wallet : ''
+    if (!isSolanaAddress(wallet)) return c.json({ error: 'invalid address', reason: 'address' }, 400)
+    const timeZone = canonicalTimeZone(body?.timeZone) ?? 'UTC'
+    try {
+      const ip = clientIp(c)
+      const visitor = visitorOf(ip, secret, now())
+      const crowded = ip !== null && isIPv6(ip) && tooManyFromNetwork(visitorOf(ip, secret, now(), 3))
+      if (tooManyStarts(visitor) || crowded) throw new RecapRefused('busy')
+      const job = await startOnce(visitor, `${visitor}|${wallet}|${timeZone}`, () => jobs.start(visitor, [wallet], timeZone, { addedWallets: WEB_ADDED_WALLETS, seeker: false }))
+      return await answer(c, job)
+    } catch (error) {
+      if (!(error instanceof RecapRefused)) throw error
+      return c.json({ error: 'no new recap right now', reason: error.reason }, 429)
+    }
+  })
+
+  // The id is 96 random bits and only the page that asked has it. A job of the app is never shown.
+  app.get('/recap/:id', async (c) => {
+    if (tooManyPolls(visitorOf(clientIp(c), secret, now()))) {
+      c.header('cache-control', 'no-store')
+      return c.json({ error: 'too many requests', reason: 'busy' }, 429)
+    }
+    const job = await jobs?.get(c.req.param('id'))
+    if (!job || !job.owner.startsWith(WEB_OWNER)) return c.json({ error: 'not found' }, 404)
+    return answer(c, job)
+  })
+
   const tooManyNames = counter(NAMES_MAX)
   const tooManyLogos = counter(LOGOS_MAX)
 
@@ -178,6 +235,8 @@ export function createWebRoutes(options: WebOptions) {
     if (typeof name !== 'string' || name.length > 100) return c.json({ error: 'invalid name', reason: 'invalid' }, 400)
     if (tooManyNames(visitorOf(clientIp(c), secret, now()))) return c.json({ error: 'too many names', reason: 'daily' }, 429)
     try {
+      // A name that cannot be one costs nothing, so it takes nothing from the day.
+      if (splitName(name) && options.mayAskName && !(await options.mayAskName())) return c.json({ error: 'too many names', reason: 'busy' }, 429)
       const found = await resolveName(rpc, name, now())
       if (found.ok) return c.json({ address: found.address, name: found.name })
       return c.json({ error: 'no wallet for this name', reason: found.reason, ...(found.suggest ? { suggest: found.suggest } : {}) }, found.reason === 'invalid' ? 400 : 404)

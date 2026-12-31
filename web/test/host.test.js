@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { HEADERS } from '../headers.js'
-import { hostConfig } from '../scripts/host.js'
+import { readFileSync } from 'node:fs'
+import { hostConfig, LEGAL_PAGES, withName } from '../scripts/host.js'
 
 const { routes } = hostConfig('https://backend.example')
 const to = (method, path) => {
@@ -29,4 +30,18 @@ test('hosted: only our own paths reach the backend', () => {
 
 test('hosted: the backend has to be one https address', () => {
   for (const bad of ['http://a.example', 'https://a.example/', 'https://a.example/x', 'https://u:p@a.example']) assert.throws(() => hostConfig(bad), bad)
+})
+
+test('hosted: the legal pages get the name, and nothing is built without it', () => {
+  for (const file of LEGAL_PAGES) {
+    const page = readFileSync(new URL(`../site/${file}`, import.meta.url), 'utf8')
+    const done = withName(page, 'Jana Nováková')
+    assert.ok(done.includes('Jana Nováková') && !done.includes('[NAME]'))
+    for (const bad of [undefined, ' ', '<b>x</b>', '[NAME]']) assert.throws(() => withName(page, bad))
+  }
+})
+
+test('without its script the page never puts the pasted wallet into an address', () => {
+  const page = readFileSync(new URL('../site/index.html', import.meta.url), 'utf8')
+  assert.doesNotMatch(page, /<input[^>]*\sname=/)
 })
