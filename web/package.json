@@ -2,6 +2,9 @@
   "name": "purrfolio-recap-web",
   "private": true,
   "type": "module",
+  "engines": {
+    "node": "24.x"
+  },
   "main": "story/index.tsx",
   "scripts": {
     "build": "node scripts/build.js",
