@@ -444,9 +444,10 @@ begin
   -- The note of a sealed goal (table promises, further down) is kept to the end of the year
   -- after its recap year: a goal of the 2026 recap goes from 1 January 2028. The wallet's
   -- counter of tries goes with it, unless the wallet has a newer promise that still stands. A
-  -- counter of a wallet that never sealed goes by the same day, counted from its last try (a
-  -- try before April belongs to the recap of the year before). The Recap privacy page names
-  -- the day: change both together.
+  -- counter of a wallet that never sealed goes by the same day, counted from its last try: every
+  -- try before 2028 belongs to the 2026 recap, which stays open all through 2027 (2 Jan 2027).
+  -- From 2028 on, a try before April belongs to the recap of the year before. The Recap privacy
+  -- page names the day: change both together. A 2027 recap needs its own line here.
   with gone as (
     delete from public.promises p
     where now() >= make_timestamptz(p.year + 2, 1, 1, 0, 0, 0, 'UTC')
@@ -455,7 +456,10 @@ begin
   delete from public.seal_tries s
   where (
       s.wallet in (select g.wallet from gone g)
-      or now() >= make_timestamptz(extract(year from (s.updated_at at time zone 'UTC') - interval '3 months')::int + 2, 1, 1, 0, 0, 0, 'UTC')
+      or now() >= case
+        when s.updated_at < timestamptz '2028-01-01 00:00:00+00' then timestamptz '2028-01-01 00:00:00+00'
+        else make_timestamptz(extract(year from (s.updated_at at time zone 'UTC') - interval '3 months')::int + 2, 1, 1, 0, 0, 0, 'UTC')
+      end
     )
     and not exists (
       select 1 from public.promises p
